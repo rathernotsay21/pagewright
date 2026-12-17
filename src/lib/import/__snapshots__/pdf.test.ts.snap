@@ -1,0 +1,57 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`importPdf > imports a book with an outline, running heads and hyphenation 1`] = `
+{
+  "author": "Lewis Carroll",
+  "chapters": [
+    {
+      "characters": 11304,
+      "first": "Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to",
+      "last": "* * * * * * *",
+      "paragraphs": 30,
+      "skipped": false,
+      "title": "CHAPTER I. Down the Rabbit-Hole",
+    },
+    {
+      "characters": 10885,
+      "first": "'Curiouser and curiouser!' cried Alice (she was so much surprised, that for the moment she quite for",
+      "last": "glet, and several other curious creatures. Alice led the way, and the whole party swam to the shore.",
+      "paragraphs": 26,
+      "skipped": false,
+      "title": "CHAPTER II. The Pool of Tears",
+    },
+  ],
+  "cover": "none",
+  "description": "",
+  "language": "",
+  "title": "Alice's Adventures in Wonderland",
+}
+`;
+
+exports[`importPdf > reads a two-column PDF in order and finds chapters from headings 1`] = `
+{
+  "author": "",
+  "chapters": [
+    {
+      "characters": 9124,
+      "first": "They were indeed a queer-looking party that assembled on the bank--the birds with draggled feathers,",
+      "last": "p eagerly, half hoping that the Mouse had changed his mind, and was coming back to finish his story.",
+      "paragraphs": 36,
+      "skipped": false,
+      "title": "CHAPTER III. A Caucus-Race and a Long Tale",
+    },
+    {
+      "characters": 13818,
+      "first": "It was the White Rabbit, trotting slowly back again, and looking anxiously about as it went, as if i",
+      "last": "the smallest notice of her or of anything else.",
+      "paragraphs": 34,
+      "skipped": false,
+      "title": "CHAPTER IV. The Rabbit Sends in a Little Bill",
+    },
+  ],
+  "cover": "none",
+  "description": "",
+  "language": "",
+  "title": "two-column",
+}
+`;

@@ -20,6 +20,8 @@ export default defineConfig({
     target: 'safari16',
     sourcemap: false,
   },
+  // Module workers can split code, so pdf.js loads only when a PDF is imported.
+  worker: { format: 'es' },
   test: {
     include: ['src/**/*.test.ts'],
   },
