@@ -1,14 +1,21 @@
+mod books;
+mod files;
 mod storage;
 
 #[cfg(target_os = "macos")]
 mod menu;
 
 use std::collections::HashMap;
+use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager, State};
+use tauri::ipc::Response;
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_window_state::StateFlags;
 
+use books::{Added, BookSummary, NewBook, StoredBook};
+use files::{FileError, Opened};
 use storage::{StorageError, Store};
 
 #[derive(Serialize)]
@@ -29,6 +36,15 @@ fn app_info(app: AppHandle) -> AppInfo {
     }
 }
 
+/// Milliseconds since 1970, the unit the interface uses for times.
+fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| {
+            i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
+        })
+}
+
 #[tauri::command]
 fn settings_load(store: State<'_, Store>) -> Result<HashMap<String, String>, StorageError> {
     store.load_settings()
@@ -39,29 +55,142 @@ fn setting_save(store: State<'_, Store>, key: String, value: String) -> Result<(
     store.save_setting(&key, &value)
 }
 
+#[tauri::command]
+fn book_add(store: State<'_, Store>, book: NewBook) -> Result<Added, StorageError> {
+    store.add_book(&book, now())
+}
+
+#[tauri::command]
+fn books_list(store: State<'_, Store>) -> Result<Vec<BookSummary>, StorageError> {
+    store.list_books()
+}
+
+#[tauri::command]
+fn book_load(store: State<'_, Store>, id: i64) -> Result<Option<StoredBook>, StorageError> {
+    store.load_book(id)
+}
+
+/// Cover image bytes, sent raw rather than as JSON numbers.
+#[tauri::command]
+fn book_cover(store: State<'_, Store>, id: i64) -> Result<Response, StorageError> {
+    Ok(Response::new(store.book_cover(id)?.unwrap_or_default()))
+}
+
+#[tauri::command]
+fn book_remove(store: State<'_, Store>, id: i64) -> Result<(), StorageError> {
+    store.set_book_removed(id, Some(now()))
+}
+
+#[tauri::command]
+fn book_restore(store: State<'_, Store>, id: i64) -> Result<(), StorageError> {
+    store.set_book_removed(id, None)
+}
+
+#[tauri::command]
+fn book_opened(store: State<'_, Store>, id: i64) -> Result<(), StorageError> {
+    store.mark_opened(id, now())
+}
+
+#[tauri::command]
+fn books_known_paths(store: State<'_, Store>) -> Result<Vec<String>, StorageError> {
+    store.known_paths()
+}
+
+#[tauri::command]
+async fn file_read(path: PathBuf) -> Result<Response, FileError> {
+    tauri::async_runtime::spawn_blocking(move || files::read_book(&path))
+        .await
+        .map_err(|error| FileError::Failed(error.to_string()))?
+        .map(Response::new)
+}
+
+#[tauri::command]
+async fn folder_books(path: PathBuf) -> Result<Vec<String>, FileError> {
+    let found = tauri::async_runtime::spawn_blocking(move || files::books_in(&path))
+        .await
+        .map_err(|error| FileError::Failed(error.to_string()))??;
+    Ok(found
+        .into_iter()
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect())
+}
+
+#[tauri::command]
+fn opened_files_take(opened: State<'_, Opened>) -> Vec<String> {
+    opened.take()
+}
+
+/// Queues files the system handed over and tells the interface to come and take them.
+fn receive_files(app: &AppHandle, paths: Vec<PathBuf>) {
+    if app.state::<Opened>().push(paths) {
+        if let Err(error) = app.emit("files-opened", ()) {
+            eprintln!("Pagewright couldn't announce opened files: {error}");
+        }
+    }
+}
+
 pub fn run() {
     let builder = tauri::Builder::default()
+        // First, so a second launch (Open With while running) hands its files to this window instead.
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            receive_files(
+                app,
+                files::paths_from_args(args.into_iter().skip(1), &PathBuf::from(cwd)),
+            );
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(
             // Size and place only: restoring visibility or decorations would fight the window config.
             tauri_plugin_window_state::Builder::default()
                 .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
                 .build(),
         )
+        .plugin(tauri_plugin_dialog::init())
+        .manage(Opened::default())
         .setup(|app| {
             let folder = app.path().app_data_dir()?;
             app.manage(Store::open(&folder.join("library.sqlite3")));
+            let cwd = std::env::current_dir().unwrap_or_default();
+            app.state::<Opened>()
+                .push(files::paths_from_args(std::env::args().skip(1), &cwd));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             app_info,
             settings_load,
-            setting_save
+            setting_save,
+            book_add,
+            books_list,
+            book_load,
+            book_cover,
+            book_remove,
+            book_restore,
+            book_opened,
+            books_known_paths,
+            file_read,
+            folder_books,
+            opened_files_take
         ]);
 
     #[cfg(target_os = "macos")]
     let builder = builder.menu(menu::build).on_menu_event(menu::forward);
 
     builder
-        .run(tauri::generate_context!())
-        .expect("Pagewright couldn't start");
+        .build(tauri::generate_context!())
+        .expect("Pagewright couldn't start")
+        .run(|app, event| {
+            // Finder's Open With and files dropped on the Dock icon arrive here on a Mac.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = &event {
+                let paths = urls
+                    .iter()
+                    .filter_map(|url| url.to_file_path().ok())
+                    .collect();
+                receive_files(app, paths);
+            }
+            let _ = (app, event);
+        });
 }

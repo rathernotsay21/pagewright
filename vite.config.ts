@@ -20,6 +20,11 @@ export default defineConfig({
     target: 'safari16',
     sourcemap: false,
   },
+  // Module workers can split code, so pdf.js loads only when a PDF is imported.
+  worker: { format: 'es' },
+  // The dev server only scans index.html for dependencies; scanning the import worker too means
+  // its libraries are bundled at startup, not on first import, which would reload the page.
+  optimizeDeps: { entries: ['index.html', 'src/lib/import/worker.ts'] },
   test: {
     include: ['src/**/*.test.ts'],
   },

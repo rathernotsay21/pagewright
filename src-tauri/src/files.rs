@@ -1,0 +1,268 @@
+//! Book files on disk: reading one the person chose, finding books in a folder, and files
+//! opened with Pagewright from the file manager or Finder.
+
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use serde::ser::SerializeStruct;
+use serde::{Serialize, Serializer};
+
+/// Pagewright reads these; everything else is left alone.
+const BOOK_EXTENSIONS: &[&str] = &["epub", "pdf", "txt"];
+/// Big enough for any illustrated EPUB or long PDF, small enough to refuse a disk image by mistake.
+const LARGEST_FILE: u64 = 300 * 1024 * 1024;
+const DEEPEST_FOLDER: usize = 6;
+const MOST_FILES: usize = 5000;
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum FileError {
+    #[error("The file isn't there any more.")]
+    Missing,
+    #[error("Pagewright isn't allowed to read that file.")]
+    Denied,
+    #[error("That file is too large to be a book.")]
+    TooLarge,
+    #[error("Pagewright doesn't read that kind of file.")]
+    NotABook,
+    #[error("{0}")]
+    Failed(String),
+}
+
+impl From<std::io::Error> for FileError {
+    fn from(error: std::io::Error) -> Self {
+        match error.kind() {
+            std::io::ErrorKind::NotFound => Self::Missing,
+            std::io::ErrorKind::PermissionDenied => Self::Denied,
+            _ => Self::Failed(error.to_string()),
+        }
+    }
+}
+
+/// Sent to the interface as `{ kind, message }`.
+impl Serialize for FileError {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let kind = match self {
+            Self::Missing => "missing",
+            Self::Denied => "denied",
+            Self::TooLarge => "too-large",
+            Self::NotABook => "not-a-book",
+            Self::Failed(_) => "failed",
+        };
+        let mut state = serializer.serialize_struct("FileError", 2)?;
+        state.serialize_field("kind", kind)?;
+        state.serialize_field("message", &self.to_string())?;
+        state.end()
+    }
+}
+
+pub fn is_book(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| BOOK_EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str()))
+}
+
+pub fn read_book(path: &Path) -> Result<Vec<u8>, FileError> {
+    if !is_book(path) {
+        return Err(FileError::NotABook);
+    }
+    if std::fs::metadata(path)?.len() > LARGEST_FILE {
+        return Err(FileError::TooLarge);
+    }
+    Ok(std::fs::read(path)?)
+}
+
+/// Book files in a folder and its subfolders, skipping hidden ones, in a stable order.
+pub fn books_in(folder: &Path) -> Result<Vec<PathBuf>, FileError> {
+    let mut found = Vec::new();
+    walk(folder, 0, &mut found)?;
+    found.sort();
+    Ok(found)
+}
+
+fn walk(folder: &Path, depth: usize, found: &mut Vec<PathBuf>) -> Result<(), FileError> {
+    for entry in std::fs::read_dir(folder)? {
+        if found.len() >= MOST_FILES {
+            return Ok(());
+        }
+        let Ok(entry) = entry else { continue };
+        let path = entry.path();
+        let hidden = entry.file_name().to_string_lossy().starts_with('.');
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
+        if hidden {
+            continue;
+        }
+        if kind.is_dir() && depth < DEEPEST_FOLDER {
+            // An unreadable subfolder shouldn't hide the books in the rest of the folder.
+            let _ = walk(&path, depth + 1, found);
+        } else if kind.is_file() && is_book(&path) {
+            found.push(path);
+        }
+    }
+    Ok(())
+}
+
+/// Files handed to Pagewright by the system (Open With, a file dropped on the Dock icon, launch
+/// arguments), kept until the interface asks for them, since they can arrive before it is ready.
+#[derive(Default)]
+pub struct Opened(Mutex<Vec<String>>);
+
+impl Opened {
+    pub fn push(&self, paths: impl IntoIterator<Item = PathBuf>) -> bool {
+        let books: Vec<String> = paths
+            .into_iter()
+            .filter(|path| is_book(path) && path.is_file())
+            .map(|path| path.to_string_lossy().into_owned())
+            .collect();
+        if books.is_empty() {
+            return false;
+        }
+        if let Ok(mut queue) = self.0.lock() {
+            queue.extend(books);
+        }
+        true
+    }
+
+    pub fn take(&self) -> Vec<String> {
+        self.0
+            .lock()
+            .map(|mut queue| std::mem::take(&mut *queue))
+            .unwrap_or_default()
+    }
+}
+
+/// Command-line arguments that name files: plain paths, or file:// URLs from some file managers.
+pub fn paths_from_args(args: impl IntoIterator<Item = String>, cwd: &Path) -> Vec<PathBuf> {
+    args.into_iter()
+        .filter(|arg| !arg.starts_with('-'))
+        .map(|arg| {
+            let plain = arg
+                .strip_prefix("file://")
+                .map_or(arg.clone(), percent_decode);
+            let path = PathBuf::from(plain);
+            if path.is_absolute() {
+                path
+            } else {
+                cwd.join(path)
+            }
+        })
+        .collect()
+}
+
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' && index + 2 < bytes.len() {
+            let hex = std::str::from_utf8(&bytes[index + 1..index + 3]).ok();
+            if let Some(byte) = hex.and_then(|hex| u8::from_str_radix(hex, 16).ok()) {
+                out.push(byte);
+                index += 3;
+                continue;
+            }
+        }
+        out.push(bytes[index]);
+        index += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folder(name: &str) -> PathBuf {
+        let path =
+            std::env::temp_dir().join(format!("pagewright-files-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).unwrap();
+        path
+    }
+
+    #[test]
+    fn finds_books_in_subfolders_but_not_hidden_ones() {
+        let root = folder("scan");
+        std::fs::create_dir_all(root.join("Fiction/Old")).unwrap();
+        std::fs::create_dir_all(root.join(".trash")).unwrap();
+        for file in [
+            "a.epub",
+            "Fiction/b.PDF",
+            "Fiction/Old/c.txt",
+            "notes.docx",
+            ".trash/d.epub",
+            ".hidden.epub",
+        ] {
+            std::fs::write(root.join(file), b"x").unwrap();
+        }
+        let found: Vec<String> = books_in(&root)
+            .unwrap()
+            .iter()
+            .map(|path| {
+                path.strip_prefix(&root)
+                    .unwrap()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        assert_eq!(found, vec!["Fiction/Old/c.txt", "Fiction/b.PDF", "a.epub"]);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn reads_only_books() {
+        let root = folder("read");
+        std::fs::write(root.join("a.txt"), b"hello").unwrap();
+        std::fs::write(root.join("a.sh"), b"rm").unwrap();
+        assert_eq!(read_book(&root.join("a.txt")).unwrap(), b"hello");
+        assert_eq!(read_book(&root.join("a.sh")), Err(FileError::NotABook));
+        assert_eq!(read_book(&root.join("gone.txt")), Err(FileError::Missing));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn opened_files_wait_until_taken() {
+        let root = folder("opened");
+        std::fs::write(root.join("a.epub"), b"x").unwrap();
+        let opened = Opened::default();
+        assert!(!opened.push([root.join("missing.epub"), root.join("notes.docx")]));
+        assert!(opened.push([root.join("a.epub")]));
+        assert_eq!(
+            opened.take(),
+            vec![root.join("a.epub").to_string_lossy().into_owned()]
+        );
+        assert!(opened.take().is_empty());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn arguments_become_paths() {
+        let cwd = Path::new("/home/jo");
+        assert_eq!(
+            paths_from_args(
+                [
+                    "--flag".into(),
+                    "Books/a.epub".into(),
+                    "file:///tmp/My%20Book.pdf".into(),
+                    "/abs.txt".into()
+                ],
+                cwd
+            ),
+            vec![
+                PathBuf::from("/home/jo/Books/a.epub"),
+                PathBuf::from("/tmp/My Book.pdf"),
+                PathBuf::from("/abs.txt")
+            ]
+        );
+    }
+
+    #[test]
+    fn file_errors_reach_the_interface_as_kind_and_message() {
+        let json = serde_json::to_string(&FileError::TooLarge).unwrap();
+        assert_eq!(
+            json,
+            r#"{"kind":"too-large","message":"That file is too large to be a book."}"#
+        );
+    }
+}

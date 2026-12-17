@@ -42,10 +42,11 @@ test('the Linux menu button offers every command with its shortcut', async ({ pa
   await page.goto('/?os=linux&theme=paper');
   await page.getByRole('button', { name: 'Menu' }).click();
   const menu = page.getByRole('menu');
-  await expect(menu.getByRole('menuitem')).toHaveCount(14);
+  await expect(menu.getByRole('menuitem')).toHaveCount(17);
   await expect(menu.getByRole('menuitem', { name: /Recent/ })).toContainText('Ctrl+2');
   await page.screenshot({ path: shot('linux-menu.png') });
-  await page.keyboard.press('ArrowDown');
+  // Add books, Add library folder, Find, Library, then Recent.
+  for (let step = 0; step < 4; step += 1) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('radio', { name: 'Recent' })).toHaveAttribute('aria-checked', 'true');
   await expect(menu).toBeHidden();

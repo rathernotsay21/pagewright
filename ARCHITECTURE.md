@@ -9,8 +9,10 @@ BUILD_BRIEF.md is the source of truth. This file records the choices the brief l
 - `src/lib/ui`: design tokens, bundled fonts and small primitives.
 - `src/lib/engine`: the typing engine, plain TypeScript with no interface code: character matching, building a page from paragraphs, and `TypingSession`, which owns states, the clock and the numbers.
 - `src/lib/stats`: how numbers are shown.
+- `src/lib/import`: the importers (EPUB, PDF, TXT), text clean-up and pagination, all plain TypeScript. `worker.ts` runs them in a Web Worker; `importer.ts` is the window's side of it.
+- `src/lib/library`: adding books (`add.ts`), the shelf's state (`shelf.svelte.ts`), the reading model (`reading.ts`), covers and the library's components.
 - `src/screens`: one component per section; `src/screens/typing` is the typing screen.
-- `src-tauri`: the window, the macOS menu (`menu.rs`) and the SQLite file (`storage.rs`).
+- `src-tauri`: the window, the macOS menu (`menu.rs`), the SQLite file (`storage.rs`), books (`books.rs`) and reading files and folders from disk (`files.rs`).
 - `tests/screens`: Playwright tests against the dev server with the in-memory platform. Pictures land in `test-results/screens`; CI uploads them.
 
 ## Decisions
@@ -33,7 +35,20 @@ BUILD_BRIEF.md is the source of truth. This file records the choices the brief l
 - WPM is correct characters ÷ 5 per minute of active time; accuracy is correct keystrokes ÷ all keystrokes, so fixed mistakes still count. A gap between keys counts toward active time only up to the idle limit, so a pause costs at most that many seconds.
 - Fix-words mode refuses the space (or break) after a word with a mistake, and a finished word can't be reopened; stop mode keeps the caret on a wrong key until the right one.
 - Rule settings (mistakes, accents, capitals, punctuation, new paragraph key) apply from the next page once typing has started, so a page's numbers always come from one set of rules.
-- Until the importer arrives, the typing screen uses three hand-split pages from Alice's Adventures in Wonderland, chapter I (public domain).
+- The sample (three hand-split pages from Alice's Adventures in Wonderland, chapter I) stays for an empty library; books are paged by the paginator.
+- An imported book is a title, author, language, description, optional cover and chapters; a chapter is paragraphs, and a `\n` inside a paragraph is a line break (verse). Stored chapter text is the paragraphs joined by a blank line, so pages (and, in Phase 4, progress) are character ranges into it.
+- Pages aim for 800, 1,400 or 2,500 characters and end within 30% of that: at a paragraph break if one is near, else after a sentence, else between words. No page crosses a chapter or splits a word, and a last bit under 30% of a page joins the page before it. Changing the page length keeps the reader on the page that holds where they were.
+- Headings are not typed: a chapter's heading becomes its title, shown in the typing bar, and its first page starts with the text.
+- Front and back matter (cover, title page, contents, copyright, licence, the Gutenberg header and footer) is kept but marked skipped, so it is never paged; footnote markers, page numbers and note references are dropped.
+- EPUB chapters come from the table of contents, so a Gutenberg file holding several chapters is split at its anchors, and a file the contents doesn't name continues the chapter before it. DRM is detected from `encryption.xml` or `sinf.xml`; font obfuscation alone is not DRM.
+- PDF text is rebuilt from positioned runs: running heads and page numbers that repeat on many pages are removed; two columns are read left then right when at least five lines sit in each half; a hyphen at a line end is removed only when the joined word occurs elsewhere in the book. A PDF with almost no text on most pages is reported as scanned.
+- TXT is decoded as UTF-8 (or UTF-16 with a byte-order mark), else Windows-1252. Hard-wrapped lines are rejoined when the text is wrapped near one width; short, indented runs stay as verse. Without a Gutenberg header, a short opening line before the first chapter is the title, and a "by …" line the author.
+- Books are identified by a SHA-256 of the file: adding the same file again opens the book already on the shelf, and adding it after removing it brings the old one back.
+- Removing a book hides it (`removed_at`) so Undo can bring it back; removed books stay out of library-folder scans.
+- Library folders are scanned at launch (6 levels deep, up to 5,000 files, hidden folders skipped); only files whose paths aren't already known are imported.
+- Generated covers pick a cloth color from the title and author, so a book always looks the same; every ink passes 7:1 contrast on its cloth.
+- Files are read in Rust and handed to the window as bytes, so the window needs no file-system permissions; the dialog plugin only returns paths.
+- Opening files: on Linux the `.deb` registers Pagewright for EPUB, PDF and plain text (as an alternative, never the default), and a second launch passes its files to the running window (single-instance plugin). On a Mac, Finder's open events arrive through `RunEvent::Opened`.
 - The app icon is a first version (open book with a caret); Phase 7 refines it on Apple's icon template.
 
 ## Dependencies
@@ -43,6 +58,11 @@ BUILD_BRIEF.md is the source of truth. This file records the choices the brief l
 - `@lucide/svelte`: one consistent outline icon set; each icon is imported on its own so only used icons ship.
 - `rusqlite` (bundled SQLite): the fixed storage choice; bundling avoids depending on each system's SQLite version.
 - `serde`, `thiserror`: typed command results and errors at the Rust boundary.
+- `fflate`: unzips EPUBs (small, pure JavaScript, works in a worker).
+- `htmlparser2` and `domhandler`: parse EPUB XHTML, OPF and NCX inside the worker, where `DOMParser` doesn't exist; forgiving of the broken markup real ebooks contain.
+- `pdfjs-dist`: reads PDF text and positions, as the brief specifies; the legacy build, so it runs on Safari 16, loaded only when a PDF is imported.
+- `@tauri-apps/plugin-dialog` / `tauri-plugin-dialog`: the system's open and folder dialogs.
+- `tauri-plugin-single-instance`: a book opened while Pagewright runs goes to the open window instead of starting a second copy.
 - Dev only: `vitest`, `@playwright/test`, `svelte-check`, `eslint` with `typescript-eslint` and `eslint-plugin-svelte`, `prettier` with `prettier-plugin-svelte`, `@tauri-apps/cli`, `@tsconfig/svelte`, `@types/node`, `globals`, `serde_json` (Rust tests).
 - TypeScript stays on 6.0 because `typescript-eslint` doesn't support 7 yet.
 - Fonts are vendored from the Fontsource packages (Instrument Sans, Literata, Newsreader, JetBrains Mono, iA Writer Quattro, OpenDyslexic) with their SIL Open Font License texts, rather than kept as npm dependencies.

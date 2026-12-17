@@ -5,6 +5,9 @@ use tauri::{AppHandle, Emitter, Runtime};
 
 /// Must match `commands` in src/lib/app/commands.ts.
 const COMMANDS: &[&str] = &[
+    "import-books",
+    "add-library-folder",
+    "find",
     "show-library",
     "show-recent",
     "show-classics",
@@ -43,6 +46,13 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .quit()
         .build()?;
 
+    let file = SubmenuBuilder::new(app, "File")
+        .item(&item("import-books", "Add Books…", Some("CmdOrCtrl+O"))?)
+        .item(&item("add-library-folder", "Add Library Folder…", None)?)
+        .separator()
+        .close_window()
+        .build()?;
+
     let edit = SubmenuBuilder::new(app, "Edit")
         .undo()
         .redo()
@@ -51,6 +61,8 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .copy()
         .paste()
         .select_all()
+        .separator()
+        .item(&item("find", "Find", Some("CmdOrCtrl+F"))?)
         .build()?;
 
     let view = SubmenuBuilder::new(app, "View")
@@ -104,7 +116,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .build()?;
     help.set_as_help_menu_for_nsapp()?;
 
-    Menu::with_items(app, &[&app_menu, &edit, &view, &window, &help])
+    Menu::with_items(app, &[&app_menu, &file, &edit, &view, &window, &help])
 }
 
 /// Passes the app's own menu commands to the interface; the system handles its predefined items.

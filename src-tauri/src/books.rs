@@ -1,0 +1,357 @@
+//! Books on the shelf: saved once per file (by hash), listed, opened, removed with Undo.
+
+use rusqlite::{params, OptionalExtension};
+use serde::{Deserialize, Serialize};
+
+use crate::storage::{StorageError, Store};
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewChapter {
+    pub title: String,
+    pub skipped: bool,
+    pub text: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewBook {
+    pub hash: String,
+    pub title: String,
+    pub author: String,
+    pub language: String,
+    pub description: String,
+    pub format: String,
+    pub source_name: String,
+    pub source_path: Option<String>,
+    pub cover: Option<Vec<u8>>,
+    pub cover_type: Option<String>,
+    pub chapters: Vec<NewChapter>,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Added {
+    pub id: i64,
+    /// The same file was already on the shelf (or removed from it); that book is returned instead.
+    pub existing: bool,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct BookSummary {
+    pub id: i64,
+    pub title: String,
+    pub author: String,
+    pub format: String,
+    pub has_cover: bool,
+    pub added_at: i64,
+    pub opened_at: Option<i64>,
+    pub chapters: i64,
+    pub characters: i64,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct StoredChapter {
+    pub title: String,
+    pub skipped: bool,
+    pub text: String,
+}
+
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct StoredBook {
+    pub id: i64,
+    pub title: String,
+    pub author: String,
+    pub language: String,
+    pub description: String,
+    pub format: String,
+    pub source_name: String,
+    pub added_at: i64,
+    pub chapters: Vec<StoredChapter>,
+}
+
+impl Store {
+    /// Saves a book, or returns the one already saved from the same file (restoring it if removed).
+    pub fn add_book(&self, book: &NewBook, now: i64) -> Result<Added, StorageError> {
+        let mut connection = self.connection()?;
+        let transaction = connection.transaction()?;
+        let existing: Option<i64> = transaction
+            .query_row(
+                "SELECT id FROM books WHERE hash = ?1",
+                [&book.hash],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if let Some(id) = existing {
+            transaction.execute(
+                "UPDATE books SET removed_at = NULL, source_path = COALESCE(?2, source_path) WHERE id = ?1",
+                params![id, book.source_path],
+            )?;
+            transaction.commit()?;
+            return Ok(Added { id, existing: true });
+        }
+        transaction.execute(
+            "INSERT INTO books (hash, title, author, language, description, format, source_name,
+                source_path, cover, cover_type, added_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+            params![
+                book.hash,
+                book.title,
+                book.author,
+                book.language,
+                book.description,
+                book.format,
+                book.source_name,
+                book.source_path,
+                book.cover,
+                book.cover_type,
+                now
+            ],
+        )?;
+        let id = transaction.last_insert_rowid();
+        {
+            let mut insert = transaction.prepare(
+                "INSERT INTO chapters (book_id, position, title, skipped, text) VALUES (?1, ?2, ?3, ?4, ?5)",
+            )?;
+            for (position, chapter) in book.chapters.iter().enumerate() {
+                let position = i64::try_from(position).unwrap_or(i64::MAX);
+                insert.execute(params![
+                    id,
+                    position,
+                    chapter.title,
+                    chapter.skipped,
+                    chapter.text
+                ])?;
+            }
+        }
+        transaction.commit()?;
+        Ok(Added {
+            id,
+            existing: false,
+        })
+    }
+
+    /// The shelf, most recently opened (or added) first.
+    pub fn list_books(&self) -> Result<Vec<BookSummary>, StorageError> {
+        let connection = self.connection()?;
+        let mut statement = connection.prepare(
+            "SELECT b.id, b.title, b.author, b.format, b.cover IS NOT NULL, b.added_at, b.opened_at,
+                    COUNT(c.position) FILTER (WHERE c.skipped = 0),
+                    COALESCE(SUM(LENGTH(c.text)) FILTER (WHERE c.skipped = 0), 0)
+             FROM books b LEFT JOIN chapters c ON c.book_id = b.id
+             WHERE b.removed_at IS NULL
+             GROUP BY b.id
+             ORDER BY COALESCE(b.opened_at, b.added_at) DESC, b.id DESC",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok(BookSummary {
+                id: row.get(0)?,
+                title: row.get(1)?,
+                author: row.get(2)?,
+                format: row.get(3)?,
+                has_cover: row.get(4)?,
+                added_at: row.get(5)?,
+                opened_at: row.get(6)?,
+                chapters: row.get(7)?,
+                characters: row.get(8)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    pub fn load_book(&self, id: i64) -> Result<Option<StoredBook>, StorageError> {
+        let connection = self.connection()?;
+        let book = connection
+            .query_row(
+                "SELECT id, title, author, language, description, format, source_name, added_at
+                 FROM books WHERE id = ?1 AND removed_at IS NULL",
+                [id],
+                |row| {
+                    Ok(StoredBook {
+                        id: row.get(0)?,
+                        title: row.get(1)?,
+                        author: row.get(2)?,
+                        language: row.get(3)?,
+                        description: row.get(4)?,
+                        format: row.get(5)?,
+                        source_name: row.get(6)?,
+                        added_at: row.get(7)?,
+                        chapters: Vec::new(),
+                    })
+                },
+            )
+            .optional()?;
+        let Some(mut book) = book else {
+            return Ok(None);
+        };
+        let mut statement = connection.prepare(
+            "SELECT title, skipped, text FROM chapters WHERE book_id = ?1 ORDER BY position",
+        )?;
+        let chapters = statement.query_map([id], |row| {
+            Ok(StoredChapter {
+                title: row.get(0)?,
+                skipped: row.get(1)?,
+                text: row.get(2)?,
+            })
+        })?;
+        book.chapters = chapters.collect::<Result<_, _>>()?;
+        Ok(Some(book))
+    }
+
+    pub fn book_cover(&self, id: i64) -> Result<Option<Vec<u8>>, StorageError> {
+        Ok(self
+            .connection()?
+            .query_row("SELECT cover FROM books WHERE id = ?1", [id], |row| {
+                row.get(0)
+            })
+            .optional()?
+            .flatten())
+    }
+
+    pub fn set_book_removed(&self, id: i64, removed_at: Option<i64>) -> Result<(), StorageError> {
+        self.connection()?.execute(
+            "UPDATE books SET removed_at = ?2 WHERE id = ?1",
+            params![id, removed_at],
+        )?;
+        Ok(())
+    }
+
+    pub fn mark_opened(&self, id: i64, now: i64) -> Result<(), StorageError> {
+        self.connection()?.execute(
+            "UPDATE books SET opened_at = ?2 WHERE id = ?1",
+            params![id, now],
+        )?;
+        Ok(())
+    }
+
+    /// Every file path a book came from, removed books included, so folder scans skip them.
+    pub fn known_paths(&self) -> Result<Vec<String>, StorageError> {
+        let connection = self.connection()?;
+        let mut statement =
+            connection.prepare("SELECT source_path FROM books WHERE source_path IS NOT NULL")?;
+        let rows = statement.query_map([], |row| row.get(0))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn book(hash: &str, path: Option<&str>) -> NewBook {
+        NewBook {
+            hash: hash.into(),
+            title: "Alice".into(),
+            author: "Lewis Carroll".into(),
+            language: "en".into(),
+            description: String::new(),
+            format: "epub".into(),
+            source_name: "alice.epub".into(),
+            source_path: path.map(Into::into),
+            cover: Some(vec![1, 2, 3]),
+            cover_type: Some("image/jpeg".into()),
+            chapters: vec![
+                NewChapter {
+                    title: "Contents".into(),
+                    skipped: true,
+                    text: "I. One".into(),
+                },
+                NewChapter {
+                    title: "One".into(),
+                    skipped: false,
+                    text: "Alice was\n\nbeginning".into(),
+                },
+            ],
+        }
+    }
+
+    #[test]
+    fn a_book_round_trips() {
+        let store = Store::in_memory();
+        let added = store
+            .add_book(&book("h1", Some("/books/alice.epub")), 100)
+            .unwrap();
+        assert_eq!(
+            added,
+            Added {
+                id: 1,
+                existing: false
+            }
+        );
+        let loaded = store.load_book(1).unwrap().unwrap();
+        assert_eq!(loaded.title, "Alice");
+        assert_eq!(loaded.chapters.len(), 2);
+        assert_eq!(loaded.chapters[1].text, "Alice was\n\nbeginning");
+        assert!(loaded.chapters[0].skipped);
+        assert_eq!(store.book_cover(1).unwrap(), Some(vec![1, 2, 3]));
+        let shelf = store.list_books().unwrap();
+        assert_eq!(shelf.len(), 1);
+        assert_eq!(shelf[0].chapters, 1);
+        assert_eq!(shelf[0].characters, 20);
+    }
+
+    #[test]
+    fn the_same_file_twice_is_one_book() {
+        let store = Store::in_memory();
+        store.add_book(&book("h1", None), 100).unwrap();
+        let again = store
+            .add_book(&book("h1", Some("/new/place.epub")), 200)
+            .unwrap();
+        assert_eq!(
+            again,
+            Added {
+                id: 1,
+                existing: true
+            }
+        );
+        assert_eq!(store.list_books().unwrap().len(), 1);
+        assert_eq!(
+            store.known_paths().unwrap(),
+            vec!["/new/place.epub".to_string()]
+        );
+    }
+
+    #[test]
+    fn removing_hides_and_undo_restores() {
+        let store = Store::in_memory();
+        store.add_book(&book("h1", Some("/a.epub")), 100).unwrap();
+        store.set_book_removed(1, Some(150)).unwrap();
+        assert!(store.list_books().unwrap().is_empty());
+        assert!(store.load_book(1).unwrap().is_none());
+        // Still known, so a library folder scan doesn't bring it back.
+        assert_eq!(store.known_paths().unwrap(), vec!["/a.epub".to_string()]);
+        store.set_book_removed(1, None).unwrap();
+        assert_eq!(store.list_books().unwrap().len(), 1);
+        // Importing a removed book's file again brings it back too.
+        store.set_book_removed(1, Some(160)).unwrap();
+        assert!(store.add_book(&book("h1", None), 170).unwrap().existing);
+        assert_eq!(store.list_books().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn the_shelf_lists_recently_opened_first() {
+        let store = Store::in_memory();
+        store.add_book(&book("h1", None), 100).unwrap();
+        store.add_book(&book("h2", None), 200).unwrap();
+        assert_eq!(store.list_books().unwrap()[0].id, 2);
+        store.mark_opened(1, 300).unwrap();
+        assert_eq!(store.list_books().unwrap()[0].id, 1);
+    }
+
+    #[test]
+    fn removing_a_book_row_removes_its_chapters() {
+        let store = Store::in_memory();
+        store.add_book(&book("h1", None), 100).unwrap();
+        let connection = store.connection().unwrap();
+        connection
+            .execute("DELETE FROM books WHERE id = 1", [])
+            .unwrap();
+        let left: i64 = connection
+            .query_row("SELECT COUNT(*) FROM chapters", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(left, 0);
+    }
+}

@@ -7,6 +7,7 @@
     errorModes,
     idleSeconds,
     mistakeDisplays,
+    pageLengths,
     readingFonts,
     statsRates,
     type CaretStyle,
@@ -17,6 +18,7 @@
     type Settings,
   } from '../../lib/app/settings';
   import type { BreakKey, ErrorMode } from '../../lib/engine/session';
+  import type { PageLength } from '../../lib/import/paginate';
 
   interface Props {
     settings: Settings;
@@ -47,6 +49,18 @@
         {/each}
       </select>
     </label>
+    <div class="row">
+      <span>Page length</span>
+      <SegmentedControl
+        label="Page length"
+        options={pageLengths}
+        labels={{ short: 'Short', standard: 'Standard', long: 'Long' }}
+        value={settings.pageLength}
+        onchange={(value: PageLength) => {
+          onchange('pageLength', value);
+        }}
+      />
+    </div>
     <div class="row">
       <span>Caret</span>
       <SegmentedControl

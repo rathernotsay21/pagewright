@@ -9,6 +9,7 @@
     "core:window:allow-set-fullscreen",
     "core:window:allow-is-fullscreen",
     "core:window:allow-close",
-    "window-state:default"
+    "window-state:default",
+    "dialog:allow-open"
   ]
 }

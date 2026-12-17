@@ -1,8 +1,12 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { open } from '@tauri-apps/plugin-dialog';
 import { isCommand } from '../app/commands';
-import type { OS, Outcome, Platform, StorageError } from './types';
+import { formatOf } from '../import/book';
+import type { Added, BookSummary, StoredBook } from '../library/types';
+import type { BookFile, FileProblem, OS, Outcome, Platform, StorageError } from './types';
 
 interface AppInfo {
   os: OS;
@@ -19,6 +23,59 @@ function isStorageError(value: unknown): value is StorageError {
     (value.kind === 'unavailable' || value.kind === 'failed') &&
     typeof value.message === 'string'
   );
+}
+
+function isFileProblem(value: unknown): value is FileProblem {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'kind' in value &&
+    'message' in value &&
+    typeof value.kind === 'string' &&
+    ['missing', 'denied', 'too-large', 'not-a-book', 'failed'].includes(value.kind) &&
+    typeof value.message === 'string'
+  );
+}
+
+async function callFiles<T>(
+  command: string,
+  args: Record<string, unknown>,
+): Promise<Outcome<T, FileProblem>> {
+  try {
+    return { ok: true, value: await invoke<T>(command, args) };
+  } catch (error: unknown) {
+    return {
+      ok: false,
+      error: isFileProblem(error) ? error : { kind: 'failed', message: String(error) },
+    };
+  }
+}
+
+const nameOf = (path: string) => path.split(/[\\/]/).pop() ?? path;
+
+function fileAt(path: string): BookFile {
+  return {
+    name: nameOf(path),
+    path,
+    read: async () => {
+      const read = await callFiles<ArrayBuffer>('file_read', { path });
+      return read.ok ? { ok: true, value: new Uint8Array(read.value) } : read;
+    },
+  };
+}
+
+/** Dropped paths: book files as they are, folders opened up into the books inside them. */
+async function expand(paths: readonly string[]): Promise<BookFile[]> {
+  const files: BookFile[] = [];
+  for (const path of paths) {
+    if (formatOf(path)) {
+      files.push(fileAt(path));
+      continue;
+    }
+    const inside = await callFiles<string[]>('folder_books', { path });
+    if (inside.ok) files.push(...inside.value.map(fileAt));
+  }
+  return files;
 }
 
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<Outcome<T>> {
@@ -54,5 +111,56 @@ export async function createTauriPlatform(): Promise<Platform> {
         void window.isFullscreen().then(handler);
       }),
     quit: () => window.close(),
+
+    listBooks: () => call<BookSummary[]>('books_list'),
+    addBook: (book) =>
+      // Bytes travel as a plain array: a typed array would arrive as an object of numbered keys.
+      call<Added>('book_add', {
+        book: { ...book, cover: book.cover ? Array.from(book.cover) : null },
+      }),
+    loadBook: (id) => call<StoredBook | null>('book_load', { id }),
+    bookCover: async (id) => {
+      const cover = await call<ArrayBuffer>('book_cover', { id });
+      return cover.ok ? { ok: true, value: new Uint8Array(cover.value) } : cover;
+    },
+    removeBook: (id) => call<null>('book_remove', { id }),
+    restoreBook: (id) => call<null>('book_restore', { id }),
+    markBookOpened: (id) => call<null>('book_opened', { id }),
+    knownBookPaths: () => call<string[]>('books_known_paths'),
+
+    chooseBookFiles: async () => {
+      const chosen = await open({
+        multiple: true,
+        filters: [{ name: 'Books', extensions: ['epub', 'pdf', 'txt'] }],
+      });
+      return (chosen ?? []).map(fileAt);
+    },
+    canChooseFolders: true,
+    chooseFolder: async () => (await open({ directory: true })) ?? undefined,
+    booksInFolder: async (path) => {
+      const inside = await callFiles<string[]>('folder_books', { path });
+      return inside.ok ? { ok: true, value: inside.value.map(fileAt) } : inside;
+    },
+    onFilesDropped: (handlers) =>
+      getCurrentWebview().onDragDropEvent((event) => {
+        const { payload } = event;
+        if (payload.type === 'enter' || payload.type === 'over') handlers.hover(true);
+        else if (payload.type === 'leave') handlers.hover(false);
+        else {
+          handlers.hover(false);
+          void expand(payload.paths).then((files) => {
+            handlers.drop(files);
+          });
+        }
+      }),
+    onFilesOpened: async (handler) => {
+      const take = async () => {
+        const paths = await invoke<string[]>('opened_files_take');
+        if (paths.length) handler(paths.map(fileAt));
+      };
+      const unlisten = await listen('files-opened', () => void take());
+      await take();
+      return unlisten;
+    },
   };
 }
