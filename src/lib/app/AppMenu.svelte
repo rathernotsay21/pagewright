@@ -19,6 +19,7 @@
   const groups: readonly (readonly Command[])[] = [
     ['show-library', 'show-recent', 'show-classics', 'show-test'],
     ['text-bigger', 'text-smaller', 'text-reset', 'toggle-fullscreen'],
+    ['previous-page', 'next-page', 'restart-page'],
     ['show-shortcuts', 'show-about'],
     ['quit'],
   ];

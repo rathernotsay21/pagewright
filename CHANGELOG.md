@@ -4,6 +4,17 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### 0.2.0: Typing (test build)
+
+- Type a sample page: the opening of Alice's Adventures in Wonderland.
+- Three ways to handle mistakes: move on, fix each word, or stop until right.
+- Caret styles (line, block, underline or none), with smooth movement.
+- Live speed and accuracy, updated per word, line or page, or hidden.
+- The clock pauses when you stop typing; Escape pauses on purpose.
+- A results card for each page: speed, accuracy, time, mistakes and missed words.
+- OpenDyslexic as a reading font.
+- Settings for accents, capitals, punctuation and the new-paragraph key.
+
 ### 0.1.0: Foundations (test build)
 
 - The Pagewright window on Mac and Pop!_OS, with a toolbar for Library, Recent, Free classics and Typing test.

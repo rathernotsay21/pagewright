@@ -1,0 +1,148 @@
+<script lang="ts">
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+  import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+  import IconButton from '../../lib/ui/IconButton.svelte';
+  import { formatAccuracy, formatWpm } from '../../lib/stats/format';
+  import type { Snippet } from 'svelte';
+
+  interface Props {
+    chapter: string;
+    page: number;
+    pages: number;
+    /** Undefined when live stats are hidden. */
+    stats: { wpm: number; accuracy: number } | undefined;
+    paused: boolean;
+    settingsOpen: boolean;
+    onback: () => void;
+    onrestart: () => void;
+    onsettings: () => void;
+    settingsPanel: Snippet;
+  }
+
+  let {
+    chapter,
+    page,
+    pages,
+    stats,
+    paused,
+    settingsOpen,
+    onback,
+    onrestart,
+    onsettings,
+    settingsPanel,
+  }: Props = $props();
+</script>
+
+<header class="bar" data-tauri-drag-region>
+  <div class="start" data-tauri-drag-region>
+    <IconButton label="Back to library" onclick={onback}>
+      <ArrowLeft size={18} strokeWidth={1.75} />
+    </IconButton>
+  </div>
+  <div class="center" data-tauri-drag-region>
+    <span class="chapter">{chapter}</span>
+    <span class="sep" aria-hidden="true">·</span>
+    <span>Page {page} of {pages}</span>
+    {#if stats}
+      <span class="sep" aria-hidden="true">·</span>
+      <span
+        class="stat"
+        title="Words per minute: correct characters ÷ 5, per minute of active typing. The clock pauses when you stop."
+        aria-label="{formatWpm(stats.wpm)} words per minute"
+      >
+        <b>{formatWpm(stats.wpm)}</b> wpm
+      </span>
+      <span
+        class="stat"
+        title="Accuracy: correct keystrokes ÷ all keystrokes. Fixed mistakes still count."
+        aria-label="{formatAccuracy(stats.accuracy)} accuracy"
+      >
+        <b>{formatAccuracy(stats.accuracy)}</b>
+      </span>
+    {/if}
+    {#if paused}
+      <span class="paused" role="status">Timer paused</span>
+    {/if}
+  </div>
+  <div class="end" data-tauri-drag-region>
+    <IconButton label="Restart page" onclick={onrestart}>
+      <RotateCcw size={17} strokeWidth={1.75} />
+    </IconButton>
+    <div class="anchor">
+      <IconButton label="Typing settings" aria-expanded={settingsOpen} onclick={onsettings}>
+        <SlidersHorizontal size={17} strokeWidth={1.75} />
+      </IconButton>
+      {#if settingsOpen}
+        <div class="panel">{@render settingsPanel()}</div>
+      {/if}
+    </div>
+  </div>
+</header>
+
+<style>
+  .bar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    height: var(--toolbar-height);
+    padding-inline: calc(var(--space-3) + var(--toolbar-inset-start)) var(--space-3);
+  }
+
+  .center {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+  }
+
+  .chapter {
+    max-width: 280px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .stat b {
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+
+  .paused {
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-sunken);
+    font-size: var(--text-xs);
+  }
+
+  .end {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-1);
+  }
+
+  .anchor {
+    position: relative;
+  }
+
+  .panel {
+    position: absolute;
+    top: calc(100% + var(--space-1));
+    right: 0;
+    z-index: 10;
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow:
+      0 0 0 1px var(--color-line),
+      0 8px 28px var(--color-shadow);
+    animation: appear var(--duration-quick) var(--ease-out);
+  }
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+</style>

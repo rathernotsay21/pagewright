@@ -1,10 +1,47 @@
+import type { BreakKey, ErrorMode } from '../engine/session';
+
 export const themeChoices = ['system', 'paper', 'sepia', 'ink'] as const;
 export type ThemeChoice = (typeof themeChoices)[number];
 export type Theme = Exclude<ThemeChoice, 'system'>;
 
+export const errorModes = ['free', 'fix-words', 'stop'] as const satisfies readonly ErrorMode[];
+export const breakKeys = ['return', 'space'] as const satisfies readonly BreakKey[];
+export const caretStyles = ['line', 'block', 'underline', 'none'] as const;
+export type CaretStyle = (typeof caretStyles)[number];
+export const statsRates = ['word', 'line', 'page', 'off'] as const;
+export type StatsRate = (typeof statsRates)[number];
+export const mistakeDisplays = ['typed', 'expected'] as const;
+export type MistakeDisplay = (typeof mistakeDisplays)[number];
+export const idleSeconds = [3, 5, 10] as const;
+
+export const readingFonts = {
+  'instrument-sans': { label: 'Instrument Sans', family: "'Instrument Sans'" },
+  literata: { label: 'Literata', family: "'Literata'" },
+  newsreader: { label: 'Newsreader', family: "'Newsreader'" },
+  'ia-writer-quattro': { label: 'iA Writer Quattro', family: "'iA Writer Quattro'" },
+  'jetbrains-mono': { label: 'JetBrains Mono', family: "'JetBrains Mono'" },
+  opendyslexic: { label: 'OpenDyslexic', family: "'OpenDyslexic'" },
+} as const;
+export type ReadingFont = keyof typeof readingFonts;
+const readingFontChoices = Object.keys(readingFonts) as ReadingFont[];
+
 export interface Settings {
   readonly theme: ThemeChoice;
   readonly readingSize: number;
+  readonly readingFont: ReadingFont;
+  readonly errorMode: ErrorMode;
+  readonly breakKey: BreakKey;
+  readonly caretStyle: CaretStyle;
+  readonly smoothCaret: boolean;
+  readonly statsRate: StatsRate;
+  /** Show the letter actually typed (TypeLit's literal mistypes) or the book's letter. */
+  readonly mistakeDisplay: MistakeDisplay;
+  readonly colorblindMistakes: boolean;
+  readonly ignoreAccents: boolean;
+  readonly ignoreCase: boolean;
+  readonly skipPunctuation: boolean;
+  readonly idleSeconds: (typeof idleSeconds)[number];
+  readonly autoNextPage: boolean;
 }
 
 export const readingSizes = { min: 16, max: 32, step: 2, initial: 22 } as const;
@@ -12,18 +49,72 @@ export const readingSizes = { min: 16, max: 32, step: 2, initial: 22 } as const;
 export const defaultSettings: Settings = {
   theme: 'system',
   readingSize: readingSizes.initial,
+  readingFont: 'instrument-sans',
+  errorMode: 'free',
+  breakKey: 'return',
+  caretStyle: 'line',
+  smoothCaret: true,
+  statsRate: 'word',
+  mistakeDisplay: 'typed',
+  colorblindMistakes: false,
+  ignoreAccents: false,
+  ignoreCase: false,
+  skipPunctuation: false,
+  idleSeconds: 5,
+  autoNextPage: false,
 };
 
 export type SettingKey = keyof Settings;
 
+type Reader<T> = (value: unknown) => T | undefined;
+
+const oneOf =
+  <T>(choices: readonly T[]): Reader<T> =>
+  (value) =>
+    choices.find((choice) => choice === value);
+
+const flag: Reader<boolean> = (value) => (typeof value === 'boolean' ? value : undefined);
+
+const readers: { readonly [K in SettingKey]: Reader<Settings[K]> } = {
+  theme: oneOf(themeChoices),
+  readingSize: (value) => (typeof value === 'number' ? clampReadingSize(value) : undefined),
+  readingFont: oneOf(readingFontChoices),
+  errorMode: oneOf(errorModes),
+  breakKey: oneOf(breakKeys),
+  caretStyle: oneOf(caretStyles),
+  smoothCaret: flag,
+  statsRate: oneOf(statsRates),
+  mistakeDisplay: oneOf(mistakeDisplays),
+  colorblindMistakes: flag,
+  ignoreAccents: flag,
+  ignoreCase: flag,
+  skipPunctuation: flag,
+  idleSeconds: oneOf(idleSeconds),
+  autoNextPage: flag,
+};
+
+function read<K extends SettingKey>(key: K, stored: Readonly<Record<string, string>>): Settings[K] {
+  return readers[key](readJson(stored[key])) ?? defaultSettings[key];
+}
+
 /** Stored values are JSON text keyed by setting name. Anything missing or unreadable falls back to its default. */
 export function parseSettings(stored: Readonly<Record<string, string>>): Settings {
-  const theme = readJson(stored['theme']);
-  const readingSize = readJson(stored['readingSize']);
   return {
-    theme: themeChoices.find((choice) => choice === theme) ?? defaultSettings.theme,
-    readingSize:
-      typeof readingSize === 'number' ? clampReadingSize(readingSize) : defaultSettings.readingSize,
+    theme: read('theme', stored),
+    readingSize: read('readingSize', stored),
+    readingFont: read('readingFont', stored),
+    errorMode: read('errorMode', stored),
+    breakKey: read('breakKey', stored),
+    caretStyle: read('caretStyle', stored),
+    smoothCaret: read('smoothCaret', stored),
+    statsRate: read('statsRate', stored),
+    mistakeDisplay: read('mistakeDisplay', stored),
+    colorblindMistakes: read('colorblindMistakes', stored),
+    ignoreAccents: read('ignoreAccents', stored),
+    ignoreCase: read('ignoreCase', stored),
+    skipPunctuation: read('skipPunctuation', stored),
+    idleSeconds: read('idleSeconds', stored),
+    autoNextPage: read('autoNextPage', stored),
   };
 }
 

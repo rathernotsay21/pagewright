@@ -1,19 +1,25 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
+
   interface Props {
     message: string;
+    action?: Snippet;
   }
 
-  let { message }: Props = $props();
+  let { message, action }: Props = $props();
 </script>
 
 <div class="empty">
   <p>{message}</p>
+  {@render action?.()}
 </div>
 
 <style>
   .empty {
     display: grid;
-    place-items: center;
+    place-content: center;
+    justify-items: center;
+    gap: var(--space-4);
     height: 100%;
     padding: var(--space-7);
   }

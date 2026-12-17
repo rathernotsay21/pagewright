@@ -25,6 +25,15 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
       if (document.fullscreenElement) await document.exitFullscreen();
       else await document.documentElement.requestFullscreen();
     },
+    onFullscreenChange: (handler) => {
+      const onchange = () => {
+        handler(document.fullscreenElement !== null);
+      };
+      document.addEventListener('fullscreenchange', onchange);
+      return Promise.resolve(() => {
+        document.removeEventListener('fullscreenchange', onchange);
+      });
+    },
     quit: () => Promise.resolve(),
   };
 }
