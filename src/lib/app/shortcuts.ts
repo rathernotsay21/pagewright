@@ -21,6 +21,7 @@ const shared: readonly Shortcut[] = [
   { command: 'show-recent', keys: ['2'], primary: true, label: '2' },
   { command: 'show-classics', keys: ['3'], primary: true, label: '3' },
   { command: 'show-test', keys: ['4'], primary: true, label: '4' },
+  { command: 'show-stats', keys: ['5'], primary: true, label: '5' },
   { command: 'text-bigger', keys: ['=', '+'], primary: true, label: '+' },
   { command: 'text-smaller', keys: ['-', '_'], primary: true, label: '−' },
   { command: 'text-reset', keys: ['0'], primary: true, label: '0' },

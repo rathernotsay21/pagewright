@@ -11,6 +11,8 @@
     chapter: string;
     page: number;
     pages: number;
+    /** For a timed test or drill: the time left, shown in place of the page number. */
+    timeLeft?: string | undefined;
     /** Undefined when live stats are hidden. */
     stats: { wpm: number; accuracy: number } | undefined;
     paused: boolean;
@@ -27,6 +29,7 @@
     chapter,
     page,
     pages,
+    timeLeft,
     stats,
     paused,
     settingsOpen,
@@ -51,7 +54,11 @@
       <span class="chapter" title={chapter}>{chapter}</span>
     {/if}
     <span class="sep" aria-hidden="true">·</span>
-    <span>Page {page} of {pages}</span>
+    {#if timeLeft !== undefined}
+      <span class="time" role="timer" aria-label="{timeLeft} left">{timeLeft} left</span>
+    {:else}
+      <span>Page {page} of {pages}</span>
+    {/if}
     {#if stats}
       <span class="sep" aria-hidden="true">·</span>
       <span
@@ -74,7 +81,7 @@
     {/if}
   </div>
   <div class="end" data-tauri-drag-region>
-    <IconButton label="Restart page" onclick={onrestart}>
+    <IconButton label={timeLeft === undefined ? 'Restart page' : 'Start over'} onclick={onrestart}>
       <RotateCcw size={17} strokeWidth={1.75} />
     </IconButton>
     <div class="anchor">
@@ -117,6 +124,12 @@
     max-width: 220px;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .time {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: var(--color-ink);
   }
 
   .stat b {

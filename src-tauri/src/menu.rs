@@ -12,6 +12,7 @@ const COMMANDS: &[&str] = &[
     "show-recent",
     "show-classics",
     "show-test",
+    "show-stats",
     "text-bigger",
     "text-smaller",
     "text-reset",
@@ -74,6 +75,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             Some("CmdOrCtrl+3"),
         )?)
         .item(&item("show-test", "Typing Test", Some("CmdOrCtrl+4"))?)
+        .item(&item("show-stats", "Stats", Some("CmdOrCtrl+5"))?)
         .separator()
         .item(&item(
             "text-bigger",

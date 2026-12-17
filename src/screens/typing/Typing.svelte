@@ -11,7 +11,8 @@
   } from '../../lib/engine/session';
   import type { SettingKey, Settings } from '../../lib/app/settings';
   import IconButton from '../../lib/ui/IconButton.svelte';
-  import { cleanWords } from '../../lib/stats/format';
+  import { cleanWords, formatDuration } from '../../lib/stats/format';
+  import type { Tally } from '../../lib/stats/types';
   import PauseCard from './PauseCard.svelte';
   import ResultsCard from './ResultsCard.svelte';
   import TypingBar from './TypingBar.svelte';
@@ -32,10 +33,19 @@
     onexit: () => void;
     /** Where leaving goes, for the back button: "library" or "book". */
     exitTo?: 'library' | 'book';
+    /** The back button's label, when it goes somewhere else. */
+    backLabel?: string | undefined;
     /** The reader's average in this book before this page, to compare with. */
     average?: { wpm: number; accuracy: number } | undefined;
-    /** Called once when the page is finished. */
-    oncomplete?: (numbers: Numbers, characters: number) => void;
+    /** Called once when the page is finished, or the time is up. */
+    oncomplete?: (numbers: Numbers, characters: number, tally: Tally) => void;
+    /** A timed test or drill: it ends after this much typing time, and the bar counts down. */
+    limitMs?: number | undefined;
+    /** Practice a word missed on this page. */
+    onpractice?: ((word: string) => void) | undefined;
+    /** The results card's label, and its button's when there is no next page. */
+    resultsLabel?: string;
+    doneLabel?: string | undefined;
     /** The page as left part-way last time, to carry on from. */
     saved?: SessionSnapshot | undefined;
     /** Called after each change to a page not yet finished, so it can be saved. */
@@ -55,10 +65,15 @@
     onrestart,
     onexit,
     exitTo = 'library',
+    backLabel,
     average,
     oncomplete,
     saved,
     onprogress,
+    limitMs,
+    onpractice,
+    resultsLabel = 'Page results',
+    doneLabel,
   }: Props = $props();
 
   // Compared against the average from before this page, not one that already counts it.
@@ -70,7 +85,8 @@
       {
         errorMode: settings.errorMode,
         breakKey: settings.breakKey,
-        idleMs: settings.idleSeconds * 1000,
+        // A timed test runs on: stopping to think is part of the time.
+        idleMs: limitMs ?? settings.idleSeconds * 1000,
         ignoreAccents: settings.ignoreAccents,
         ignoreCase: settings.ignoreCase,
       },
@@ -87,6 +103,8 @@
   let dim = $state(false);
   let settingsOpen = $state(false);
   let autoNext: ReturnType<typeof setTimeout> | undefined;
+  let timeLeft = $state(untrack(() => limitMs));
+  let scroller: HTMLElement | undefined = $state();
 
   const hasNext = $derived(page < pages);
   const missedWords = $derived.by(() => {
@@ -94,6 +112,16 @@
     const words = wordTexts(session.chars);
     return cleanWords([...session.missedWords].sort((a, b) => a - b).map((i) => words[i] ?? ''));
   });
+
+  /** What this page adds to the weak-spot totals. */
+  function tally(): Tally {
+    const words = wordTexts(session.chars);
+    return {
+      keys: [...session.keys],
+      pairs: [...session.pairs],
+      missedWords: cleanWords([...session.missedWords].map((i) => words[i] ?? '')),
+    };
+  }
 
   const ruleKeys: readonly SettingKey[] = [
     'errorMode',
@@ -112,8 +140,19 @@
 
   $effect(() => {
     const timer = setInterval(() => {
-      idle = phase === 'typing' && session.paused(performance.now());
-    }, 250);
+      const now = performance.now();
+      idle = phase === 'typing' && limitMs === undefined && session.paused(now);
+      if (limitMs !== undefined && phase === 'typing') {
+        const second = Math.ceil((timeLeft ?? 0) / 1000);
+        timeLeft = Math.max(0, limitMs - session.activeMs(now));
+        // The clock never pauses in a test, so speed falls while you stop.
+        if (Math.ceil(timeLeft / 1000) !== second) refresh();
+        if (timeLeft <= 0) {
+          session.hold(now);
+          complete();
+        }
+      }
+    }, 100);
     return () => {
       clearInterval(timer);
       clearTimeout(autoNext);
@@ -133,10 +172,7 @@
       onprogress?.(session.snapshot(now), session.numbers(now));
     }
     if (result.finished) {
-      refresh();
-      phase = 'results';
-      oncomplete?.(live, session.chars.length);
-      if (settings.autoNextPage && hasNext) autoNext = setTimeout(next, 1500);
+      complete();
       return;
     }
     const endedWord = result.changed.some((i) => {
@@ -144,6 +180,17 @@
       return (kind === 'space' || kind === 'break') && session.states[i] !== 'wrong';
     });
     if (settings.statsRate === 'word' && endedWord) refresh();
+  }
+
+  function complete() {
+    refresh();
+    if (limitMs !== undefined) live = { ...live, activeMs: Math.min(live.activeMs, limitMs) };
+    phase = 'results';
+    // A timed run stops part-way down the text, so its results sit at the top.
+    if (limitMs !== undefined) scroller?.scrollTo({ top: 0 });
+    // Characters reached: all of a page, or as far as a timed run got.
+    oncomplete?.(live, limitMs === undefined ? session.chars.length : session.cursor, tally());
+    if (settings.autoNextPage && hasNext) autoNext = setTimeout(next, 1500);
   }
 
   function online() {
@@ -167,6 +214,21 @@
   }
 </script>
 
+{#snippet results()}
+  {#if phase === 'results'}
+    <ResultsCard
+      numbers={live}
+      {missedWords}
+      {hasNext}
+      average={before}
+      label={resultsLabel}
+      doneLabel={doneLabel ?? backLabel ?? (exitTo === 'book' ? 'Back to book' : 'Back to library')}
+      oncontinue={next}
+      {onpractice}
+    />
+  {/if}
+{/snippet}
+
 <svelte:window
   onpointermove={() => {
     dim = false;
@@ -185,13 +247,16 @@
       {chapter}
       {page}
       {pages}
+      timeLeft={limitMs === undefined || timeLeft === undefined
+        ? undefined
+        : formatDuration(Math.ceil(timeLeft / 1000) * 1000)}
       stats={settings.statsRate === 'off' || (settings.statsRate === 'page' && phase !== 'results')
         ? undefined
         : live}
       paused={idle}
       {settingsOpen}
       onback={onexit}
-      backLabel={exitTo === 'book' ? 'Back to book' : 'Back to library'}
+      backLabel={backLabel ?? (exitTo === 'book' ? 'Back to book' : 'Back to library')}
       {onrestart}
       onsettings={() => (settingsOpen = !settingsOpen)}
     >
@@ -201,8 +266,9 @@
     </TypingBar>
   </div>
 
-  <div class="scroller">
+  <div class="scroller" bind:this={scroller}>
     <article>
+      {#if limitMs !== undefined}<div class="results-first">{@render results()}</div>{/if}
       <TypingPage
         {session}
         caretStyle={settings.caretStyle}
@@ -213,36 +279,29 @@
         {online}
         onescape={pause}
       />
-      {#if phase === 'results'}
-        <ResultsCard
-          numbers={live}
-          {missedWords}
-          {hasNext}
-          average={before}
-          doneLabel={exitTo === 'book' ? 'Back to book' : 'Back to library'}
-          oncontinue={next}
-        />
+      {#if limitMs === undefined}{@render results()}{/if}
+      {#if limitMs === undefined && pages > 1}
+        <nav class="pages" class:dim aria-label="Pages">
+          <IconButton
+            label="Previous page"
+            disabled={page <= 1}
+            onclick={() => {
+              onpage(page - 1);
+            }}
+          >
+            <ChevronLeft size={18} strokeWidth={1.75} />
+          </IconButton>
+          <IconButton
+            label="Next page"
+            disabled={!hasNext}
+            onclick={() => {
+              onpage(page + 1);
+            }}
+          >
+            <ChevronRight size={18} strokeWidth={1.75} />
+          </IconButton>
+        </nav>
       {/if}
-      <nav class="pages" class:dim aria-label="Pages">
-        <IconButton
-          label="Previous page"
-          disabled={page <= 1}
-          onclick={() => {
-            onpage(page - 1);
-          }}
-        >
-          <ChevronLeft size={18} strokeWidth={1.75} />
-        </IconButton>
-        <IconButton
-          label="Next page"
-          disabled={!hasNext}
-          onclick={() => {
-            onpage(page + 1);
-          }}
-        >
-          <ChevronRight size={18} strokeWidth={1.75} />
-        </IconButton>
-      </nav>
     </article>
     {#if phase === 'paused'}
       <PauseCard onresume={resume} {onrestart} onback={onexit} />
@@ -283,6 +342,10 @@
 
   article {
     padding: var(--space-7) var(--space-6) 40vh;
+  }
+
+  .results-first {
+    margin: calc(-1 * var(--space-6)) 0 var(--space-6);
   }
 
   .pages {

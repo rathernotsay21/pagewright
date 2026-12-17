@@ -10,6 +10,7 @@ import type {
   RecentPage,
   StoredBook,
 } from '../library/types';
+import type { Earned, RunFinished, Tally, Typed, WeakSpots } from '../stats/types';
 
 export type OS = 'macos' | 'linux';
 
@@ -90,6 +91,16 @@ export interface Platform {
     skipped: boolean,
     progress: number,
   ): Promise<Outcome<null>>;
+
+  /** Adds a finished page's, test's or drill's keys, letter pairs and missed words. */
+  addTally(tally: Tally): Promise<Outcome<null>>;
+  weakSpots(): Promise<Outcome<WeakSpots>>;
+  addRun(run: RunFinished): Promise<Outcome<null>>;
+  /** Every finished page, test and drill, oldest first. */
+  history(): Promise<Outcome<Typed[]>>;
+  achievements(): Promise<Outcome<Earned[]>>;
+  /** Records an achievement; true only the first time, so it is announced once. */
+  earn(id: string): Promise<Outcome<boolean>>;
 
   /** The system's open dialog, for EPUB, PDF and TXT files. */
   chooseBookFiles(): Promise<BookFile[]>;

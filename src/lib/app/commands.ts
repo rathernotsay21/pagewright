@@ -7,6 +7,7 @@ export const commands = [
   'show-recent',
   'show-classics',
   'show-test',
+  'show-stats',
   'text-bigger',
   'text-smaller',
   'text-reset',
@@ -25,7 +26,7 @@ export function isCommand(value: unknown): value is Command {
   return typeof value === 'string' && (commands as readonly string[]).includes(value);
 }
 
-export const sections = ['library', 'recent', 'classics', 'test'] as const;
+export const sections = ['library', 'recent', 'classics', 'test', 'stats'] as const;
 export type Section = (typeof sections)[number];
 
 export const sectionLabels: Record<Section, string> = {
@@ -33,6 +34,7 @@ export const sectionLabels: Record<Section, string> = {
   recent: 'Recent',
   classics: 'Free classics',
   test: 'Typing test',
+  stats: 'Stats',
 };
 
 export const sectionCommands: Record<Section, Command> = {
@@ -40,6 +42,7 @@ export const sectionCommands: Record<Section, Command> = {
   recent: 'show-recent',
   classics: 'show-classics',
   test: 'show-test',
+  stats: 'show-stats',
 };
 
 export const commandLabels: Record<Command, string> = {
@@ -50,6 +53,7 @@ export const commandLabels: Record<Command, string> = {
   'show-recent': 'Recent',
   'show-classics': 'Free classics',
   'show-test': 'Typing test',
+  'show-stats': 'Stats',
   'text-bigger': 'Bigger text',
   'text-smaller': 'Smaller text',
   'text-reset': 'Actual size',

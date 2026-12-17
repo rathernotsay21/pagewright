@@ -9,7 +9,11 @@
     /** The reader's average in this book, if they've typed pages of it before. */
     average?: { wpm: number; accuracy: number } | undefined;
     doneLabel?: string;
+    /** What the numbers are for, read out with them. */
+    label?: string;
     oncontinue: () => void;
+    /** Practice one missed word; without it the words are only listed. */
+    onpractice?: ((word: string) => void) | undefined;
   }
 
   let {
@@ -18,7 +22,9 @@
     hasNext,
     average,
     doneLabel = 'Back to library',
+    label = 'Page results',
     oncontinue,
+    onpractice,
   }: Props = $props();
 
   /** How far a page is from the book average, in words a reader can take in at a glance. */
@@ -34,7 +40,7 @@
   });
 </script>
 
-<section class="results" aria-label="Page results">
+<section class="results" aria-label={label}>
   <dl>
     <div title="Correct characters ÷ 5, per minute of active typing">
       <dt>Speed</dt>
@@ -62,10 +68,25 @@
   {#if missedWords.length}
     <p class="missed">
       <span>Missed</span>
-      {#each missedWords.slice(0, 12) as word (word)}<span class="word">{word}</span>{/each}
+      {#each missedWords.slice(0, 12) as word (word)}
+        {#if onpractice}
+          <button
+            type="button"
+            class="word"
+            title="Practice “{word}”"
+            onclick={() => {
+              onpractice(word);
+            }}
+          >
+            {word}
+          </button>
+        {:else}
+          <span class="word">{word}</span>
+        {/if}
+      {/each}
     </p>
   {/if}
-  <button type="button" bind:this={button} onclick={oncontinue}>
+  <button type="button" class="continue" bind:this={button} onclick={oncontinue}>
     {hasNext ? 'Next page' : doneLabel} <kbd>↵</kbd>
   </button>
 </section>
@@ -127,12 +148,19 @@
 
   .word {
     padding: 0 var(--space-2);
+    border: 0;
     border-radius: var(--radius-sm);
     background: var(--color-surface-sunken);
     color: var(--color-ink);
+    font: inherit;
   }
 
-  button {
+  button.word:hover,
+  button.word:focus-visible {
+    background: var(--color-accent-soft);
+  }
+
+  .continue {
     justify-self: end;
     border: 0;
     border-radius: var(--radius-md);
