@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- macOS icon grid: an 824 px rounded square centred on the 1024 px canvas. -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#2B6A60"/>
+  <!-- Open book: two pages meeting at the spine. -->
+  <path d="M512 330 C 440 290, 330 282, 236 300 L 236 716 C 330 698, 440 706, 512 746 Z" fill="#F8F5EF"/>
+  <path d="M512 330 C 584 290, 694 282, 788 300 L 788 716 C 694 698, 584 706, 512 746 Z" fill="#EFE8DA"/>
+  <!-- Typed lines on the left page. -->
+  <g stroke="#2B6A60" stroke-width="22" stroke-linecap="round" opacity="0.55">
+    <path d="M300 398 C 360 390, 410 394, 452 408"/>
+    <path d="M300 468 C 360 460, 410 464, 452 478"/>
+    <path d="M300 538 C 350 531, 390 533, 420 542"/>
+  </g>
+  <!-- The text caret on the right page. -->
+  <rect x="568" y="384" width="34" height="200" rx="17" fill="#C8553D"/>
+</svg>

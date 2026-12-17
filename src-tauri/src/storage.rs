@@ -1,0 +1,193 @@
+//! The app's SQLite file. The interface reaches it only through the commands in `lib.rs`.
+
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::{Mutex, MutexGuard};
+
+use rusqlite::{params, Connection};
+use serde::ser::SerializeStruct;
+use serde::{Serialize, Serializer};
+
+/// Each entry upgrades the schema by one version; `PRAGMA user_version` records how many have run.
+/// Never edit an entry that has shipped; add a new one.
+const MIGRATIONS: &[&str] =
+    &["CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL) STRICT;"];
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum StorageError {
+    /// The file can't be opened at all, so nothing will be saved this session.
+    #[error("{0}")]
+    Unavailable(String),
+    /// One read or write failed; the file itself is still usable.
+    #[error("{0}")]
+    Failed(String),
+}
+
+impl From<rusqlite::Error> for StorageError {
+    fn from(error: rusqlite::Error) -> Self {
+        Self::Failed(error.to_string())
+    }
+}
+
+/// Sent to the interface as `{ kind, message }` (see src/lib/platform/types.ts).
+impl Serialize for StorageError {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let kind = match self {
+            Self::Unavailable(_) => "unavailable",
+            Self::Failed(_) => "failed",
+        };
+        let mut state = serializer.serialize_struct("StorageError", 2)?;
+        state.serialize_field("kind", kind)?;
+        state.serialize_field("message", &self.to_string())?;
+        state.end()
+    }
+}
+
+pub struct Store(Result<Mutex<Connection>, StorageError>);
+
+impl Store {
+    pub fn open(path: &Path) -> Self {
+        let opened = path
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .map_err(|error| {
+                StorageError::Unavailable(format!("The data folder couldn't be created: {error}"))
+            })
+            .and_then(|()| {
+                Connection::open(path).map_err(|error| {
+                    StorageError::Unavailable(format!("The data file couldn't be opened: {error}"))
+                })
+            })
+            .and_then(prepare);
+        Self(opened.map(Mutex::new))
+    }
+
+    #[cfg(test)]
+    fn in_memory() -> Self {
+        Self(
+            Connection::open_in_memory()
+                .map_err(StorageError::from)
+                .and_then(prepare)
+                .map(Mutex::new),
+        )
+    }
+
+    fn connection(&self) -> Result<MutexGuard<'_, Connection>, StorageError> {
+        match &self.0 {
+            Ok(connection) => connection
+                .lock()
+                .map_err(|_| StorageError::Failed("The data file is busy.".into())),
+            Err(error) => Err(error.clone()),
+        }
+    }
+
+    pub fn load_settings(&self) -> Result<HashMap<String, String>, StorageError> {
+        let connection = self.connection()?;
+        let mut statement = connection.prepare("SELECT key, value FROM settings")?;
+        let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    pub fn save_setting(&self, key: &str, value: &str) -> Result<(), StorageError> {
+        self.connection()?.execute(
+            "INSERT INTO settings (key, value) VALUES (?1, ?2)
+             ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            params![key, value],
+        )?;
+        Ok(())
+    }
+}
+
+fn prepare(mut connection: Connection) -> Result<Connection, StorageError> {
+    connection.pragma_update(None, "journal_mode", "WAL")?;
+    connection.pragma_update(None, "foreign_keys", true)?;
+    migrate(&mut connection)?;
+    Ok(connection)
+}
+
+fn migrate(connection: &mut Connection) -> Result<(), StorageError> {
+    let version: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    let applied = usize::try_from(version).unwrap_or(usize::MAX);
+    if applied > MIGRATIONS.len() {
+        return Err(StorageError::Unavailable(
+            "The data file was saved by a newer version of Pagewright. Update the app to open it."
+                .into(),
+        ));
+    }
+    let transaction = connection.transaction()?;
+    for (index, sql) in MIGRATIONS.iter().enumerate().skip(applied) {
+        transaction.execute_batch(sql)?;
+        transaction.pragma_update(None, "user_version", schema_version(index + 1))?;
+    }
+    transaction.commit()?;
+    Ok(())
+}
+
+fn schema_version(count: usize) -> i64 {
+    i64::try_from(count).expect("fewer migrations than i64::MAX")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_store_runs_every_migration() {
+        let store = Store::in_memory();
+        let connection = store.connection().unwrap();
+        let version: i64 = connection
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, schema_version(MIGRATIONS.len()));
+    }
+
+    #[test]
+    fn settings_round_trip_and_overwrite() {
+        let store = Store::in_memory();
+        assert!(store.load_settings().unwrap().is_empty());
+        store.save_setting("theme", "\"ink\"").unwrap();
+        store.save_setting("theme", "\"sepia\"").unwrap();
+        store.save_setting("readingSize", "24").unwrap();
+        let settings = store.load_settings().unwrap();
+        assert_eq!(settings.len(), 2);
+        assert_eq!(settings["theme"], "\"sepia\"");
+        assert_eq!(settings["readingSize"], "24");
+    }
+
+    #[test]
+    fn reopening_a_file_keeps_its_data() {
+        let folder = std::env::temp_dir().join(format!("pagewright-test-{}", std::process::id()));
+        let path = folder.join("nested").join("library.sqlite3");
+        Store::open(&path).save_setting("theme", "\"ink\"").unwrap();
+        let reopened = Store::open(&path);
+        assert_eq!(reopened.load_settings().unwrap()["theme"], "\"ink\"");
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_file_from_a_newer_version_is_refused() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        connection
+            .pragma_update(None, "user_version", schema_version(MIGRATIONS.len() + 1))
+            .unwrap();
+        assert!(matches!(
+            migrate(&mut connection),
+            Err(StorageError::Unavailable(_))
+        ));
+    }
+
+    #[test]
+    fn an_unopened_store_reports_why() {
+        let store = Store(Err(StorageError::Unavailable("no disk".into())));
+        assert_eq!(
+            store.save_setting("theme", "\"ink\""),
+            Err(StorageError::Unavailable("no disk".into()))
+        );
+    }
+
+    #[test]
+    fn errors_reach_the_interface_as_kind_and_message() {
+        let json = serde_json::to_string(&StorageError::Failed("disk full".into())).unwrap();
+        assert_eq!(json, r#"{"kind":"failed","message":"disk full"}"#);
+    }
+}
