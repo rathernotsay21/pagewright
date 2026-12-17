@@ -6,10 +6,27 @@
     numbers: Numbers;
     missedWords: readonly string[];
     hasNext: boolean;
+    /** The reader's average in this book, if they've typed pages of it before. */
+    average?: { wpm: number; accuracy: number } | undefined;
+    doneLabel?: string;
     oncontinue: () => void;
   }
 
-  let { numbers, missedWords, hasNext, oncontinue }: Props = $props();
+  let {
+    numbers,
+    missedWords,
+    hasNext,
+    average,
+    doneLabel = 'Back to library',
+    oncontinue,
+  }: Props = $props();
+
+  /** How far a page is from the book average, in words a reader can take in at a glance. */
+  function compare(now: number, usual: number, unit: string, scale: number): string {
+    const difference = Math.round((now - usual) * scale);
+    if (difference === 0) return 'Same as your average';
+    return `${String(Math.abs(difference))}${unit} ${difference > 0 ? 'above' : 'below'} your average`;
+  }
   let button: HTMLButtonElement | undefined = $state();
 
   $effect(() => {
@@ -22,10 +39,16 @@
     <div title="Correct characters ÷ 5, per minute of active typing">
       <dt>Speed</dt>
       <dd>{formatWpm(numbers.wpm)} <small>wpm</small></dd>
+      {#if average}
+        <dd class="compare">{compare(numbers.wpm, average.wpm, ' wpm', 1)}</dd>
+      {/if}
     </div>
     <div title="Correct keystrokes ÷ all keystrokes; fixed mistakes still count">
       <dt>Accuracy</dt>
       <dd>{formatAccuracy(numbers.accuracy)}</dd>
+      {#if average}
+        <dd class="compare">{compare(numbers.accuracy, average.accuracy, ' pts', 100)}</dd>
+      {/if}
     </div>
     <div title="Active typing time; pauses aren’t counted">
       <dt>Time</dt>
@@ -43,7 +66,7 @@
     </p>
   {/if}
   <button type="button" bind:this={button} onclick={oncontinue}>
-    {hasNext ? 'Next page' : 'Back to library'} <kbd>↵</kbd>
+    {hasNext ? 'Next page' : doneLabel} <kbd>↵</kbd>
   </button>
 </section>
 
@@ -77,6 +100,14 @@
     font-size: var(--text-2xl);
     font-weight: 600;
     letter-spacing: -0.01em;
+  }
+
+  .compare {
+    margin-top: var(--space-1);
+    font-size: var(--text-xs);
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--color-text-secondary);
   }
 
   small {

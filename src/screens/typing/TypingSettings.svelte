@@ -9,7 +9,9 @@
     mistakeDisplays,
     pageLengths,
     readingFonts,
+    readingSizes,
     statsRates,
+    stepReadingSize,
     type CaretStyle,
     type MistakeDisplay,
     type ReadingFont,
@@ -49,6 +51,32 @@
         {/each}
       </select>
     </label>
+    <div class="row">
+      <span id="text-size">Text size</span>
+      <div class="stepper" role="group" aria-labelledby="text-size">
+        <button
+          type="button"
+          aria-label="Smaller text"
+          disabled={settings.readingSize <= readingSizes.min}
+          onclick={() => {
+            onchange('readingSize', stepReadingSize(settings.readingSize, 'smaller'));
+          }}
+        >
+          A−
+        </button>
+        <output aria-live="polite">{settings.readingSize}</output>
+        <button
+          type="button"
+          aria-label="Bigger text"
+          disabled={settings.readingSize >= readingSizes.max}
+          onclick={() => {
+            onchange('readingSize', stepReadingSize(settings.readingSize, 'bigger'));
+          }}
+        >
+          A+
+        </button>
+      </div>
+    </div>
     <div class="row">
       <span>Page length</span>
       <SegmentedControl
@@ -212,6 +240,42 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-4);
+  }
+
+  .stepper {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 2px;
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
+  }
+
+  .stepper button {
+    min-width: 36px;
+    height: 28px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--color-ink);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .stepper button:not(:disabled):hover {
+    background: var(--color-surface);
+  }
+
+  .stepper button:disabled {
+    opacity: 0.4;
+  }
+
+  output {
+    min-width: 28px;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
   }
 
   select {

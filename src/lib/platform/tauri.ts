@@ -5,7 +5,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open } from '@tauri-apps/plugin-dialog';
 import { isCommand } from '../app/commands';
 import { formatOf } from '../import/book';
-import type { Added, BookSummary, StoredBook } from '../library/types';
+import type { Added, BookSummary, PageTyped, RecentPage, StoredBook } from '../library/types';
 import type { BookFile, FileProblem, OS, Outcome, Platform, StorageError } from './types';
 
 interface AppInfo {
@@ -127,6 +127,15 @@ export async function createTauriPlatform(): Promise<Platform> {
     restoreBook: (id) => call<null>('book_restore', { id }),
     markBookOpened: (id) => call<null>('book_opened', { id }),
     knownBookPaths: () => call<string[]>('books_known_paths'),
+
+    finishPage: (page) => call<null>('page_finished', { page }),
+    pagesTyped: (bookId) => call<PageTyped[]>('pages_typed', { bookId }),
+    recentPages: (limit) => call<RecentPage[]>('pages_recent', { limit }),
+    setResume: (bookId, chapter, offset) =>
+      call<null>('book_resume_set', { bookId, chapter, offset }),
+    resetProgress: (bookId) => call<null>('book_progress_reset', { bookId }),
+    setChapterSkipped: (bookId, chapter, skipped, progress) =>
+      call<null>('chapter_skipped_set', { bookId, chapter, skipped, progress }),
 
     chooseBookFiles: async () => {
       const chosen = await open({

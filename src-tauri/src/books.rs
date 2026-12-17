@@ -37,7 +37,7 @@ pub struct Added {
     pub existing: bool,
 }
 
-#[derive(Debug, Serialize, PartialEq, Eq)]
+#[derive(Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct BookSummary {
     pub id: i64,
@@ -49,6 +49,8 @@ pub struct BookSummary {
     pub opened_at: Option<i64>,
     pub chapters: i64,
     pub characters: i64,
+    /// Share of the book typed, 0 to 1.
+    pub progress: f64,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -69,7 +71,10 @@ pub struct StoredBook {
     pub description: String,
     pub format: String,
     pub source_name: String,
+    pub source_path: Option<String>,
     pub added_at: i64,
+    pub resume_chapter: i64,
+    pub resume_offset: i64,
     pub chapters: Vec<StoredChapter>,
 }
 
@@ -140,7 +145,7 @@ impl Store {
         let mut statement = connection.prepare(
             "SELECT b.id, b.title, b.author, b.format, b.cover IS NOT NULL, b.added_at, b.opened_at,
                     COUNT(c.position) FILTER (WHERE c.skipped = 0),
-                    COALESCE(SUM(LENGTH(c.text)) FILTER (WHERE c.skipped = 0), 0)
+                    COALESCE(SUM(LENGTH(c.text)) FILTER (WHERE c.skipped = 0), 0), b.progress
              FROM books b LEFT JOIN chapters c ON c.book_id = b.id
              WHERE b.removed_at IS NULL
              GROUP BY b.id
@@ -157,6 +162,7 @@ impl Store {
                 opened_at: row.get(6)?,
                 chapters: row.get(7)?,
                 characters: row.get(8)?,
+                progress: row.get(9)?,
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
@@ -166,7 +172,8 @@ impl Store {
         let connection = self.connection()?;
         let book = connection
             .query_row(
-                "SELECT id, title, author, language, description, format, source_name, added_at
+                "SELECT id, title, author, language, description, format, source_name, source_path,
+                        added_at, resume_chapter, resume_offset
                  FROM books WHERE id = ?1 AND removed_at IS NULL",
                 [id],
                 |row| {
@@ -178,7 +185,10 @@ impl Store {
                         description: row.get(4)?,
                         format: row.get(5)?,
                         source_name: row.get(6)?,
-                        added_at: row.get(7)?,
+                        source_path: row.get(7)?,
+                        added_at: row.get(8)?,
+                        resume_chapter: row.get(9)?,
+                        resume_offset: row.get(10)?,
                         chapters: Vec::new(),
                     })
                 },

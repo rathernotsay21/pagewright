@@ -131,3 +131,17 @@ test('pausing stops the clock and keeps the place', async ({ page }) => {
   await typeText(page, ' ');
   await expect(char(page, 7)).toHaveAttribute('data-s', 'correct');
 });
+
+test('text size is in the typing settings', async ({ page }) => {
+  await openSample(page);
+  await page.getByRole('button', { name: 'Typing settings' }).click();
+  const size = page.getByRole('group', { name: 'Text size' }).locator('output');
+  await expect(size).toHaveText('22');
+  await page.getByRole('button', { name: 'Bigger text' }).click();
+  await expect(size).toHaveText('24');
+  await expect(page.locator('.page')).toHaveCSS('font-size', '24px');
+  await page.screenshot({ path: shot('typing-text-size.png') });
+  await page.getByRole('button', { name: 'Smaller text' }).click();
+  await page.getByRole('button', { name: 'Smaller text' }).click();
+  await expect(size).toHaveText('20');
+});

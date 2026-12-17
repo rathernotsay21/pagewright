@@ -15,12 +15,12 @@
   let menu: HTMLElement | undefined = $state();
   let root: HTMLElement | undefined = $state();
 
-  // Linux apps keep their menu in a toolbar button instead of a menu bar.
+  // Linux apps keep their menu in a toolbar button instead of a menu bar. The button shows only
+  // outside a page being typed, so text size and page moves live in the typing bar and shortcuts.
   const groups: readonly (readonly Command[])[] = [
     ['import-books', 'add-library-folder', 'find'],
     ['show-library', 'show-recent', 'show-classics', 'show-test'],
-    ['text-bigger', 'text-smaller', 'text-reset', 'toggle-fullscreen'],
-    ['previous-page', 'next-page', 'restart-page'],
+    ['toggle-fullscreen'],
     ['show-shortcuts', 'show-about'],
     ['quit'],
   ];

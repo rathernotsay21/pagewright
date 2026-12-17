@@ -6,9 +6,11 @@
     open: boolean;
     onclose: () => void;
     children: Snippet;
+    /** Buttons in place of Done; each one closes the dialog. */
+    actions?: Snippet;
   }
 
-  let { title, open, onclose, children }: Props = $props();
+  let { title, open, onclose, children, actions }: Props = $props();
   let dialog: HTMLDialogElement | undefined = $state();
 
   // The native dialog element brings focus trapping, Esc to close and the top layer.
@@ -31,7 +33,11 @@
     <h2>{title}</h2>
     {@render children()}
     <form method="dialog">
-      <button type="submit">Done</button>
+      {#if actions}
+        {@render actions()}
+      {:else}
+        <button type="submit">Done</button>
+      {/if}
     </form>
   </div>
 </dialog>
@@ -69,9 +75,10 @@
   form {
     display: flex;
     justify-content: flex-end;
+    gap: var(--space-2);
   }
 
-  button {
+  form :global(button) {
     border: 0;
     border-radius: var(--radius-md);
     padding: var(--space-1) var(--space-4);
@@ -80,6 +87,11 @@
     font-size: var(--text-sm);
     font-weight: 600;
     line-height: 24px;
+  }
+
+  form :global(button.quiet) {
+    background: var(--color-surface-sunken);
+    color: var(--color-ink);
   }
 
   @keyframes rise {

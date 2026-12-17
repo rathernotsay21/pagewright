@@ -224,14 +224,14 @@ export interface OutlineStart {
 
 /**
  * Chapters from the outline when there is one; else from heading lines; else one per 20 pages.
- * Headings aren't typed, as in EPUBs.
+ * A heading starts its chapter and is typed like the rest of the text.
  */
 export function chaptersOf(
   paragraphs: readonly Paragraph[],
   outline: readonly OutlineStart[],
   pageCount: number,
 ): Chapter[] {
-  const text = paragraphs.filter((paragraph) => !paragraph.heading);
+  const text = paragraphs;
   const starts = [...new Map(outline.map((start) => [start.page, start])).values()].sort(
     (a, b) => a.page - b.page,
   );
@@ -267,7 +267,7 @@ export function chaptersOf(
       if (paragraph.heading)
         chapters.push({
           title: paragraph.text,
-          paragraphs: [],
+          paragraphs: [paragraph.text],
           skipped: looksLikeMatter(paragraph.text),
         });
       else chapters.at(-1)?.paragraphs.push(paragraph.text);

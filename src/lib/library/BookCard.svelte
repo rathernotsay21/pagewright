@@ -1,6 +1,7 @@
 <script lang="ts">
   import X from '@lucide/svelte/icons/x';
-  import GeneratedCover from './GeneratedCover.svelte';
+  import Cover from './Cover.svelte';
+  import { percentOf } from './progress';
   import type { BookSummary } from './types';
 
   interface Props {
@@ -11,14 +12,14 @@
   }
 
   let { book, cover, onopen, onremove }: Props = $props();
-  let broken = $state(false);
+  const percent = $derived(percentOf(book.progress));
 </script>
 
 <li class="book">
   <button
     type="button"
     class="open"
-    aria-label={book.author ? `${book.title}, by ${book.author}` : book.title}
+    aria-label={`${book.author ? `${book.title}, by ${book.author}` : book.title}${percent > 0 ? `, ${String(percent)}% typed` : ''}`}
     onclick={onopen}
     onkeydown={(event) => {
       if (event.key === 'Delete' || event.key === 'Backspace') {
@@ -28,17 +29,7 @@
     }}
   >
     <span class="cover">
-      {#if cover && !broken}
-        <img
-          src={cover}
-          alt=""
-          onerror={() => {
-            broken = true;
-          }}
-        />
-      {:else}
-        <GeneratedCover title={book.title} author={book.author} />
-      {/if}
+      <Cover title={book.title} author={book.author} src={cover} progress={book.progress} />
     </span>
     <span class="title">{book.title}</span>
     {#if book.author}<span class="author">{book.author}</span>{/if}
@@ -73,14 +64,8 @@
 
   .cover {
     display: block;
-    aspect-ratio: 2 / 3;
     margin-bottom: var(--space-2);
     border-radius: var(--radius-sm);
-    overflow: hidden;
-    background: var(--color-surface-sunken);
-    box-shadow:
-      0 1px 2px var(--color-shadow),
-      0 6px 16px var(--color-shadow);
     transition: transform var(--duration-quick) var(--ease-out);
   }
 
@@ -96,13 +81,6 @@
   .open:focus-visible .cover {
     outline: 2px solid var(--color-accent);
     outline-offset: 3px;
-  }
-
-  img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
   }
 
   .title,

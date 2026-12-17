@@ -2,7 +2,7 @@
 
 Typing practice from the books you love. Drop in any DRM-free EPUB, PDF or TXT book and retype it page by page, with live speed and accuracy. Works offline, needs no account, and keeps every book on your computer.
 
-Pagewright is being built in phases (see BUILD_BRIEF.md). Phase 3 adds books: importing, the shelf and typing them. Progress, statistics and the starter shelf arrive in the next phases.
+Pagewright is being built in phases (see BUILD_BRIEF.md). Phase 4 adds book pages and progress: Pagewright remembers what you've typed in each book and where to pick up. Statistics and the starter shelf arrive in the next phases.
 
 ## Adding books
 
@@ -12,6 +12,10 @@ Pagewright is being built in phases (see BUILD_BRIEF.md). Phase 3 adds books: im
 - **Folders** › Add folder…: books in a library folder are added each time Pagewright starts.
 
 Pagewright reads EPUB (2 and 3), PDF with real text, and TXT. It can't read books locked with DRM, or scanned PDFs (run those through text recognition first).
+
+## Reading a book
+
+Click a cover to open the book's page. **Continue** picks up where you left off; click a chapter to start at its first untyped page, or open its page squares to jump anywhere. **Skip** leaves a chapter out of your progress. Progress is kept as you finish each page, so you can quit or change the page length at any time.
 
 ## Install a test build
 

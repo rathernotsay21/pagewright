@@ -132,7 +132,8 @@ describe('importPdf', () => {
       'CHAPTER II. The Pool of Tears',
     ]);
     const [one] = book.chapters;
-    expect(one?.paragraphs[0]).toMatch(
+    expect(one?.paragraphs[0]).toBe('CHAPTER I. Down the Rabbit-Hole');
+    expect(one?.paragraphs[1]).toMatch(
       /^Alice was beginning to get very tired of sitting by her sister on the bank/,
     );
     const all = book.chapters.flatMap((chapter) => chapter.paragraphs).join('\n');
@@ -150,10 +151,11 @@ describe('importPdf', () => {
       'CHAPTER III. A Caucus-Race and a Long Tale',
       'CHAPTER IV. The Rabbit Sends in a Little Bill',
     ]);
-    expect(body[0]?.paragraphs[0]).toMatch(
+    expect(body[0]?.paragraphs[0]).toBe('CHAPTER III. A Caucus-Race and a Long Tale');
+    expect(body[0]?.paragraphs[1]).toMatch(
       /^They were indeed a queer-looking party that assembled on the bank--the birds with draggled feathers/,
     );
-    expect(body[0]?.paragraphs[1]).toMatch(
+    expect(body[0]?.paragraphs[2]).toMatch(
       /^The first question of course was, how to get dry again/,
     );
     expect(outline(book)).toMatchSnapshot();

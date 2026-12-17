@@ -38,11 +38,11 @@ test('switches sections from the toolbar, the keyboard and the arrow keys', asyn
   await expect(page.getByRole('radio', { name: 'Free classics' })).toBeFocused();
 });
 
-test('the Linux menu button offers every command with its shortcut', async ({ page }) => {
+test('the Linux menu button offers the library commands with their shortcuts', async ({ page }) => {
   await page.goto('/?os=linux&theme=paper');
   await page.getByRole('button', { name: 'Menu' }).click();
   const menu = page.getByRole('menu');
-  await expect(menu.getByRole('menuitem')).toHaveCount(17);
+  await expect(menu.getByRole('menuitem')).toHaveCount(11);
   await expect(menu.getByRole('menuitem', { name: /Recent/ })).toContainText('Ctrl+2');
   await page.screenshot({ path: shot('linux-menu.png') });
   // Add books, Add library folder, Find, Library, then Recent.

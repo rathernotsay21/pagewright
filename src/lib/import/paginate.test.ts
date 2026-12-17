@@ -82,7 +82,8 @@ describe('paginate a real book', () => {
       chapterText(chapter),
       page ?? { chapter: 0, start: 0, end: 0 },
     );
-    expect(paragraphs[0]).toMatch(/^Alice was beginning/);
+    expect(paragraphs[0]).toMatch(/^CHAPTER I\./);
+    expect(paragraphs[1]).toMatch(/^Alice was beginning/);
     expect(chapter.paragraphs).toEqual(expect.arrayContaining(paragraphs.slice(0, -1)));
   });
 });

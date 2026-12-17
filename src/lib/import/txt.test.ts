@@ -88,7 +88,8 @@ describe('importTxt', () => {
     const body = book.chapters.filter((chapter) => !chapter.skipped);
     expect(body).toHaveLength(12);
     expect(body[0]?.title).toBe('CHAPTER I. Down the Rabbit-Hole');
-    expect(body[0]?.paragraphs[0]).toMatch(/^Alice was beginning to get very tired/);
+    expect(body[0]?.paragraphs[0]).toMatch(/^CHAPTER I\.\s+Down the Rabbit-Hole$/);
+    expect(body[0]?.paragraphs[1]).toMatch(/^Alice was beginning to get very tired/);
     expect(body.at(-1)?.paragraphs.slice(-2)).toEqual([
       expect.stringMatching(/happy summer days\.$/),
       'THE END',
@@ -108,12 +109,13 @@ describe('importTxt', () => {
       'Chapter 2',
     ]);
     const [, one, two] = book.chapters;
-    expect(one?.paragraphs[2]).toBe(
+    expect(one?.paragraphs[0]).toBe('Chapter 1');
+    expect(one?.paragraphs[3]).toBe(
       '“My dear Mr. Bennet,” said his lady to him one day, “have you heard that Netherfield Park is let at last?”',
     );
-    expect(two?.paragraphs[0]).toContain('visit him—though');
-    expect(two?.paragraphs[0]).toContain('café');
-    expect(two?.paragraphs[1]).toBe(
+    expect(two?.paragraphs[1]).toContain('visit him—though');
+    expect(two?.paragraphs[1]).toContain('café');
+    expect(two?.paragraphs[2]).toBe(
       'Twinkle, twinkle, little bat!\nHow I wonder what you’re at!\nUp above the world you fly,\nLike a tea-tray in the sky.',
     );
     expect(outline(book)).toMatchSnapshot();

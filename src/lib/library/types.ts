@@ -12,6 +12,8 @@ export interface BookSummary {
   /** Chapters and characters to type, skipped chapters left out. */
   readonly chapters: number;
   readonly characters: number;
+  /** Share of the book typed, 0 to 1. */
+  readonly progress: number;
 }
 
 export interface NewChapter {
@@ -49,6 +51,53 @@ export interface StoredBook {
   readonly description: string;
   readonly format: Format;
   readonly sourceName: string;
+  readonly sourcePath: string | null;
   readonly addedAt: number;
+  /** Where to pick up: a chapter and a character offset into its text. */
+  readonly resumeChapter: number;
+  readonly resumeOffset: number;
   readonly chapters: readonly NewChapter[];
+}
+
+/** A finished page, as stored (src-tauri/src/progress.rs). Offsets index into the chapter's text. */
+export interface PageTyped {
+  readonly chapter: number;
+  readonly start: number;
+  readonly end: number;
+  readonly finishedAt: number;
+  readonly activeMs: number;
+  readonly wpm: number;
+  readonly accuracy: number;
+  readonly mistakes: number;
+}
+
+export interface PageFinished {
+  readonly bookId: number;
+  readonly chapter: number;
+  readonly start: number;
+  readonly end: number;
+  readonly activeMs: number;
+  readonly characters: number;
+  readonly correct: number;
+  readonly keystrokes: number;
+  readonly mistakes: number;
+  readonly wpm: number;
+  readonly rawWpm: number;
+  readonly accuracy: number;
+  /** The book's share typed after this page, 0 to 1. */
+  readonly progress: number;
+  readonly resumeChapter: number;
+  readonly resumeOffset: number;
+}
+
+export interface RecentPage {
+  readonly bookId: number;
+  readonly bookTitle: string;
+  readonly chapterTitle: string;
+  readonly chapter: number;
+  readonly start: number;
+  readonly finishedAt: number;
+  readonly activeMs: number;
+  readonly wpm: number;
+  readonly accuracy: number;
 }
