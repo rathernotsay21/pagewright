@@ -36,6 +36,21 @@ describe('addFile', () => {
     expect(listed.ok && listed.value.length).toBe(1);
   });
 
+  it('leaves out a placeholder cover when asked, so the book gets a generated one', async () => {
+    const coverOf = async (plainCover: boolean) => {
+      const memory = platform();
+      const added = await addFile(memory, read, {
+        ...fileOf('alice-epub3.epub'),
+        about: { plainCover },
+      });
+      if (added.kind === 'problem') throw new Error(added.reason);
+      const cover = await memory.bookCover(added.id);
+      return cover.ok ? cover.value.length : -1;
+    };
+    expect(await coverOf(false)).toBeGreaterThan(0);
+    expect(await coverOf(true)).toBe(0);
+  });
+
   it('explains files it can’t add', async () => {
     const memory = platform();
     const drm = await addFile(memory, read, fileOf('drm-locked.epub'));

@@ -42,8 +42,8 @@ export function toNewBook(book: Book, hash: string, format: Format, file: BookFi
     sourceName: file.name,
     sourcePath: file.path ?? null,
     sourceUrl: file.about?.sourceUrl ?? null,
-    cover: book.cover?.bytes ?? null,
-    coverType: book.cover?.mediaType ?? null,
+    cover: (file.about?.plainCover ? undefined : book.cover?.bytes) ?? null,
+    coverType: (file.about?.plainCover ? undefined : book.cover?.mediaType) ?? null,
     chapters: book.chapters.map((chapter) => ({
       title: renamed(chapter.title),
       skipped: chapter.skipped,

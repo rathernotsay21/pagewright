@@ -42,6 +42,8 @@ export interface BookAbout {
   readonly title?: string;
   readonly author?: string;
   readonly sourceUrl?: string;
+  /** Leave out the file's own cover (a placeholder), so the book gets a generated one. */
+  readonly plainCover?: boolean;
 }
 
 /** Why something couldn't be fetched from the web. */

@@ -23,6 +23,16 @@ for (const theme of ['paper', 'ink'] as const) {
     await expect(
       starter(page).getByRole('region', { name: 'Papers' }).getByRole('listitem'),
     ).toHaveCount(5);
+    // Cover art for 29 books and Relativity; the rest get generated covers.
+    const art = starter(page).locator('.cover img');
+    await expect(art).toHaveCount(30);
+    await expect
+      .poll(() =>
+        art.evaluateAll((images) =>
+          images.every((image) => (image as HTMLImageElement).naturalWidth > 0),
+        ),
+      )
+      .toBe(true);
     await page.screenshot({ path: shot(`classics-${theme}.png`) });
   });
 }

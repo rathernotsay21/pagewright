@@ -11,7 +11,7 @@ const starterShelf: Plugin = {
     server.middlewares.use('/classics', (request, response, next) => {
       const name = decodeURIComponent((request.url ?? '').replace(/^\//, ''));
       const path = new URL(`./src-tauri/classics/${name}`, import.meta.url);
-      if (!/^[a-z0-9-]+\.(epub|txt|pdf)$/.test(name) || !existsSync(path)) {
+      if (!/^[a-z0-9-]+\.(epub|txt|pdf|jpg)$/.test(name) || !existsSync(path)) {
         next();
         return;
       }
