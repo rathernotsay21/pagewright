@@ -2,7 +2,16 @@
 
 Typing practice from the books you love. Drop in any DRM-free EPUB, PDF or TXT book and retype it page by page, with live speed and accuracy. Works offline, needs no account, and keeps every book on your computer.
 
-Pagewright is being built in phases (see BUILD_BRIEF.md). This is Phase 1: the app shell, look, menus, storage and automatic builds. Books and typing arrive in the next phases.
+Pagewright is being built in phases (see BUILD_BRIEF.md). Phase 3 adds books: importing, the shelf and typing them. Progress, statistics and the starter shelf arrive in the next phases.
+
+## Adding books
+
+- **Add books** (Ctrl+O, ⌘O on a Mac) opens the system's file dialog; pick one book or many.
+- Drop books (or a folder of them) onto the window.
+- In the file manager, right-click a book › Open With › Pagewright.
+- **Folders** › Add folder…: books in a library folder are added each time Pagewright starts.
+
+Pagewright reads EPUB (2 and 3), PDF with real text, and TXT. It can't read books locked with DRM, or scanned PDFs (run those through text recognition first).
 
 ## Install a test build
 
@@ -51,5 +60,7 @@ Pagewright makes no network requests. The open backup format will be documented 
 ## Credits
 
 Fonts: Instrument Sans, Literata, Newsreader, iA Writer Quattro, JetBrains Mono and OpenDyslexic, each under the SIL Open Font License (texts in `public/licenses`).
+
+Book fixtures used by the tests are listed with their sources in `tests/fixtures/books/README.md`.
 
 Sample text: the opening of Alice's Adventures in Wonderland by Lewis Carroll (1865), public domain.

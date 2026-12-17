@@ -4,6 +4,17 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### 0.3.0: Import and library (test build)
+
+- Add EPUB, PDF and TXT books with Add books (Ctrl+O, ⌘O on a Mac), by dropping them on the window, or with Open With from the file manager.
+- Books appear on a shelf of covers; books without a cover get a typographic one.
+- Find books by title or author (Ctrl+F, ⌘F on a Mac).
+- Remove a book with the × on its cover, or Delete; Undo brings it back.
+- Library folders: new books in them are added each time Pagewright starts.
+- Adding a book that is already on the shelf opens it instead of making a copy.
+- Click a book to type it from the first page. Page length (short, standard or long) is in the typing settings.
+- Books with DRM, scanned PDFs and files that aren't books get a plain explanation.
+
 ### 0.2.1: Backspace fix (test build)
 
 - Backspace now works in the Linux app; Ctrl+Backspace (Option+Backspace on a Mac) deletes the word.
