@@ -84,16 +84,21 @@ test('opens a book to type, and adding the same file again opens it', async ({ p
   await panel(page).getByRole('button', { name: 'Done' }).click({ timeout: 20_000 });
 
   await page.getByRole('button', { name: /^Alice's Adventures in Wonderland/ }).click();
+  await page.getByRole('button', { name: /^Start typing/ }).click();
   await expect(page.getByText('Page 1 of')).toBeVisible();
   await expect(page.locator('.chapter')).toContainText('CHAPTER I');
-  await page.keyboard.type('Alice was');
+  // The chapter's heading is the first thing to type.
+  await page.keyboard.type('CHAPTER I.');
   await page.screenshot({ path: shot('typing-a-book.png') });
   await page.keyboard.press('Control+]');
   await expect(page.getByText('Page 2 of')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Back to library' }).click();
+  await page.getByRole('button', { name: 'Back to book' }).click();
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
   await addBooks(page, ['alice-gutenberg.txt']);
-  await expect(page.getByText('Page 1 of')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: "Alice's Adventures in Wonderland" })).toBeVisible(
+    { timeout: 20_000 },
+  );
 });
 
 test('a shorter page length keeps the reader on the same text', async ({ page }) => {
@@ -101,6 +106,7 @@ test('a shorter page length keeps the reader on the same text', async ({ page })
   await addBooks(page, ['alice-gutenberg.txt']);
   await panel(page).getByRole('button', { name: 'Done' }).click({ timeout: 20_000 });
   await page.getByRole('button', { name: /^Alice's Adventures/ }).click();
+  await page.getByRole('button', { name: /^Start typing/ }).click();
   const total = page.locator('.center').getByText(/Page \d+ of \d+/);
   await expect(total).toBeVisible();
   const standard = Number((await total.textContent())?.match(/of (\d+)/)?.[1]);

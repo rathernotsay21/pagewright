@@ -16,6 +16,7 @@
     paused: boolean;
     settingsOpen: boolean;
     onback: () => void;
+    backLabel?: string;
     onrestart: () => void;
     onsettings: () => void;
     settingsPanel: Snippet;
@@ -30,6 +31,7 @@
     paused,
     settingsOpen,
     onback,
+    backLabel = 'Back to library',
     onrestart,
     onsettings,
     settingsPanel,
@@ -38,7 +40,7 @@
 
 <header class="bar" data-tauri-drag-region>
   <div class="start" data-tauri-drag-region>
-    <IconButton label="Back to library" onclick={onback}>
+    <IconButton label={backLabel} onclick={onback}>
       <ArrowLeft size={18} strokeWidth={1.75} />
     </IconButton>
   </div>

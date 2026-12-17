@@ -1,0 +1,142 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const shot = (name: string) => `test-results/screens/${name}`;
+const title = "Alice's Adventures in Wonderland";
+
+/** Adds Alice through Ctrl+O and opens its book page. */
+async function openAlice(page: Page, query = '') {
+  await page.goto(`/?os=linux${query}`);
+  await expect(page.getByRole('radio', { name: 'Library' })).toBeVisible();
+  const chooser = page.waitForEvent('filechooser');
+  await page.keyboard.press('Control+O');
+  await (await chooser).setFiles('tests/fixtures/books/alice-gutenberg.txt');
+  await page
+    .getByRole('region', { name: 'Adding books' })
+    .getByRole('button', { name: 'Done' })
+    .click({ timeout: 20_000 });
+  await page.getByRole('button', { name: new RegExp(`^${title}`) }).click();
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+}
+
+/** Types the page on screen to its end, with one wrong letter near the start. */
+async function typePage(page: Page) {
+  const text = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.page .c')]
+      .sort((a, b) => Number(a.dataset['i']) - Number(b.dataset['i']))
+      .map((el) => (el.classList.contains('break') ? '\n' : el.textContent)),
+  );
+  for (const [index, char] of text.entries()) {
+    if (char === '\n') await page.keyboard.press('Enter');
+    else await page.keyboard.insertText(index === 3 ? 'x' : char);
+  }
+  await expect(page.getByRole('region', { name: 'Page results' })).toBeVisible();
+}
+
+const stat = (page: Page, name: string) =>
+  page
+    .locator('.stats div')
+    .filter({ has: page.locator('dt', { hasText: new RegExp(`^${name}$`) }) })
+    .locator('dd');
+
+for (const theme of ['paper', 'sepia', 'ink'] as const) {
+  test(`the book page in ${theme}`, async ({ page }) => {
+    await openAlice(page, `&theme=${theme}&length=short`);
+    await expect(stat(page, 'Pages')).toHaveText(/^0 \/ \d+$/);
+    await page
+      .getByRole('button', { name: 'Show pages of CHAPTER I. Down the Rabbit-Hole' })
+      .click();
+    await expect(page.getByRole('button', { name: 'Page 1, current' })).toBeVisible();
+    await page.screenshot({ path: shot(`book-${theme}.png`) });
+  });
+}
+
+test('typing pages records progress, and the results compare with the book average', async ({
+  page,
+}) => {
+  await openAlice(page, '&length=short');
+  const pages = Number((await stat(page, 'Pages').textContent())?.match(/\/ (\d+)/)?.[1]);
+  await page.getByRole('button', { name: /^Start typing/ }).click();
+  await typePage(page);
+  const results = page.getByRole('region', { name: 'Page results' });
+  // The first page has nothing to compare with.
+  await expect(results).not.toContainText('your average');
+  await page.screenshot({ path: shot('book-results-first.png') });
+
+  await results.getByRole('button', { name: 'Next page' }).click();
+  await expect(page.getByText(`Page 2 of ${String(pages)}`)).toBeVisible();
+  await typePage(page);
+  await expect(results).toContainText(/(above|below) your average|Same as your average/);
+  await page.screenshot({ path: shot('book-results-average.png') });
+
+  await page.getByRole('button', { name: 'Back to book' }).click();
+  await expect(stat(page, 'Pages')).toHaveText(`2 / ${String(pages)}`);
+  await expect(stat(page, 'Average')).toHaveText(/\d+ wpm · \d+%/);
+  await expect(page.getByRole('button', { name: /^Continue/ })).toContainText('Page 3');
+  await page.getByRole('button', { name: 'Show pages of CHAPTER I. Down the Rabbit-Hole' }).click();
+  await expect(page.getByRole('button', { name: 'Page 1, typed' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Page 2, typed' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Page 3, current' })).toBeVisible();
+  await page.screenshot({ path: shot('book-progress.png') });
+
+  // The library shows the progress on the cover and offers to continue.
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  const strip = page.getByRole('region', { name: 'Continue reading' });
+  await expect(strip).toContainText(`Page 3 of ${String(pages)}`);
+  await expect(page.getByRole('button', { name: /% typed$/ })).toBeVisible();
+  await page.screenshot({ path: shot('library-continue.png') });
+  await strip.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText(`Page 3 of ${String(pages)}`)).toBeVisible();
+
+  // Longer pages keep what was typed: the first standard page is mostly typed already.
+  await page.getByRole('button', { name: 'Typing settings' }).click();
+  await page.getByRole('radio', { name: 'Standard' }).click();
+  await expect(page.getByText(/Page 2 of \d+/)).toBeVisible();
+  await page.getByRole('button', { name: 'Back to book' }).click();
+  await expect(stat(page, 'Pages')).toHaveText(/^1 \/ \d+$/);
+
+  // Recent lists both pages under today.
+  await page.getByRole('radio', { name: 'Recent' }).click();
+  const today = page.getByRole('region', { name: 'Today' });
+  await expect(today.getByRole('listitem')).toHaveCount(2);
+  await expect(today).toContainText(title);
+  await page.screenshot({ path: shot('recent.png') });
+  await today.getByRole('button').first().click();
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+});
+
+test('skipping a chapter and resetting progress', async ({ page }) => {
+  await openAlice(page, '&length=short');
+  const total = Number((await stat(page, 'Pages').textContent())?.match(/\/ (\d+)/)?.[1]);
+  const chapters = await stat(page, 'Chapters').textContent();
+
+  await page.getByRole('button', { name: /^Skip CHAPTER II\./ }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'CHAPTER II.' })).toContainText(
+    'Skipped',
+  );
+  const fewer = Number((await stat(page, 'Pages').textContent())?.match(/\/ (\d+)/)?.[1]);
+  expect(fewer).toBeLessThan(total);
+  await expect(stat(page, 'Chapters')).not.toHaveText(chapters ?? '');
+  await page.getByRole('button', { name: /^Include CHAPTER II\./ }).click();
+  await expect(stat(page, 'Pages')).toHaveText(`0 / ${String(total)}`);
+
+  await page.getByRole('button', { name: /^Start typing/ }).click();
+  await typePage(page);
+  await page.getByRole('button', { name: 'Back to book' }).click();
+  await expect(stat(page, 'Pages')).toHaveText(`1 / ${String(total)}`);
+
+  await page.getByRole('button', { name: 'Reset progress' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Reset progress?' });
+  await expect(dialog).toBeVisible();
+  await page.screenshot({ path: shot('book-reset.png') });
+  await dialog.getByRole('button', { name: 'Reset progress' }).click();
+  await expect(stat(page, 'Pages')).toHaveText(`0 / ${String(total)}`);
+  await expect(page.getByRole('button', { name: /^Start typing/ })).toContainText('Page 1');
+
+  await page.getByRole('button', { name: 'Book info' }).click();
+  await expect(page.getByRole('dialog', { name: 'Book info' })).toContainText(
+    'alice-gutenberg.txt',
+  );
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('list', { name: 'Books' })).toBeVisible();
+});

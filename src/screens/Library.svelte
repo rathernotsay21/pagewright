@@ -3,14 +3,22 @@
   import Plus from '@lucide/svelte/icons/plus';
   import Search from '@lucide/svelte/icons/search';
   import BookCard from '../lib/library/BookCard.svelte';
+  import Cover from '../lib/library/Cover.svelte';
   import { matchesSearch } from '../lib/library/covers';
+  import { percentOf } from '../lib/library/progress';
   import type { Shelf } from '../lib/library/shelf.svelte';
+  import type { BookSummary } from '../lib/library/types';
   import EmptyState from '../lib/ui/EmptyState.svelte';
 
   interface Props {
     shelf: Shelf;
     query: string;
     searchField?: HTMLInputElement | undefined;
+    /** The book being read, for the Continue strip. */
+    continuing?:
+      | { book: BookSummary; chapter: string; page: number; pages: number; progress: number }
+      | undefined;
+    oncontinue?: () => void;
     onimport: () => void;
     onfolders: () => void;
     onopen: (id: number) => void;
@@ -21,6 +29,8 @@
     shelf,
     query = $bindable(),
     searchField = $bindable(),
+    continuing,
+    oncontinue,
     onimport,
     onfolders,
     onopen,
@@ -71,6 +81,36 @@
         <Plus size={16} aria-hidden="true" /> Add books
       </button>
     </div>
+    {#if continuing && !query.trim()}
+      {@const percent = percentOf(continuing.progress)}
+      <section class="continue" aria-label="Continue reading">
+        <button
+          type="button"
+          class="thumb"
+          aria-label={`Open ${continuing.book.title}`}
+          onclick={() => {
+            onopen(continuing.book.id);
+          }}
+        >
+          <Cover
+            title={continuing.book.title}
+            author={continuing.book.author}
+            src={shelf.covers.get(continuing.book.id)}
+          />
+        </button>
+        <div class="where">
+          <p class="what">{continuing.book.title}</p>
+          <p class="detail">
+            {#if continuing.chapter && continuing.chapter !== continuing.book.title}
+              {continuing.chapter} ·
+            {/if}
+            Page {continuing.page} of {continuing.pages} · {percent}%
+          </p>
+          <span class="line" aria-hidden="true"><span style:width="{percent}%"></span></span>
+        </div>
+        <button type="button" class="primary" onclick={oncontinue}>Continue</button>
+      </section>
+    {/if}
     {#if shown.length === 0}
       <p class="no-match">No books match “{query.trim()}”.</p>
     {:else}
@@ -173,8 +213,66 @@
     color: var(--color-ink);
   }
 
+  .continue {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+
+  .thumb {
+    flex: none;
+    display: block;
+    width: 44px;
+    padding: 0;
+    background: none;
+  }
+
+  .where {
+    display: grid;
+    flex: 1;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  .what,
+  .detail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .what {
+    font-weight: 600;
+  }
+
+  .detail {
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
+  }
+
+  .line {
+    width: min(240px, 100%);
+    height: 4px;
+    margin-top: var(--space-1);
+    border-radius: 2px;
+    overflow: hidden;
+    background: var(--color-surface-sunken);
+  }
+
+  .line span {
+    display: block;
+    height: 100%;
+    background: var(--color-accent);
+  }
+
   .shelf {
     display: grid;
+    padding: 0;
+    margin: 0;
     grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
     gap: var(--space-6) var(--space-5);
   }

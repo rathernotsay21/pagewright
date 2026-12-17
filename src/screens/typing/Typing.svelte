@@ -25,6 +25,12 @@
     onpage: (page: number) => void;
     onrestart: () => void;
     onexit: () => void;
+    /** Where leaving goes, for the back button: "library" or "book". */
+    exitTo?: 'library' | 'book';
+    /** The reader's average in this book before this page, to compare with. */
+    average?: { wpm: number; accuracy: number } | undefined;
+    /** Called once when the page is finished. */
+    oncomplete?: (numbers: Numbers, characters: number) => void;
   }
 
   let {
@@ -39,7 +45,13 @@
     onpage,
     onrestart,
     onexit,
+    exitTo = 'library',
+    average,
+    oncomplete,
   }: Props = $props();
+
+  // Compared against the average from before this page, not one that already counts it.
+  const before = untrack(() => average);
 
   function create(): TypingSession {
     return new TypingSession(buildPage(source, { skipPunctuation: settings.skipPunctuation }), {
@@ -102,6 +114,7 @@
     if (result.finished) {
       refresh();
       phase = 'results';
+      oncomplete?.(live, session.chars.length);
       if (settings.autoNextPage && hasNext) autoNext = setTimeout(next, 1500);
       return;
     }
@@ -157,6 +170,7 @@
       paused={idle}
       {settingsOpen}
       onback={onexit}
+      backLabel={exitTo === 'book' ? 'Back to book' : 'Back to library'}
       {onrestart}
       onsettings={() => (settingsOpen = !settingsOpen)}
     >
@@ -179,7 +193,14 @@
         onescape={pause}
       />
       {#if phase === 'results'}
-        <ResultsCard numbers={live} {missedWords} {hasNext} oncontinue={next} />
+        <ResultsCard
+          numbers={live}
+          {missedWords}
+          {hasNext}
+          average={before}
+          doneLabel={exitTo === 'book' ? 'Back to book' : 'Back to library'}
+          oncontinue={next}
+        />
       {/if}
       <nav class="pages" class:dim aria-label="Pages">
         <IconButton
