@@ -4,6 +4,12 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### 0.4.1: Book menu (test build)
+
+- Right-click a book (or press the menu key or Shift+F10 on it) for its own menu: Continue or Start typing, Reset progress (asks first), Show file in folder, Change cover and Remove from library.
+- The webview's own right-click menu (Save image as, Reload and so on) is turned off across the app. The search box keeps cut, copy and paste.
+- Change cover takes a JPEG, PNG, GIF or WebP picture, up to 20 MB, and stores it with the book.
+
 ### 0.4.0: Books and progress (test build)
 
 - Each book has its own page: cover, author, average speed and accuracy, chapters and pages done, a progress bar and the description.

@@ -9,22 +9,40 @@
     cover: string | undefined;
     onopen: () => void;
     onremove: () => void;
+    /** Opens the book's menu at a point on screen. */
+    onmenu: (x: number, y: number) => void;
   }
 
-  let { book, cover, onopen, onremove }: Props = $props();
+  let { book, cover, onopen, onremove, onmenu }: Props = $props();
+  let card: HTMLElement | undefined = $state();
+
+  /** Below the cover's top corner, for a menu opened from the keyboard. */
+  function menuAtCover() {
+    const box = (card?.querySelector('.cover') ?? card)?.getBoundingClientRect();
+    if (box) onmenu(box.left + 12, box.top + 24);
+  }
   const percent = $derived(percentOf(book.progress));
 </script>
 
-<li class="book">
+<li class="book" bind:this={card}>
   <button
     type="button"
     class="open"
     aria-label={`${book.author ? `${book.title}, by ${book.author}` : book.title}${percent > 0 ? `, ${String(percent)}% typed` : ''}`}
     onclick={onopen}
+    oncontextmenu={(event) => {
+      event.preventDefault();
+      // A menu key press arrives as a right-click with no position.
+      if (event.clientX === 0 && event.clientY === 0) menuAtCover();
+      else onmenu(event.clientX, event.clientY);
+    }}
     onkeydown={(event) => {
       if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault();
         onremove();
+      } else if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+        event.preventDefault();
+        menuAtCover();
       }
     }}
   >

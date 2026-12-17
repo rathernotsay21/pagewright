@@ -9,6 +9,8 @@ export interface BookSummary {
   readonly hasCover: boolean;
   readonly addedAt: number;
   readonly openedAt: number | null;
+  /** The file it was imported from, when known. */
+  readonly sourcePath: string | null;
   /** Chapters and characters to type, skipped chapters left out. */
   readonly chapters: number;
   readonly characters: number;

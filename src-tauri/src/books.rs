@@ -51,6 +51,8 @@ pub struct BookSummary {
     pub characters: i64,
     /// Share of the book typed, 0 to 1.
     pub progress: f64,
+    /// Where the book's file is, when it came from one.
+    pub source_path: Option<String>,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -145,7 +147,8 @@ impl Store {
         let mut statement = connection.prepare(
             "SELECT b.id, b.title, b.author, b.format, b.cover IS NOT NULL, b.added_at, b.opened_at,
                     COUNT(c.position) FILTER (WHERE c.skipped = 0),
-                    COALESCE(SUM(LENGTH(c.text)) FILTER (WHERE c.skipped = 0), 0), b.progress
+                    COALESCE(SUM(LENGTH(c.text)) FILTER (WHERE c.skipped = 0), 0), b.progress,
+                    b.source_path
              FROM books b LEFT JOIN chapters c ON c.book_id = b.id
              WHERE b.removed_at IS NULL
              GROUP BY b.id
@@ -163,6 +166,7 @@ impl Store {
                 chapters: row.get(7)?,
                 characters: row.get(8)?,
                 progress: row.get(9)?,
+                source_path: row.get(10)?,
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
@@ -209,6 +213,15 @@ impl Store {
         })?;
         book.chapters = chapters.collect::<Result<_, _>>()?;
         Ok(Some(book))
+    }
+
+    /// Replaces a book's cover with a picture the person chose.
+    pub fn set_cover(&self, id: i64, cover: &[u8], cover_type: &str) -> Result<(), StorageError> {
+        self.connection()?.execute(
+            "UPDATE books SET cover = ?2, cover_type = ?3 WHERE id = ?1",
+            rusqlite::params![id, cover, cover_type],
+        )?;
+        Ok(())
     }
 
     pub fn book_cover(&self, id: i64) -> Result<Option<Vec<u8>>, StorageError> {

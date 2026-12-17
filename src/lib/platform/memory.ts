@@ -8,10 +8,11 @@ import type {
   RecentPage,
   StoredBook,
 } from '../library/types';
+import { imageType } from '../library/covers';
 import type { BookFile, OS, Outcome, Platform } from './types';
 
 interface MemoryBook {
-  readonly book: NewBook;
+  book: NewBook;
   readonly id: number;
   readonly addedAt: number;
   chapters: { title: string; skipped: boolean; text: string }[];
@@ -36,16 +37,16 @@ function fromBrowser(file: File): BookFile {
 }
 
 /** The browser's file picker stands in for the system's open dialog. */
-function pickFiles(): Promise<BookFile[]> {
+function pickFiles(accept = '.epub,.pdf,.txt', multiple = true): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.multiple = true;
-    input.accept = '.epub,.pdf,.txt';
+    input.multiple = multiple;
+    input.accept = accept;
     input.hidden = true;
-    input.dataset['testid'] = 'book-picker';
+    input.dataset['testid'] = multiple ? 'book-picker' : 'picture-picker';
     input.addEventListener('change', () => {
-      resolve([...(input.files ?? [])].map(fromBrowser));
+      resolve([...(input.files ?? [])]);
       input.remove();
     });
     input.addEventListener('cancel', () => {
@@ -124,6 +125,7 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
               hasCover: book.cover !== null,
               addedAt,
               openedAt,
+              sourcePath: book.sourcePath,
               chapters: body.length,
               characters: body.reduce((sum, chapter) => sum + chapter.text.length, 0),
               progress,
@@ -308,10 +310,31 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
       return Promise.resolve(done);
     },
 
-    chooseBookFiles: pickFiles,
+    chooseBookFiles: async () => (await pickFiles()).map(fromBrowser),
     canChooseFolders: false,
     chooseFolder: () => Promise.resolve(undefined),
     booksInFolder: () => Promise.resolve({ ok: true, value: [] }),
+    chooseCover: async (bookId) => {
+      const [file] = await pickFiles('image/jpeg,image/png,image/gif,image/webp', false);
+      if (!file) return { ok: true, value: false };
+      // The same check as the app: the bytes decide, not the name.
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const type = imageType(bytes);
+      if (!['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(type))
+        return {
+          ok: false,
+          error: {
+            kind: 'not-an-image',
+            message:
+              'That file isn’t a picture Pagewright can use. Choose a JPEG, PNG, GIF or WebP image.',
+          },
+        };
+      const entry = books.find((book) => book.id === bookId);
+      if (entry) entry.book = { ...entry.book, cover: bytes, coverType: type };
+      return { ok: true, value: true };
+    },
+    canReveal: false,
+    revealFile: () => Promise.resolve(done),
     onFilesDropped: (handlers) => {
       let depth = 0;
       const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;

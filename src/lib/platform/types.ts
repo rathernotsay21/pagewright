@@ -22,7 +22,7 @@ export type Outcome<T, E = StorageError> =
 
 /** Why a book file couldn't be read (src-tauri/src/files.rs). */
 export interface FileProblem {
-  readonly kind: 'missing' | 'denied' | 'too-large' | 'not-a-book' | 'failed';
+  readonly kind: 'missing' | 'denied' | 'too-large' | 'not-a-book' | 'not-an-image' | 'failed';
   readonly message: string;
 }
 
@@ -101,4 +101,11 @@ export interface Platform {
   onFilesDropped(handlers: DropHandlers): Promise<() => void>;
   /** Files opened with Pagewright from the file manager or Finder, including any from launch. */
   onFilesOpened(handler: (files: BookFile[]) => void): Promise<() => void>;
+
+  /** Asks for a picture and makes it the book's cover; false when the person cancels. */
+  chooseCover(bookId: number): Promise<Outcome<boolean, FileProblem>>;
+  /** False where the file manager can't be reached (the browser preview). */
+  readonly canReveal: boolean;
+  /** Shows a book's file selected in the file manager or Finder. */
+  revealFile(path: string): Promise<Outcome<null, FileProblem>>;
 }

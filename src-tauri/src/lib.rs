@@ -180,6 +180,27 @@ async fn folder_books(path: PathBuf) -> Result<Vec<String>, FileError> {
 }
 
 #[tauri::command]
+async fn book_cover_from_file(
+    store: State<'_, Store>,
+    book_id: i64,
+    path: PathBuf,
+) -> Result<(), FileError> {
+    let (cover, kind) = tauri::async_runtime::spawn_blocking(move || files::read_image(&path))
+        .await
+        .map_err(|error| FileError::Failed(error.to_string()))??;
+    store
+        .set_cover(book_id, &cover, kind)
+        .map_err(|error| FileError::Failed(error.to_string()))
+}
+
+#[tauri::command]
+async fn file_reveal(path: PathBuf) -> Result<(), FileError> {
+    tauri::async_runtime::spawn_blocking(move || files::reveal(&path))
+        .await
+        .map_err(|error| FileError::Failed(error.to_string()))?
+}
+
+#[tauri::command]
 fn opened_files_take(opened: State<'_, Opened>) -> Vec<String> {
     opened.take()
 }
@@ -245,6 +266,8 @@ pub fn run() {
             chapter_skipped_set,
             file_read,
             folder_books,
+            book_cover_from_file,
+            file_reveal,
             opened_files_take
         ]);
 

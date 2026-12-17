@@ -3,11 +3,13 @@
   import Plus from '@lucide/svelte/icons/plus';
   import Search from '@lucide/svelte/icons/search';
   import BookCard from '../lib/library/BookCard.svelte';
+  import BookMenu from '../lib/library/BookMenu.svelte';
   import Cover from '../lib/library/Cover.svelte';
   import { matchesSearch } from '../lib/library/covers';
   import { percentOf } from '../lib/library/progress';
   import type { Shelf } from '../lib/library/shelf.svelte';
   import type { BookSummary } from '../lib/library/types';
+  import Dialog from '../lib/ui/Dialog.svelte';
   import EmptyState from '../lib/ui/EmptyState.svelte';
 
   interface Props {
@@ -22,6 +24,9 @@
     onimport: () => void;
     onfolders: () => void;
     onopen: (id: number) => void;
+    /** Opens a book at its place and starts typing. */
+    ontype: (id: number) => void;
+    onreset: (id: number) => void;
     onsample: () => void;
   }
 
@@ -34,8 +39,28 @@
     onimport,
     onfolders,
     onopen,
+    ontype,
+    onreset,
     onsample,
   }: Props = $props();
+
+  /** The book whose right-click menu is open; `opened` counts menus so each one starts fresh. */
+  let menu:
+    { book: BookSummary; x: number; y: number; from: Element | null; opened: number } | undefined =
+    $state.raw();
+  let opened = 0;
+  let resetting: BookSummary | undefined = $state.raw();
+
+  function showMenu(book: BookSummary, x: number, y: number) {
+    opened += 1;
+    menu = { book, x, y, from: document.activeElement, opened };
+  }
+
+  function closeMenu(refocus: boolean) {
+    const from = menu?.from;
+    menu = undefined;
+    if (refocus && from instanceof HTMLElement && from.isConnected) from.focus();
+  }
 
   const shown = $derived(shelf.books.filter((book) => matchesSearch(book, query)));
   const count = $derived(
@@ -91,6 +116,10 @@
           onclick={() => {
             onopen(continuing.book.id);
           }}
+          oncontextmenu={(event) => {
+            event.preventDefault();
+            showMenu(continuing.book, event.clientX, event.clientY);
+          }}
         >
           <Cover
             title={continuing.book.title}
@@ -125,12 +154,56 @@
             onremove={() => {
               void shelf.remove(book);
             }}
+            onmenu={(x: number, y: number) => {
+              showMenu(book, x, y);
+            }}
           />
         {/each}
       </ul>
     {/if}
   </div>
 {/if}
+
+{#if menu}
+  {@const { book } = menu}
+  {#key menu.opened}
+    <BookMenu
+      {book}
+      x={menu.x}
+      y={menu.y}
+      canReveal={shelf.canReveal}
+      onclose={closeMenu}
+      ontype={() => {
+        ontype(book.id);
+      }}
+      onreset={() => (resetting = book)}
+      onreveal={() => void shelf.reveal(book)}
+      oncover={() => void shelf.changeCover(book)}
+      onremove={() => void shelf.remove(book)}
+    />
+  {/key}
+{/if}
+
+<Dialog
+  title="Reset progress?"
+  open={resetting !== undefined}
+  onclose={() => (resetting = undefined)}
+>
+  <p>
+    “{resetting?.title}” will start again from page 1. Pages you’ve typed stay in your statistics.
+  </p>
+  {#snippet actions()}
+    <button type="submit" class="quiet">Cancel</button>
+    <button
+      type="submit"
+      onclick={() => {
+        if (resetting) onreset(resetting.id);
+      }}
+    >
+      Reset progress
+    </button>
+  {/snippet}
+</Dialog>
 
 {#if shelf.removed}
   {@const removed = shelf.removed}
