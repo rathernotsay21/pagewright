@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { interpretInput } from './input';
+import { interpretInput, interpretKey } from './input';
 
 describe('interpretInput', () => {
   it.each([
@@ -20,5 +20,30 @@ describe('interpretInput', () => {
     ['deleteSoftLineBackward', null, false, { kind: 'block' }],
   ])('%s %o (composing: %s)', (inputType, data, composing, action) => {
     expect(interpretInput(inputType, data, composing)).toEqual(action);
+  });
+});
+
+describe('interpretKey', () => {
+  const none = { ctrlKey: false, altKey: false, metaKey: false };
+
+  it('deletes a character on Backspace, even with nothing in the field', () => {
+    expect(interpretKey('Backspace', none, false)).toEqual({ kind: 'delete' });
+  });
+
+  it('deletes a word with Ctrl, Option or Command', () => {
+    expect(interpretKey('Backspace', { ...none, ctrlKey: true }, false)).toEqual({
+      kind: 'delete-word',
+    });
+    expect(interpretKey('Backspace', { ...none, altKey: true }, false)).toEqual({
+      kind: 'delete-word',
+    });
+    expect(interpretKey('Backspace', { ...none, metaKey: true }, false)).toEqual({
+      kind: 'delete-word',
+    });
+  });
+
+  it('leaves Backspace to the input method while composing, and other keys alone', () => {
+    expect(interpretKey('Backspace', none, true)).toBeUndefined();
+    expect(interpretKey('a', none, false)).toBeUndefined();
   });
 });

@@ -34,3 +34,24 @@ export function interpretInput(
       return { kind: 'block' };
   }
 }
+
+interface Modifiers {
+  readonly ctrlKey: boolean;
+  readonly altKey: boolean;
+  readonly metaKey: boolean;
+}
+
+/**
+ * Backspace is read from `keydown`, because the hidden field is always empty and WebKitGTK
+ * (the Linux app) sends no `beforeinput` when there is nothing in the field to delete.
+ * Ctrl+Backspace (Linux) or Option+Backspace (Mac) deletes back to the start of the word.
+ */
+export function interpretKey(
+  key: string,
+  modifiers: Modifiers,
+  composing: boolean,
+): InputAction | undefined {
+  if (composing || key !== 'Backspace') return undefined;
+  if (modifiers.ctrlKey || modifiers.altKey || modifiers.metaKey) return { kind: 'delete-word' };
+  return { kind: 'delete' };
+}

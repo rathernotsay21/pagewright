@@ -3,7 +3,7 @@
   import { breakChar } from '../../lib/engine/page';
   import type { InputResult, TypingSession } from '../../lib/engine/session';
   import type { CaretStyle, MistakeDisplay } from '../../lib/app/settings';
-  import { interpretInput } from './input';
+  import { interpretInput, interpretKey, type InputAction } from './input';
   import { layOut } from './layout';
 
   interface Props {
@@ -106,6 +106,10 @@
     const action = interpretInput(event.inputType, event.data, event.isComposing);
     if (action.kind === 'compose') return;
     event.preventDefault();
+    act(action);
+  }
+
+  function act(action: InputAction) {
     if (!accepting) return;
     const now = performance.now();
     if (action.kind === 'type') handle(session.type(action.text, now));
@@ -119,7 +123,11 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
+    const key = interpretKey(event.key, event, event.isComposing);
+    if (key) {
+      event.preventDefault();
+      act(key);
+    } else if (event.key === 'Escape') {
       event.preventDefault();
       onescape();
     } else if (event.key === 'Tab') {
