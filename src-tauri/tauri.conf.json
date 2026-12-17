@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Pagewright",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "identifier": "io.github.rathernotsay21.pagewright",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -47,6 +47,32 @@
       "deb": {
         "section": "education"
       }
-    }
+    },
+    "fileAssociations": [
+      {
+        "ext": ["epub"],
+        "name": "EPUB book",
+        "description": "An EPUB ebook",
+        "mimeType": "application/epub+zip",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": ["pdf"],
+        "name": "PDF document",
+        "description": "A PDF document",
+        "mimeType": "application/pdf",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": ["txt"],
+        "name": "Plain text",
+        "description": "A plain text book",
+        "mimeType": "text/plain",
+        "role": "Viewer",
+        "rank": "Alternate"
+      }
+    ]
   }
 }

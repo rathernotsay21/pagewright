@@ -10,8 +10,36 @@ use serde::{Serialize, Serializer};
 
 /// Each entry upgrades the schema by one version; `PRAGMA user_version` records how many have run.
 /// Never edit an entry that has shipped; add a new one.
-const MIGRATIONS: &[&str] =
-    &["CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL) STRICT;"];
+const MIGRATIONS: &[&str] = &[
+    "CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL) STRICT;",
+    // Books keep their text by chapter: paragraphs joined by a blank line, the form pages index into.
+    // A removed book keeps its row (removed_at) so Undo can bring it back and folders don't re-add it.
+    "CREATE TABLE books (
+        id INTEGER PRIMARY KEY,
+        hash TEXT NOT NULL UNIQUE,
+        title TEXT NOT NULL,
+        author TEXT NOT NULL,
+        language TEXT NOT NULL,
+        description TEXT NOT NULL,
+        format TEXT NOT NULL,
+        source_name TEXT NOT NULL,
+        source_path TEXT,
+        cover BLOB,
+        cover_type TEXT,
+        added_at INTEGER NOT NULL,
+        opened_at INTEGER,
+        removed_at INTEGER
+    ) STRICT;
+    CREATE INDEX books_source_path ON books (source_path);
+    CREATE TABLE chapters (
+        book_id INTEGER NOT NULL REFERENCES books (id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        skipped INTEGER NOT NULL,
+        text TEXT NOT NULL,
+        PRIMARY KEY (book_id, position)
+    ) STRICT;",
+];
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum StorageError {
@@ -63,7 +91,7 @@ impl Store {
     }
 
     #[cfg(test)]
-    fn in_memory() -> Self {
+    pub(crate) fn in_memory() -> Self {
         Self(
             Connection::open_in_memory()
                 .map_err(StorageError::from)
@@ -72,7 +100,7 @@ impl Store {
         )
     }
 
-    fn connection(&self) -> Result<MutexGuard<'_, Connection>, StorageError> {
+    pub(crate) fn connection(&self) -> Result<MutexGuard<'_, Connection>, StorageError> {
         match &self.0 {
             Ok(connection) => connection
                 .lock()
