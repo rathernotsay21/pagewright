@@ -28,8 +28,10 @@ export function coverColors(title: string, author: string): CoverColors {
 
 /** Long titles get a smaller size so they fit the cover. */
 export function titleSize(title: string): 'large' | 'medium' | 'small' {
-  if (title.length <= 18) return 'large';
-  if (title.length <= 48) return 'medium';
+  // A long word must fit on one line: "Frankenstein" shouldn't break mid-word.
+  const longest = Math.max(...title.split(/\s+/).map((word) => word.length));
+  if (title.length <= 18 && longest < 10) return 'large';
+  if (title.length <= 48 && longest < 14) return 'medium';
   return 'small';
 }
 

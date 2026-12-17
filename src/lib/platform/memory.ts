@@ -68,6 +68,14 @@ export interface MemoryPlatformOptions {
   readonly settings?: Readonly<Record<string, string>>;
   /** Typing done before, for previews and tests of the statistics screen. */
   readonly practice?: { readonly history: readonly Typed[]; readonly weak: WeakSpots };
+  /** `offline` previews the free classics screen without a connection. */
+  readonly web?: 'online' | 'offline';
+}
+
+/** What the preview asked of the web, for screen tests to check (development only). */
+export interface PreviewWebLog {
+  readonly fetched: string[];
+  readonly opened: string[];
 }
 
 /** Keeps everything in memory; used for browser previews and screen tests. */
@@ -85,6 +93,12 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
     options.practice?.weak.words.map(({ word, misses }) => [word, { misses, at: 0 }]),
   );
   const earned: Earned[] = [];
+  const web = options.web ?? 'online';
+  const webCache = new Map<string, { body: string; at: number }>();
+  const log: PreviewWebLog = { fetched: [], opened: [] };
+  const { fetched, opened } = log;
+  if (import.meta.env.DEV && typeof window !== 'undefined')
+    (window as unknown as { pagewrightWeb?: PreviewWebLog }).pagewrightWeb = log;
   const addTotals = (into: Map<string, KeyTotals>, from: Tally['keys']) => {
     for (const [key, totals] of from) {
       const had = into.get(key);
@@ -157,6 +171,7 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
               addedAt,
               openedAt,
               sourcePath: book.sourcePath,
+              sourceUrl: book.sourceUrl,
               chapters: body.length,
               characters: body.reduce((sum, chapter) => sum + chapter.text.length, 0),
               progress,
@@ -167,6 +182,7 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
       const same = books.find((entry) => entry.book.hash === book.hash);
       if (same) {
         same.removed = false;
+        if (book.sourceUrl !== null) same.book = { ...same.book, sourceUrl: book.sourceUrl };
         return ok<Added>({ id: same.id, existing: true });
       }
       const id = books.length + 1;
@@ -196,6 +212,7 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
         format: book.format,
         sourceName: book.sourceName,
         sourcePath: book.sourcePath,
+        sourceUrl: book.sourceUrl,
         addedAt: entry.addedAt,
         resumeChapter: entry.resume.chapter,
         resumeOffset: entry.resume.offset,
@@ -459,6 +476,29 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
       });
     },
     onFilesOpened: () => Promise.resolve(() => undefined),
+
+    readStarter: async (file) => {
+      if (!import.meta.env.DEV) return { ok: false, error: { kind: 'missing', message: file } };
+      return (await import('./preview-web')).previewStarter(file);
+    },
+    fetchFromWeb: async (url) => {
+      fetched.push(url);
+      if (web === 'offline' || !import.meta.env.DEV)
+        return { ok: false, error: { kind: 'offline', message: 'No connection' } };
+      return (await import('./preview-web')).previewFetch(url);
+    },
+    cachedWebPage: (url, maxAgeMs) => {
+      const saved = webCache.get(url);
+      return ok(saved && now() - saved.at <= maxAgeMs ? saved.body : null);
+    },
+    cacheWebPage: (url, body) => {
+      webCache.set(url, { body, at: now() });
+      return Promise.resolve(done);
+    },
+    openLink: (url) => {
+      opened.push(url);
+      return Promise.resolve(done);
+    },
   };
 }
 
@@ -485,5 +525,14 @@ export function memoryOptionsFromLocation(
   if (length !== null) settings['pageLength'] = JSON.stringify(length);
   // ?practice=demo fills in months of typing, to preview the statistics screen.
   const practice = params.get('practice') === 'demo' ? demoPractice(Date.now()) : undefined;
-  return { os, settings, ...(practice ? { practice } : {}) };
+  // ?web=offline shows the free classics screen as it is without a connection.
+  const offline = params.get('web') === 'offline';
+  // ?starter=hidden starts with the bundled classics hidden.
+  if (params.get('starter') === 'hidden') settings['showStarterShelf'] = 'false';
+  return {
+    os,
+    settings,
+    ...(practice ? { practice } : {}),
+    ...(offline ? { web: 'offline' as const } : {}),
+  };
 }

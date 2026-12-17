@@ -28,7 +28,7 @@ test('follows the system appearance until a theme is chosen', async ({ page }) =
 test('switches sections from the toolbar, the keyboard and the arrow keys', async ({ page }) => {
   await page.goto('/?os=linux');
   await page.getByRole('radio', { name: 'Free classics' }).click();
-  await expect(page.getByText('Public-domain classics')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Starter shelf' })).toBeVisible();
   await page.keyboard.press('Control+4');
   await expect(page.getByRole('radio', { name: 'Typing test' })).toHaveAttribute(
     'aria-checked',

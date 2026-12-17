@@ -57,6 +57,8 @@ export interface Settings {
   readonly dailyGoal: number;
   /** The typing test's length, in seconds. */
   readonly testLength: TestLength;
+  /** The free classics that come with Pagewright, shown above the Gutenberg search. */
+  readonly showStarterShelf: boolean;
 }
 
 export const readingSizes = { min: 16, max: 32, step: 2, initial: 22 } as const;
@@ -82,6 +84,7 @@ export const defaultSettings: Settings = {
   refusedFiles: [],
   dailyGoal: 1,
   testLength: 60,
+  showStarterShelf: true,
 };
 
 export type SettingKey = keyof Settings;
@@ -124,6 +127,7 @@ const readers: { readonly [K in SettingKey]: Reader<Settings[K]> } = {
       ? Math.min(dailyGoals.max, Math.max(dailyGoals.min, value))
       : undefined,
   testLength: oneOf(testLengths),
+  showStarterShelf: flag,
 };
 
 function read<K extends SettingKey>(key: K, stored: Readonly<Record<string, string>>): Settings[K] {
@@ -153,6 +157,7 @@ export function parseSettings(stored: Readonly<Record<string, string>>): Setting
     refusedFiles: read('refusedFiles', stored),
     dailyGoal: read('dailyGoal', stored),
     testLength: read('testLength', stored),
+    showStarterShelf: read('showStarterShelf', stored),
   };
 }
 

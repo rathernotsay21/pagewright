@@ -125,6 +125,14 @@ const MIGRATIONS: &[&str] = &[
         last_missed_at INTEGER NOT NULL
     ) STRICT;
     CREATE TABLE achievements (id TEXT PRIMARY KEY NOT NULL, earned_at INTEGER NOT NULL) STRICT;",
+    // Free classics: where a downloaded or bundled book came from (its catalog page), and the
+    // Gutenberg catalog's answers, kept so browsing doesn't ask the same thing twice.
+    "ALTER TABLE books ADD COLUMN source_url TEXT;
+    CREATE TABLE catalog_cache (
+        url TEXT PRIMARY KEY NOT NULL,
+        body TEXT NOT NULL,
+        fetched_at INTEGER NOT NULL
+    ) STRICT;",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

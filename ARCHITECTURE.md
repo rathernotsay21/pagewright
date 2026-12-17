@@ -10,9 +10,10 @@ BUILD_BRIEF.md is the source of truth. This file records the choices the brief l
 - `src/lib/engine`: the typing engine, plain TypeScript with no interface code: character matching, building a page from paragraphs, and `TypingSession`, which owns states, the clock and the numbers.
 - `src/lib/stats`: how numbers are shown, and the Stats section's sums: history by day, streaks, bests, levels, achievements, weak spots, drills and test passages, all plain TypeScript, plus the hand-drawn SVG charts.
 - `src/lib/import`: the importers (EPUB, PDF, TXT), text clean-up and pagination, all plain TypeScript. `worker.ts` runs them in a Web Worker; `importer.ts` is the window's side of it.
+- `src/lib/classics`: the free classics: the bundled starter shelf (`starter.ts`), the Project Gutenberg catalog behind a small `Catalog` interface (`catalog.ts`, `opds.ts`) and the search's state (`browse.svelte.ts`).
 - `src/lib/library`: adding books (`add.ts`), the shelf's state (`shelf.svelte.ts`), the reading model (`reading.ts`), covers and the library's components.
 - `src/screens`: one component per section; `src/screens/typing` is the typing screen.
-- `src-tauri`: the window, the macOS menu (`menu.rs`), the SQLite file (`storage.rs`), books (`books.rs`), practice totals (`stats.rs`) and reading files and folders from disk (`files.rs`).
+- `src-tauri`: the window, the macOS menu (`menu.rs`), the SQLite file (`storage.rs`), books (`books.rs`), practice totals (`stats.rs`), reading files and folders from disk (`files.rs`) and the free classics' files, catalog cache and source links (`classics.rs`). `src-tauri/classics` holds the bundled books.
 - `tests/screens`: Playwright tests against the dev server with the in-memory platform. Pictures land in `test-results/screens`; CI uploads them.
 
 ## Decisions
@@ -67,6 +68,12 @@ BUILD_BRIEF.md is the source of truth. This file records the choices the brief l
 - Achievements are checked after each page, test, drill and at launch; the database keeps when each was earned, and the note shows once. It appears on the results card that earned it or on a section, never while a page is being typed.
 - A typing test is a passage from a random book (weighted by chapter length, skipping skipped chapters), long enough for a fast typist at that length; the sample is used when the library is empty. The clock starts on the first key and never pauses for idling.
 - Charts are SVG drawn by hand in Svelte, so no chart library is added.
+- The starter shelf is 30 Project Gutenberg books and five papers bundled as resources (9 MB), so they add without a connection. Gutenberg's own EPUBs are kept unchanged, which the Project Gutenberg License allows; `starter.ts` gives each its shelf title and author because the files spell them for catalogs. Two papers aren't on Gutenberg: the Bitcoin paper (bitcoin.org, MIT license) and Bush's _Science, the Endless Frontier_ (a 1945 US government report, public domain), rebuilt as an EPUB from the NSF's reprint without its appendices. Einstein's 1905 paper became his 1920 book _Relativity_ because the paper's equations can't be typed, and _The Metamorphosis_ became _The Call of the Wild_ because Gutenberg's only English translation is still under copyright.
+- A book from a free library records the page it came from (`books.source_url`, migration 6). Book info shows it with a note on what was changed, and the link opens in the browser through Rust, which allows only the libraries' own sites.
+- Gutenberg ebooks often put a title page or a part's name in a file of their own. Short ones before the first real chapter are skipped; a numbered heading on its own later is typed as the start of the chapter after it; transcriber's notes and Gutenberg's cover-art line are left out.
+- Search uses Project Gutenberg's OPDS 1 feed (`/ebooks/search.opds/`), sorted by downloads. Words are narrowed with Gutenberg's own prefixes (`t.` title, `a.` author, `l.` language). Audiobooks are left out of results by the small icon Gutenberg gives each result's kind, the feed's only sign of one; if that icon changes, an audiobook shows again and its download fails with a clear message. XML OPDS is due to retire in 2027, so everything Gutenberg-specific sits behind `Catalog` and a new feed means a new implementation of it, not new screens.
+- Gutenberg asks programs to name themselves, go easy and not mirror the site: requests carry `Pagewright/<version> (+repository address)` as their User-Agent, go one at a time at least half a second apart (covers in a lane of their own, so they never hold up a search), ask for one page of 25 results and the next only when the reader scrolls to the end, and are cached in SQLite (`catalog_cache`: searches for a day, covers for 30 days, anything older dropped). Downloads are the no-images EPUB, one book per click.
+- The web is reached through Tauri's HTTP plugin, scoped in the capability file to `https://www.gutenberg.org/*`; the window itself still can't make requests (`connect-src` stays local).
 - The app icon is a first version (open book with a caret); Phase 7 refines it on Apple's icon template.
 
 ## Dependencies
@@ -80,6 +87,7 @@ BUILD_BRIEF.md is the source of truth. This file records the choices the brief l
 - `htmlparser2` and `domhandler`: parse EPUB XHTML, OPF and NCX inside the worker, where `DOMParser` doesn't exist; forgiving of the broken markup real ebooks contain.
 - `pdfjs-dist`: reads PDF text and positions, as the brief specifies; the legacy build, so it runs on Safari 16, loaded only when a PDF is imported.
 - `@tauri-apps/plugin-dialog` / `tauri-plugin-dialog`: the system's open and folder dialogs.
+- `@tauri-apps/plugin-http` / `tauri-plugin-http` (rustls, no other default features): fetches Project Gutenberg's catalog, covers and books from Rust with a proper User-Agent, which the webview can't set and its content security policy wouldn't allow. Tauri's own plugin, so its network access is limited by the capability file.
 - `tauri-plugin-single-instance`: a book opened while Pagewright runs goes to the open window instead of starting a second copy.
 - Dev only: `vitest`, `@playwright/test`, `svelte-check`, `eslint` with `typescript-eslint` and `eslint-plugin-svelte`, `prettier` with `prettier-plugin-svelte`, `@tauri-apps/cli`, `@tsconfig/svelte`, `@types/node`, `globals`, `serde_json` (Rust tests).
 - TypeScript stays on 6.0 because `typescript-eslint` doesn't support 7 yet.

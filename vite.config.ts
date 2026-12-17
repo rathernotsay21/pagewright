@@ -1,11 +1,31 @@
+import { createReadStream, existsSync } from 'node:fs';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+
+/** The development server hands the browser preview the bundled classics, as the app's resources do. */
+const starterShelf: Plugin = {
+  name: 'pagewright-starter-shelf',
+  apply: 'serve',
+  configureServer(server) {
+    server.middlewares.use('/classics', (request, response, next) => {
+      const name = decodeURIComponent((request.url ?? '').replace(/^\//, ''));
+      const path = new URL(`./src-tauri/classics/${name}`, import.meta.url);
+      if (!/^[a-z0-9-]+\.(epub|txt|pdf)$/.test(name) || !existsSync(path)) {
+        next();
+        return;
+      }
+      response.setHeader('Content-Type', 'application/octet-stream');
+      createReadStream(path).pipe(response);
+    });
+  },
+};
 
 // Tauri expects a fixed port and its own env prefix; see https://v2.tauri.app/start/frontend/vite/
 const host = process.env['TAURI_DEV_HOST'];
 
 export default defineConfig({
-  plugins: [svelte()],
+  plugins: [svelte(), starterShelf],
   clearScreen: false,
   server: {
     port: 1420,

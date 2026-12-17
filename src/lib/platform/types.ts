@@ -32,7 +32,23 @@ export interface BookFile {
   readonly name: string;
   /** Where it lives on disk, when the platform knows (not for browser uploads). */
   readonly path: string | undefined;
+  /** What the shelf already knows better than the file (a free classic's proper title). */
+  readonly about?: BookAbout;
   read(): Promise<Outcome<Uint8Array, FileProblem>>;
+}
+
+/** A book's title, author and home page, when they come from somewhere other than the file. */
+export interface BookAbout {
+  readonly title?: string;
+  readonly author?: string;
+  readonly sourceUrl?: string;
+}
+
+/** Why something couldn't be fetched from the web. */
+export interface WebProblem {
+  /** offline: no connection; missing: 404; refused: any other error status. */
+  readonly kind: 'offline' | 'missing' | 'refused' | 'failed';
+  readonly message: string;
 }
 
 export interface DropHandlers {
@@ -119,4 +135,17 @@ export interface Platform {
   readonly canReveal: boolean;
   /** Shows a book's file selected in the file manager or Finder. */
   revealFile(path: string): Promise<Outcome<null, FileProblem>>;
+
+  /** A free classic bundled with the app (src-tauri/classics), by file name. */
+  readStarter(file: string): Promise<Outcome<Uint8Array, FileProblem>>;
+  /**
+   * Fetches from a free library's website, saying who is asking. Only Project Gutenberg is
+   * allowed (src-tauri/capabilities/default.json).
+   */
+  fetchFromWeb(url: string): Promise<Outcome<Uint8Array, WebProblem>>;
+  /** A response saved by `cacheWebPage`, if it is younger than `maxAgeMs`. */
+  cachedWebPage(url: string, maxAgeMs: number): Promise<Outcome<string | null>>;
+  cacheWebPage(url: string, body: string): Promise<Outcome<null>>;
+  /** Opens a web page in the person's browser; only the free libraries' sites are allowed. */
+  openLink(url: string): Promise<Outcome<null, FileProblem>>;
 }

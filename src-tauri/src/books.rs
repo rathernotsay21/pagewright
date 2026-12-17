@@ -24,6 +24,8 @@ pub struct NewBook {
     pub format: String,
     pub source_name: String,
     pub source_path: Option<String>,
+    /// The catalog page of a book from Free classics.
+    pub source_url: Option<String>,
     pub cover: Option<Vec<u8>>,
     pub cover_type: Option<String>,
     pub chapters: Vec<NewChapter>,
@@ -53,6 +55,8 @@ pub struct BookSummary {
     pub progress: f64,
     /// Where the book's file is, when it came from one.
     pub source_path: Option<String>,
+    /// The catalog page of a book from Free classics.
+    pub source_url: Option<String>,
 }
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
@@ -74,6 +78,7 @@ pub struct StoredBook {
     pub format: String,
     pub source_name: String,
     pub source_path: Option<String>,
+    pub source_url: Option<String>,
     pub added_at: i64,
     pub resume_chapter: i64,
     pub resume_offset: i64,
@@ -94,16 +99,17 @@ impl Store {
             .optional()?;
         if let Some(id) = existing {
             transaction.execute(
-                "UPDATE books SET removed_at = NULL, source_path = COALESCE(?2, source_path) WHERE id = ?1",
-                params![id, book.source_path],
+                "UPDATE books SET removed_at = NULL, source_path = COALESCE(?2, source_path),
+                    source_url = COALESCE(?3, source_url) WHERE id = ?1",
+                params![id, book.source_path, book.source_url],
             )?;
             transaction.commit()?;
             return Ok(Added { id, existing: true });
         }
         transaction.execute(
             "INSERT INTO books (hash, title, author, language, description, format, source_name,
-                source_path, cover, cover_type, added_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                source_path, cover, cover_type, added_at, source_url)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
             params![
                 book.hash,
                 book.title,
@@ -115,7 +121,8 @@ impl Store {
                 book.source_path,
                 book.cover,
                 book.cover_type,
-                now
+                now,
+                book.source_url
             ],
         )?;
         let id = transaction.last_insert_rowid();
@@ -148,7 +155,7 @@ impl Store {
             "SELECT b.id, b.title, b.author, b.format, b.cover IS NOT NULL, b.added_at, b.opened_at,
                     COUNT(c.position) FILTER (WHERE c.skipped = 0),
                     COALESCE(SUM(LENGTH(c.text)) FILTER (WHERE c.skipped = 0), 0), b.progress,
-                    b.source_path
+                    b.source_path, b.source_url
              FROM books b LEFT JOIN chapters c ON c.book_id = b.id
              WHERE b.removed_at IS NULL
              GROUP BY b.id
@@ -167,6 +174,7 @@ impl Store {
                 characters: row.get(8)?,
                 progress: row.get(9)?,
                 source_path: row.get(10)?,
+                source_url: row.get(11)?,
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
@@ -177,7 +185,7 @@ impl Store {
         let book = connection
             .query_row(
                 "SELECT id, title, author, language, description, format, source_name, source_path,
-                        added_at, resume_chapter, resume_offset
+                        added_at, resume_chapter, resume_offset, source_url
                  FROM books WHERE id = ?1 AND removed_at IS NULL",
                 [id],
                 |row| {
@@ -193,6 +201,7 @@ impl Store {
                         added_at: row.get(8)?,
                         resume_chapter: row.get(9)?,
                         resume_offset: row.get(10)?,
+                        source_url: row.get(11)?,
                         chapters: Vec::new(),
                     })
                 },
@@ -274,6 +283,7 @@ mod tests {
             format: "epub".into(),
             source_name: "alice.epub".into(),
             source_path: path.map(Into::into),
+            source_url: None,
             cover: Some(vec![1, 2, 3]),
             cover_type: Some("image/jpeg".into()),
             chapters: vec![

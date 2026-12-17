@@ -17,6 +17,8 @@ describe('generated covers', () => {
 
   it('shrinks long titles', () => {
     expect(titleSize('Emma')).toBe('large');
+    expect(titleSize('Frankenstein')).toBe('medium');
+    expect(titleSize('Incomprehensibilities')).toBe('small');
     expect(titleSize('The Strange Case of Dr Jekyll and Mr Hyde')).toBe('medium');
     expect(
       titleSize('The Life and Strange Surprizing Adventures of Robinson Crusoe, of York'),

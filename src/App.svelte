@@ -22,6 +22,8 @@
   import Stats from './screens/Stats.svelte';
   import Test from './screens/Test.svelte';
   import Typing from './screens/typing/Typing.svelte';
+  import { Browse } from './lib/classics/browse.svelte';
+  import { gutenbergCatalog } from './lib/classics/catalog';
   import { Importer } from './lib/import/importer';
   import FoldersDialog from './lib/library/FoldersDialog.svelte';
   import ImportPanel from './lib/library/ImportPanel.svelte';
@@ -144,6 +146,8 @@
   const importer = new Importer();
   // svelte-ignore state_referenced_locally
   const shelf = new Shelf(platform, (name, bytes) => importer.read(name, bytes));
+  // svelte-ignore state_referenced_locally
+  const browse = new Browse(gutenbergCatalog(platform));
 
   // List the shelf and pick up the last book, then add new books from library folders.
   $effect(() => {
@@ -657,6 +661,11 @@
     view = { kind: 'book' };
   }
 
+  async function openLink(url: string) {
+    const opened = await platform.openLink(url);
+    if (!opened.ok) notice = `Pagewright couldn’t open ${url}: ${opened.error.message}`;
+  }
+
   async function update<K extends SettingKey>(key: K, value: Settings[K]) {
     // A new page length keeps the reader on the page that holds where they were.
     if (key === 'pageLength' && view.kind === 'typing' && value !== settings.pageLength) {
@@ -827,6 +836,7 @@
         onback={() => {
           showSection('library');
         }}
+        onlink={(url: string) => void openLink(url)}
       />
     {:else if section === 'library'}
       {@const summary = current && shelf.books.find((book) => book.id === current?.book.id)}
@@ -856,7 +866,14 @@
     {:else if section === 'recent'}
       <Recent pages={recent} onopen={(id: number) => void openBook(id)} />
     {:else if section === 'classics'}
-      <Classics />
+      <Classics
+        {browse}
+        {shelf}
+        {platform}
+        showStarter={settings.showStarterShelf}
+        onstarter={(show: boolean) => void update('showStarterShelf', show)}
+        onopen={(id: number) => void openBook(id)}
+      />
     {:else if section === 'test'}
       <Test
         tests={history?.filter((typed) => typed.kind === 'test')}

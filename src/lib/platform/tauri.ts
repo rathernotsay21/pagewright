@@ -3,6 +3,7 @@ import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open } from '@tauri-apps/plugin-dialog';
+import { fetch as fetchFromWeb } from '@tauri-apps/plugin-http';
 import { isCommand } from '../app/commands';
 import { formatOf } from '../import/book';
 import type {
@@ -14,7 +15,15 @@ import type {
   StoredBook,
 } from '../library/types';
 import type { Earned, Typed, WeakSpots } from '../stats/types';
-import type { BookFile, FileProblem, OS, Outcome, Platform, StorageError } from './types';
+import type {
+  BookFile,
+  FileProblem,
+  OS,
+  Outcome,
+  Platform,
+  StorageError,
+  WebProblem,
+} from './types';
 
 interface AppInfo {
   os: OS;
@@ -86,6 +95,34 @@ async function expand(paths: readonly string[]): Promise<BookFile[]> {
     if (inside.ok) files.push(...inside.value.map(fileAt));
   }
   return files;
+}
+
+/**
+ * Project Gutenberg asks programs to name themselves and give a way to reach their maker.
+ * https://www.gutenberg.org/policy/robot_access.html
+ */
+export const userAgent = (version: string) =>
+  `Pagewright/${version} (+https://github.com/rathernotsay21/pagewright)`;
+
+async function fetchBytes(url: string, version: string): Promise<Outcome<Uint8Array, WebProblem>> {
+  let response: Response;
+  try {
+    response = await fetchFromWeb(url, { headers: { 'User-Agent': userAgent(version) } });
+  } catch (error: unknown) {
+    return { ok: false, error: { kind: 'offline', message: String(error) } };
+  }
+  if (!response.ok) {
+    const message = `${String(response.status)} ${response.statusText}`.trim();
+    return {
+      ok: false,
+      error: { kind: response.status === 404 ? 'missing' : 'refused', message },
+    };
+  }
+  try {
+    return { ok: true, value: new Uint8Array(await response.arrayBuffer()) };
+  } catch (error: unknown) {
+    return { ok: false, error: { kind: 'failed', message: String(error) } };
+  }
 }
 
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<Outcome<T>> {
@@ -181,6 +218,15 @@ export async function createTauriPlatform(): Promise<Platform> {
     },
     canReveal: true,
     revealFile: (path) => callFiles<null>('file_reveal', { path }),
+
+    readStarter: async (file) => {
+      const read = await callFiles<ArrayBuffer>('starter_read', { name: file });
+      return read.ok ? { ok: true, value: new Uint8Array(read.value) } : read;
+    },
+    fetchFromWeb: (url) => fetchBytes(url, info.version),
+    cachedWebPage: (url, maxAgeMs) => call<string | null>('catalog_cached', { url, maxAgeMs }),
+    cacheWebPage: (url, body) => call<null>('catalog_cache', { url, body }),
+    openLink: (url) => callFiles<null>('link_open', { url }),
     onFilesDropped: (handlers) =>
       getCurrentWebview().onDragDropEvent((event) => {
         const { payload } = event;

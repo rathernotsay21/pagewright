@@ -201,7 +201,7 @@ function readChapters(
       .trim();
   // A table-of-contents entry named after the book itself points at the title page.
   const isMatter = (title: string) => looksLikeMatter(title) || plain(title) === plain(bookTitle);
-  const chapters: { title: string; paragraphs: string[]; skipped: boolean }[] = [];
+  const chapters: { title: string; paragraphs: string[]; skipped: boolean; matter: boolean }[] = [];
   const titled = new Set(toc.map((entry) => entry.path));
 
   for (const item of order) {
@@ -229,7 +229,12 @@ function readChapters(
         const heading = file.headings.find((h) => h.at <= firstStart)?.text;
         const title =
           heading ?? (previous ? `Section ${String(chapters.length + 1)}` : 'Front matter');
-        chapters.push({ title, paragraphs: lead, skipped: matter || !previous || isMatter(title) });
+        chapters.push({
+          title,
+          paragraphs: lead,
+          skipped: matter || !previous || isMatter(title),
+          matter: matter || looksLikeMatter(title),
+        });
       }
     }
     starts.forEach(({ entry, at }, index) => {
@@ -242,10 +247,18 @@ function readChapters(
         title,
         paragraphs: file.paragraphs.slice(at, end),
         skipped: matter || isMatter(title),
+        matter: matter || looksLikeMatter(title),
       });
     });
   }
-  return chapters;
+  // A short work can be one entry named after the book (The Yellow Wallpaper): when that leaves
+  // nothing to type, the entry is the text, not a title page.
+  const typed = chapters.some((chapter) => !chapter.skipped && chapter.paragraphs.length > 0);
+  return chapters.map(({ title, paragraphs, skipped, matter }) => ({
+    title,
+    paragraphs,
+    skipped: typed ? skipped : matter,
+  }));
 }
 
 function readCover(

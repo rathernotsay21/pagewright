@@ -2,7 +2,7 @@
 
 Typing practice from the books you love. Drop in any DRM-free EPUB, PDF or TXT book and retype it page by page, with live speed and accuracy. Works offline, needs no account, and keeps every book on your computer.
 
-Pagewright is being built in phases (see BUILD_BRIEF.md). Phase 5 adds statistics, a daily goal, achievements and a typing test. The starter shelf arrives in the next phase.
+Pagewright is being built in phases (see BUILD_BRIEF.md). Phase 6 adds Free classics: a starter shelf of 30 classics and five papers that come with the app, and search and one-click downloads from Project Gutenberg.
 
 ## Adding books
 
@@ -12,6 +12,10 @@ Pagewright is being built in phases (see BUILD_BRIEF.md). Phase 5 adds statistic
 - **Folders** › Add folder…: books in a library folder are added each time Pagewright starts.
 
 Pagewright reads EPUB (2 and 3), PDF with real text, and TXT. It can't read books locked with DRM, or scanned PDFs (run those through text recognition first).
+
+## Free classics
+
+**Free classics** (Ctrl+3, ⌘3 on a Mac) has a starter shelf of 30 classics and five famous papers that come with Pagewright; click **Add** on any of them, no connection needed. Above it, search Project Gutenberg's free books by title or author and language, and click **Add** to download one into your library. Book info links each free book to its source page.
 
 ## Reading a book
 

@@ -10,6 +10,14 @@ describe('memoryOptionsFromLocation', () => {
     expect(memoryOptionsFromLocation('', linuxAgent).os).toBe('linux');
   });
 
+  it('can preview the free classics offline or with the starter shelf hidden', () => {
+    expect(memoryOptionsFromLocation('?os=linux&web=offline&starter=hidden', macAgent)).toEqual({
+      os: 'linux',
+      settings: { showStarterShelf: 'false' },
+      web: 'offline',
+    });
+  });
+
   it('lets the address choose the system and theme', () => {
     expect(memoryOptionsFromLocation('?os=linux&theme=ink', macAgent)).toEqual({
       os: 'linux',

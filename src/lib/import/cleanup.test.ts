@@ -55,3 +55,65 @@ describe('looksLikeMatter', () => {
     expect(looksLikeMatter(title)).toBe(false);
   });
 });
+
+describe('Gutenberg ebooks', () => {
+  const long = (word: string) => `${word} `.repeat(250).trim();
+  const book = (chapters: { title: string; paragraphs: string[]; skipped?: boolean }[]) =>
+    cleanBook({
+      title: 'The Book',
+      author: 'A',
+      language: 'en',
+      description: '',
+      cover: undefined,
+      chapters: chapters.map((chapter) => ({ skipped: false, ...chapter })),
+    }).chapters;
+
+  it('skips title pages before the first real chapter', () => {
+    const chapters = book([
+      {
+        title: 'THE MILLENNIUM FULCRUM EDITION 3.0',
+        paragraphs: ['THE MILLENNIUM FULCRUM EDITION 3.0'],
+      },
+      { title: 'Chapter I', paragraphs: [long('rabbit')] },
+    ]);
+    expect(chapters.map((chapter) => chapter.skipped)).toEqual([true, false]);
+  });
+
+  it('types a heading on a page of its own with the chapter after it', () => {
+    const chapters = book([
+      { title: 'I. A SCANDAL IN BOHEMIA', paragraphs: ['I. A SCANDAL IN BOHEMIA'] },
+      { title: 'I.', paragraphs: [long('holmes')] },
+      { title: 'PART TWO', paragraphs: ['PART TWO'] },
+      { title: 'II. The Red-Headed League', paragraphs: [long('wilson')] },
+    ]);
+    expect(chapters.map((chapter) => chapter.title)).toEqual([
+      'I. A SCANDAL IN BOHEMIA',
+      'II. The Red-Headed League',
+    ]);
+    expect(chapters[1]?.paragraphs[0]).toBe('PART TWO');
+  });
+
+  it('leaves out notes Project Gutenberg and transcribers add', () => {
+    const chapters = book([
+      {
+        title: 'Act V',
+        paragraphs: [
+          long('verona'),
+          '[Exeunt.]',
+          'Transcriber’s Notes',
+          'Obvious typographical errors were corrected.',
+          'New original cover art included with this eBook is granted to the public domain.',
+        ],
+      },
+    ]);
+    expect(chapters[0]?.paragraphs.at(-1)).toBe('[Exeunt.]');
+  });
+
+  it('names a story in one unnamed section after the book', () => {
+    const chapters = book([
+      { title: 'The Book', paragraphs: ['The Book'], skipped: true },
+      { title: 'Section 2', paragraphs: [long('magi')] },
+    ]);
+    expect(chapters.at(-1)?.title).toBe('The Book');
+  });
+});
