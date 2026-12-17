@@ -1,0 +1,86 @@
+import { expect, test } from '@playwright/test';
+
+// Pictures for people to review (CI uploads them); the assertions are what pass or fail.
+const shot = (name: string) => `test-results/screens/${name}`;
+
+for (const theme of ['paper', 'sepia', 'ink'] as const) {
+  for (const os of ['macos', 'linux'] as const) {
+    test(`library in ${theme} on ${os}`, async ({ page }) => {
+      await page.goto(`/?os=${os}&theme=${theme}`);
+      await expect(page.getByRole('radio', { name: 'Library' })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await page.screenshot({ path: shot(`library-${theme}-${os}.png`) });
+    });
+  }
+}
+
+test('follows the system appearance until a theme is chosen', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/?os=linux');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'ink');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'paper');
+});
+
+test('switches sections from the toolbar, the keyboard and the arrow keys', async ({ page }) => {
+  await page.goto('/?os=linux');
+  await page.getByRole('radio', { name: 'Free classics' }).click();
+  await expect(page.getByText('Public-domain classics')).toBeVisible();
+  await page.keyboard.press('Control+4');
+  await expect(page.getByRole('radio', { name: 'Typing test' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByRole('radio', { name: 'Free classics' })).toBeFocused();
+});
+
+test('the Linux menu button offers every command with its shortcut', async ({ page }) => {
+  await page.goto('/?os=linux&theme=paper');
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const menu = page.getByRole('menu');
+  await expect(menu.getByRole('menuitem')).toHaveCount(11);
+  await expect(menu.getByRole('menuitem', { name: /Recent/ })).toContainText('Ctrl+2');
+  await page.screenshot({ path: shot('linux-menu.png') });
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('radio', { name: 'Recent' })).toHaveAttribute('aria-checked', 'true');
+  await expect(menu).toBeHidden();
+});
+
+test('the Mac build has no menu button, since the menu bar holds the commands', async ({
+  page,
+}) => {
+  await page.goto('/?os=macos');
+  await expect(page.getByRole('button', { name: 'Menu' })).toHaveCount(0);
+});
+
+test('shows keyboard shortcuts and About', async ({ page }) => {
+  await page.goto('/?os=linux&theme=paper');
+  await page.keyboard.press('Control+/');
+  const shortcuts = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await expect(shortcuts).toContainText('F11');
+  await page.screenshot({ path: shot('shortcuts.png') });
+  await page.keyboard.press('Escape');
+  await expect(shortcuts).toBeHidden();
+
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('menuitem', { name: 'About Pagewright' }).click();
+  await expect(page.getByRole('dialog', { name: 'About Pagewright' })).toContainText(
+    'SIL Open Font License',
+  );
+});
+
+test('text size steps stay between 16 and 32 px', async ({ page }) => {
+  await page.goto('/?os=linux');
+  const size = () =>
+    page.evaluate(() => document.documentElement.style.getPropertyValue('--reading-size'));
+  await expect.poll(size).toBe('22px');
+  for (let i = 0; i < 10; i++) await page.keyboard.press('Control+=');
+  await expect.poll(size).toBe('32px');
+  await page.keyboard.press('Control+0');
+  await expect.poll(size).toBe('22px');
+});

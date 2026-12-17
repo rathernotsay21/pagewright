@@ -1,0 +1,32 @@
+[package]
+name = "pagewright"
+version = "0.1.0"
+description = "Turn any DRM-free ebook into typing practice."
+edition = "2021"
+rust-version = "1.80"
+publish = false
+
+[lib]
+# The suffix keeps the library from clashing with the binary's name on Windows-style toolchains, per Tauri's template.
+name = "pagewright_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[dependencies]
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2", features = [] }
+tauri-plugin-window-state = "2"
+thiserror = "2.0.21"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
+
+[dev-dependencies]
+serde_json = "1"
