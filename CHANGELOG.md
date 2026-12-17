@@ -4,6 +4,10 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### 0.2.1: Backspace fix (test build)
+
+- Backspace now works in the Linux app; Ctrl+Backspace (Option+Backspace on a Mac) deletes the word.
+
 ### 0.2.0: Typing (test build)
 
 - Type a sample page: the opening of Alice's Adventures in Wonderland.
