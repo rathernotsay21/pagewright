@@ -4,6 +4,11 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### 0.6.1: New app icon (test build)
+
+- New app icon: an open book with a typing cursor, on a navy tile. The Mac version follows Apple's icon grid; Linux gets every standard size from 16 to 512 pixels, so menus and docks stay sharp.
+- The icon's source files live in `design/icons/`.
+
 ### 0.6.0: Free classics (test build)
 
 - Free classics (Ctrl+3, ⌘3 on a Mac) has a starter shelf of 30 classics and five papers that come with Pagewright: add any of them in one click, no connection needed. Hide the shelf if you don't want it.
