@@ -31,9 +31,9 @@ describe('extractText', () => {
     expect(file.paragraphs).toEqual(['One two three.', 'Loose text', 'Twinkle,\ntwinkle', 'Item']);
   });
 
-  it('keeps headings out of the text but remembers them', () => {
+  it('keeps headings as text to type, and remembers them as titles', () => {
     const file = extractText(html('<h2>Chapter One</h2><p>Text.</p>'), new Set());
-    expect(file.paragraphs).toEqual(['Text.']);
+    expect(file.paragraphs).toEqual(['Chapter One', 'Text.']);
     expect(file.headings).toEqual([{ at: 0, text: 'Chapter One' }]);
   });
 
@@ -55,10 +55,10 @@ describe('extractText', () => {
       html('<p>Before.</p><h2><a id="ch1"></a>One</h2><p>A.</p><div id="ch2"><p>B.</p></div>'),
       new Set(['ch1', 'ch2']),
     );
-    expect(file.paragraphs).toEqual(['Before.', 'A.', 'B.']);
+    expect(file.paragraphs).toEqual(['Before.', 'One', 'A.', 'B.']);
     expect([...file.marks]).toEqual([
       ['ch1', 1],
-      ['ch2', 2],
+      ['ch2', 3],
     ]);
   });
 
@@ -88,7 +88,8 @@ describe('importEpub', () => {
       'Who Stole The Tarts?',
       "Alice's Evidence",
     ]);
-    expect(body[0]?.paragraphs[0]).toMatch(
+    expect(body[0]?.paragraphs[0]).toBe('Down The Rabbit-Hole');
+    expect(body[0]?.paragraphs[1]).toMatch(
       /^Alice was beginning to get very tired of sitting by her sister/,
     );
     expect(outline(book)).toMatchSnapshot();
@@ -112,7 +113,8 @@ describe('importEpub', () => {
       "CHAPTER X. Alice's Evidence",
     ]);
     expect(book.chapters.find((chapter) => chapter.title === 'Contents')?.skipped).toBe(true);
-    expect(body[0]?.paragraphs[0]).toMatch(/^Alice was beginning/);
+    expect(body[0]?.paragraphs[0]).toMatch(/^CHAPTER I\./);
+    expect(body[0]?.paragraphs[1]).toMatch(/^Alice was beginning/);
     expect(body.at(-1)?.paragraphs.at(-1)).toBe('THE END');
     const text = JSON.stringify(book.chapters);
     expect(text).not.toMatch(/Project Gutenberg|\[Pg \d+\]/);

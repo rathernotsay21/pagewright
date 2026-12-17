@@ -126,13 +126,16 @@ export function splitChapters(paragraphs: readonly string[], bookTitle: string):
     let title = heading.replace(/[.:]\s*$/, '');
     const next = paragraphs[index + 1];
     const bare = /^(?:chapter|book|part)\s+\S+[.:]?$/i.test(heading);
+    // The heading starts the chapter and is typed as it stands in the book.
+    const typed = [paragraph];
     // "CHAPTER I." with its name on the next line, or in the next paragraph.
     if (bare && second !== undefined) title = `${title}: ${second}`;
     else if (bare && next !== undefined && subtitleLike(next)) {
       title = `${title}: ${next}`;
+      typed.push(next);
       index += 1;
     }
-    current = { title, paragraphs: [], skipped: looksLikeMatter(title) };
+    current = { title, paragraphs: typed, skipped: looksLikeMatter(title) };
   }
   chapters.push(current);
 

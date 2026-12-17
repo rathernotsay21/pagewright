@@ -161,11 +161,14 @@ export function extractText(document: Document, anchors: ReadonlySet<string>): F
         parts.push('\n');
         continue;
       }
+      // A heading is a paragraph of its own, typed like the rest; it also names its chapter.
       if (headings.has(name)) {
         flush();
-        markWithin(node.children);
+        const at = paragraphs.length;
+        visit(node.children);
+        flush();
         const text = textOf(node);
-        if (text) found.push({ at: paragraphs.length, text });
+        if (text && paragraphs.length > at) found.push({ at, text });
         continue;
       }
       const block = blocks.has(name);
