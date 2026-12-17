@@ -1,0 +1,119 @@
+/* Every color, size and duration the interface uses. Components read these; they never hold raw values.
+   Theme blocks list the same names so a contrast test can compare them (src/lib/ui/tokens.test.ts). */
+
+:root {
+  --font-ui: 'Instrument Sans', system-ui, sans-serif;
+  --font-reading: var(--font-ui);
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-lg: 17px;
+  --text-xl: 22px;
+  --text-2xl: 28px;
+  --reading-size: 22px;
+  --reading-leading: 1.7;
+  --reading-measure: 65ch;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  --toolbar-height: 52px;
+  /* Room for the macOS window buttons, which sit inside the toolbar. */
+  --toolbar-inset-start: 0px;
+
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --duration-quick: 120ms;
+  --duration-panel: 180ms;
+  --duration-caret: 90ms;
+
+  --focus-ring-width: 2px;
+}
+
+:root[data-os='macos'] {
+  --toolbar-inset-start: 76px;
+}
+
+:root[data-theme='paper'] {
+  color-scheme: light;
+  --color-page: #f8f5ef;
+  --color-surface: #fffdf9;
+  --color-surface-sunken: #efebe3;
+  --color-line: #e2ddd3;
+  --color-ink: #1e1c19;
+  --color-text-secondary: #5f594f;
+  --color-text-untyped: #6e675d;
+  --color-accent: #2b6a60;
+  --color-accent-soft: #dce9e5;
+  --color-on-accent: #fffdf9;
+  --color-error: #b23a2b;
+  --color-error-colorblind: #1f5fae;
+  --color-shadow: rgb(46 38 26 / 14%);
+}
+
+:root[data-theme='sepia'] {
+  color-scheme: light;
+  --color-page: #f3e9d6;
+  --color-surface: #f8f0e1;
+  --color-surface-sunken: #e9dcc4;
+  --color-line: #dccdb2;
+  --color-ink: #2f2418;
+  --color-text-secondary: #5e4f3d;
+  --color-text-untyped: #6c5b47;
+  --color-accent: #2d6459;
+  --color-accent-soft: #d9e2d4;
+  --color-on-accent: #f8f0e1;
+  --color-error: #a8362a;
+  --color-error-colorblind: #1e5aa3;
+  --color-shadow: rgb(60 40 15 / 16%);
+}
+
+:root[data-theme='ink'] {
+  color-scheme: dark;
+  --color-page: #1c1b19;
+  --color-surface: #252321;
+  --color-surface-sunken: #161513;
+  --color-line: #34312d;
+  --color-ink: #ece6db;
+  --color-text-secondary: #b3ac9f;
+  --color-text-untyped: #a0998d;
+  --color-accent: #7dbfaf;
+  --color-accent-soft: #263a35;
+  --color-on-accent: #1c1b19;
+  --color-error: #f08a72;
+  --color-error-colorblind: #7fb2f0;
+  --color-shadow: rgb(0 0 0 / 40%);
+}
+
+@media (prefers-contrast: more) {
+  :root[data-theme='paper'],
+  :root[data-theme='sepia'] {
+    --color-text-secondary: var(--color-ink);
+    --color-text-untyped: #4a443c;
+    --color-line: #8f877b;
+  }
+
+  :root[data-theme='ink'] {
+    --color-text-secondary: var(--color-ink);
+    --color-text-untyped: #c9c2b6;
+    --color-line: #77716a;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-quick: 0ms;
+    --duration-panel: 0ms;
+    --duration-caret: 0ms;
+  }
+}
