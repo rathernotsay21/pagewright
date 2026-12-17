@@ -2,7 +2,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import type { BookFile, Platform } from '../platform/types';
 import { addFile, type AddOutcome, type Reader } from './add';
 import { imageType } from './covers';
-import type { BookSummary, StoredBook } from './types';
+import type { BookSummary, PageTyped, StoredBook } from './types';
 
 export interface ImportProgress {
   readonly total: number;
@@ -165,17 +165,28 @@ export class Shelf {
     this.removed = undefined;
   }
 
-  /** Loads a book to type and moves it to the front of the shelf. */
-  async open(id: number): Promise<StoredBook | undefined> {
-    const loaded = await this.#platform.loadBook(id);
+  /** Loads a book and its typed pages without changing the shelf's order. */
+  async load(id: number): Promise<{ book: StoredBook; typed: PageTyped[] } | undefined> {
+    const [loaded, typed] = await Promise.all([
+      this.#platform.loadBook(id),
+      this.#platform.pagesTyped(id),
+    ]);
     if (!loaded.ok || !loaded.value) {
       this.problem = loaded.ok
         ? 'That book is no longer on the shelf.'
         : `Pagewright couldn’t open the book: ${loaded.error.message}`;
       return undefined;
     }
+    if (!typed.ok) this.problem = `Pagewright couldn’t read your progress: ${typed.error.message}`;
+    return { book: loaded.value, typed: typed.ok ? typed.value : [] };
+  }
+
+  /** Loads a book and moves it to the front of the shelf. */
+  async open(id: number): Promise<{ book: StoredBook; typed: PageTyped[] } | undefined> {
+    const loaded = await this.load(id);
+    if (!loaded) return undefined;
     await this.#platform.markBookOpened(id);
     void this.refresh();
-    return loaded.value;
+    return loaded;
   }
 }

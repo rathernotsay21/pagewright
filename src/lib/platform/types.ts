@@ -1,5 +1,13 @@
 import type { Command } from '../app/commands';
-import type { Added, BookSummary, NewBook, StoredBook } from '../library/types';
+import type {
+  Added,
+  BookSummary,
+  NewBook,
+  PageFinished,
+  PageTyped,
+  RecentPage,
+  StoredBook,
+} from '../library/types';
 
 export type OS = 'macos' | 'linux';
 
@@ -59,6 +67,22 @@ export interface Platform {
   markBookOpened(id: number): Promise<Outcome<null>>;
   /** Files books came from, removed ones included, so folder scans add only new files. */
   knownBookPaths(): Promise<Outcome<string[]>>;
+
+  /** Saves a finished page with its numbers, the book's new progress and where to resume. */
+  finishPage(page: PageFinished): Promise<Outcome<null>>;
+  /** Pages finished since the book's progress was last reset, oldest first. */
+  pagesTyped(bookId: number): Promise<Outcome<PageTyped[]>>;
+  /** The latest finished pages across the shelf, newest first. */
+  recentPages(limit: number): Promise<Outcome<RecentPage[]>>;
+  setResume(bookId: number, chapter: number, offset: number): Promise<Outcome<null>>;
+  /** Starts a book over; its finished pages stay in the history for statistics. */
+  resetProgress(bookId: number): Promise<Outcome<null>>;
+  setChapterSkipped(
+    bookId: number,
+    chapter: number,
+    skipped: boolean,
+    progress: number,
+  ): Promise<Outcome<null>>;
 
   /** The system's open dialog, for EPUB, PDF and TXT files. */
   chooseBookFiles(): Promise<BookFile[]>;
