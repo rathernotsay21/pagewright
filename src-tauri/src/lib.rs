@@ -201,7 +201,7 @@ async fn file_read(path: PathBuf) -> Result<Response, FileError> {
         .map(Response::new)
 }
 
-/// A starter-shelf book's bundled file.
+/// A starter-shelf book's bundled file, or its cover art.
 #[tauri::command]
 async fn starter_read(app: AppHandle, name: String) -> Result<Response, FileError> {
     let folder = app
@@ -209,10 +209,16 @@ async fn starter_read(app: AppHandle, name: String) -> Result<Response, FileErro
         .resolve("classics", tauri::path::BaseDirectory::Resource)
         .map_err(|error| FileError::Failed(error.to_string()))?;
     let path = classics::starter_path(&folder, &name)?;
-    tauri::async_runtime::spawn_blocking(move || files::read_book(&path))
-        .await
-        .map_err(|error| FileError::Failed(error.to_string()))?
-        .map(Response::new)
+    tauri::async_runtime::spawn_blocking(move || {
+        if name.ends_with(".jpg") {
+            files::read_image(&path).map(|(bytes, _)| bytes)
+        } else {
+            files::read_book(&path)
+        }
+    })
+    .await
+    .map_err(|error| FileError::Failed(error.to_string()))?
+    .map(Response::new)
 }
 
 #[tauri::command]

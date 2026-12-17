@@ -1,7 +1,7 @@
 <script lang="ts">
   import Search from '@lucide/svelte/icons/search';
   import type { Attachment } from 'svelte/attachments';
-  import { SvelteSet } from 'svelte/reactivity';
+  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import type { Browse } from '../lib/classics/browse.svelte';
   import { languages, type CatalogBook, type SearchField } from '../lib/classics/catalog';
   import { starters, type Starter } from '../lib/classics/starter';
@@ -43,10 +43,36 @@
     void add(starter.sourceUrl, {
       name: starter.file,
       path: undefined,
-      about: { title: starter.title, author: starter.author, sourceUrl: starter.sourceUrl },
+      about: {
+        title: starter.title,
+        author: starter.author,
+        sourceUrl: starter.sourceUrl,
+        ...(starter.cover ? {} : { plainCover: true }),
+      },
       read: () => platform.readStarter(starter.file),
     });
   }
+
+  /** The starter shelf's cover art, as object URLs by cover file, read once the shelf shows. */
+  const starterCovers = new SvelteMap<string, string>();
+  let coversRead = false;
+
+  $effect(() => {
+    if (!showStarter || coversRead) return;
+    coversRead = true;
+    for (const { cover } of starters) {
+      if (!cover) continue;
+      void platform.readStarter(cover).then((read) => {
+        if (!read.ok) return;
+        const bytes = new Uint8Array(read.value);
+        starterCovers.set(cover, URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })));
+      });
+    }
+  });
+
+  $effect(() => () => {
+    for (const url of starterCovers.values()) URL.revokeObjectURL(url);
+  });
 
   function download(book: CatalogBook) {
     void add(book.pageUrl, {
@@ -127,7 +153,11 @@
       {#each list as starter (starter.file)}
         <li class="card">
           <span class="cover">
-            <Cover title={starter.title} author={starter.author} src={undefined} />
+            <Cover
+              title={starter.title}
+              author={starter.author}
+              src={starter.cover ? starterCovers.get(starter.cover) : undefined}
+            />
           </span>
           <span class="title">{starter.title}</span>
           <span class="author">{starter.author}</span>

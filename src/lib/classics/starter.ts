@@ -10,16 +10,23 @@ export interface Starter {
   readonly kind: 'book' | 'paper';
   /** Where the text came from: its Project Gutenberg page, or the publisher's copy. */
   readonly sourceUrl: string;
+  /**
+   * Its cover art in src-tauri/classics, taken from the EPUB by scripts/starter-covers.py. Without
+   * one the book gets Pagewright's generated cover, on the shelf and in the library alike.
+   */
+  readonly cover?: string;
 }
 
 const gutenberg = (id: number) => `https://www.gutenberg.org/ebooks/${String(id)}`;
 
-const book = (file: string, title: string, author: string, id: number): Starter => ({
+/** A Gutenberg book; `art` is false where its EPUB's cover is only Gutenberg's placeholder. */
+const book = (file: string, title: string, author: string, id: number, art = true): Starter => ({
   file: `${file}.epub`,
   title,
   author,
   kind: 'book',
   sourceUrl: gutenberg(id),
+  ...(art ? { cover: `${file}-cover.jpg` } : {}),
 });
 
 export const starters: readonly Starter[] = [
@@ -53,7 +60,7 @@ export const starters: readonly Starter[] = [
   book('the-enchanted-april', 'The Enchanted April', 'Elizabeth von Arnim', 16389),
   book('the-blue-castle', 'The Blue Castle', 'L. M. Montgomery', 67979),
   book('the-yellow-wallpaper', 'The Yellow Wallpaper', 'Charlotte Perkins Gilman', 1952),
-  book('the-gift-of-the-magi', 'The Gift of the Magi', 'O. Henry', 7256),
+  book('the-gift-of-the-magi', 'The Gift of the Magi', 'O. Henry', 7256, false),
   book('grimms-fairy-tales', 'Grimms’ Fairy Tales', 'Jacob and Wilhelm Grimm', 2591),
   book('meditations', 'Meditations', 'Marcus Aurelius', 2680),
   book('the-prince', 'The Prince', 'Niccolò Machiavelli', 1232),
@@ -85,6 +92,7 @@ export const starters: readonly Starter[] = [
     author: 'Albert Einstein',
     kind: 'paper',
     sourceUrl: gutenberg(30155),
+    cover: 'relativity-cover.jpg',
   },
   {
     file: 'the-federalist-papers.epub',

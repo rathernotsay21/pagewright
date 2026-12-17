@@ -8,12 +8,29 @@ const folder = new URL('../../../src-tauri/classics/', import.meta.url);
 describe('starter shelf', () => {
   it('lists every bundled file once, and only bundled files', () => {
     const files = readdirSync(folder).sort();
-    expect(starters.map((starter) => starter.file).sort()).toEqual(files);
+    const listed = starters.flatMap((starter) =>
+      starter.cover ? [starter.file, starter.cover] : [starter.file],
+    );
+    expect(listed.sort()).toEqual(files);
     expect(starters.filter((starter) => starter.kind === 'book')).toHaveLength(30);
   });
 
   it('names files so the app will open them', () => {
-    for (const { file } of starters) expect(file).toMatch(/^[a-z0-9-]+\.(epub|txt|pdf)$/);
+    for (const { file, cover } of starters) {
+      expect(file).toMatch(/^[a-z0-9-]+\.(epub|txt|pdf)$/);
+      if (cover) expect(cover).toMatch(/^[a-z0-9-]+-cover\.jpg$/);
+    }
+  });
+
+  it('gives every book but one placeholder its cover art', () => {
+    const plain = starters.filter((starter) => starter.kind === 'book' && !starter.cover);
+    expect(plain.map((starter) => starter.file)).toEqual(['the-gift-of-the-magi.epub']);
+    for (const { cover } of starters) {
+      if (!cover) continue;
+      const bytes = readFileSync(new URL(cover, folder));
+      expect([...bytes.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
+      expect(bytes.length).toBeLessThan(150_000);
+    }
   });
 
   describe.each(starters.map((starter) => [starter.file, starter] as const))('%s', (_, starter) => {

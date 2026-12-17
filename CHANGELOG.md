@@ -4,6 +4,10 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### 0.6.2: Cover art on the starter shelf (test build)
+
+- The starter shelf shows each classic's cover art: the first-edition covers and illustrations from Project Gutenberg's editions, also kept when you add the book. _The Gift of the Magi_ and four of the papers, whose Gutenberg covers are only a placeholder or missing, get Pagewright's generated cover.
+
 ### 0.6.1: New app icon (test build)
 
 - New app icon: an open book with a typing cursor, on a navy tile. The Mac version follows Apple's icon grid; Linux gets every standard size from 16 to 512 pixels, so menus and docks stay sharp.

@@ -51,7 +51,7 @@ impl Store {
     }
 }
 
-/// The bundled file for a starter-shelf book. Names are plain (letters, digits and dashes,
+/// The bundled file for a starter-shelf book, or its cover art (a JPEG). Names are plain (letters, digits and dashes,
 /// then an extension), so nothing outside the classics folder can be named.
 pub fn starter_path(folder: &Path, name: &str) -> Result<PathBuf, FileError> {
     let (stem, extension) = name.rsplit_once('.').ok_or(FileError::Missing)?;
@@ -59,7 +59,7 @@ pub fn starter_path(folder: &Path, name: &str) -> Result<PathBuf, FileError> {
         && stem
             .bytes()
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-');
-    if !plain || !matches!(extension, "epub" | "txt" | "pdf") {
+    if !plain || !matches!(extension, "epub" | "txt" | "pdf" | "jpg") {
         return Err(FileError::Missing);
     }
     Ok(folder.join(name))
@@ -128,7 +128,13 @@ mod tests {
             starter_path(folder, "pride-and-prejudice.epub").unwrap(),
             folder.join("pride-and-prejudice.epub")
         );
+        assert_eq!(
+            starter_path(folder, "emma-cover.jpg").unwrap(),
+            folder.join("emma-cover.jpg")
+        );
         for name in [
+            "../emma-cover.jpg",
+            "emma.png",
             "../secret.epub",
             "a/b.epub",
             "Alice.epub",
