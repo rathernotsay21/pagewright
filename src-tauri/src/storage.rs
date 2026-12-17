@@ -39,6 +39,38 @@ const MIGRATIONS: &[&str] = &[
         text TEXT NOT NULL,
         PRIMARY KEY (book_id, position)
     ) STRICT;",
+    // Progress: every finished page is kept (its character range and numbers), and the book keeps
+    // where to resume. Resetting progress hides earlier pages from progress but not from stats.
+    // Books added by 0.3.0 left chapter headings out of the text; they start each chapter now.
+    "ALTER TABLE books ADD COLUMN resume_chapter INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE books ADD COLUMN resume_offset INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE books ADD COLUMN progress_reset_at INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE books ADD COLUMN progress REAL NOT NULL DEFAULT 0;
+    CREATE TABLE pages_typed (
+        id INTEGER PRIMARY KEY,
+        book_id INTEGER NOT NULL REFERENCES books (id) ON DELETE CASCADE,
+        chapter INTEGER NOT NULL,
+        start INTEGER NOT NULL,
+        end INTEGER NOT NULL,
+        finished_at INTEGER NOT NULL,
+        active_ms INTEGER NOT NULL,
+        characters INTEGER NOT NULL,
+        correct INTEGER NOT NULL,
+        keystrokes INTEGER NOT NULL,
+        mistakes INTEGER NOT NULL,
+        wpm REAL NOT NULL,
+        raw_wpm REAL NOT NULL,
+        accuracy REAL NOT NULL
+    ) STRICT;
+    CREATE INDEX pages_typed_book ON pages_typed (book_id, finished_at);
+    CREATE INDEX pages_typed_finished ON pages_typed (finished_at);
+    UPDATE chapters SET text = title || char(10) || char(10) || text
+    WHERE skipped = 0
+        AND title <> 'Front matter'
+        AND title NOT GLOB 'Section [0-9]*'
+        AND title NOT GLOB 'Pages [0-9]*'
+        AND title <> (SELECT books.title FROM books WHERE books.id = chapters.book_id)
+        AND substr(text, 1, length(title)) <> title;",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -190,6 +222,43 @@ mod tests {
         let reopened = Store::open(&path);
         assert_eq!(reopened.load_settings().unwrap()["theme"], "\"ink\"");
         std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn books_from_0_3_start_their_chapters_with_the_heading() {
+        let mut connection = Connection::open_in_memory().unwrap();
+        connection.execute_batch(MIGRATIONS[0]).unwrap();
+        connection.execute_batch(MIGRATIONS[1]).unwrap();
+        connection
+            .pragma_update(None, "user_version", schema_version(2))
+            .unwrap();
+        connection
+            .execute_batch(
+                "INSERT INTO books (id, hash, title, author, language, description, format, source_name, added_at)
+                 VALUES (1, 'h', 'Alice', '', '', '', 'txt', 'a.txt', 1);
+                 INSERT INTO chapters VALUES (1, 0, 'Front matter', 1, 'Title page');
+                 INSERT INTO chapters VALUES (1, 1, 'CHAPTER I. Down the Rabbit-Hole', 0, 'Alice was');
+                 INSERT INTO chapters VALUES (1, 2, 'Section 3', 0, 'More');
+                 INSERT INTO chapters VALUES (1, 3, 'Two', 0, 'Two\n\nAlready there');",
+            )
+            .unwrap();
+        migrate(&mut connection).unwrap();
+        let texts: Vec<String> = connection
+            .prepare("SELECT text FROM chapters ORDER BY position")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            texts,
+            [
+                "Title page",
+                "CHAPTER I. Down the Rabbit-Hole\n\nAlice was",
+                "More",
+                "Two\n\nAlready there"
+            ]
+        );
     }
 
     #[test]

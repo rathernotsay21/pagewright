@@ -1,5 +1,6 @@
 mod books;
 mod files;
+mod progress;
 mod storage;
 
 #[cfg(target_os = "macos")]
@@ -16,6 +17,7 @@ use tauri_plugin_window_state::StateFlags;
 
 use books::{Added, BookSummary, NewBook, StoredBook};
 use files::{FileError, Opened};
+use progress::{PageFinished, PageTyped, RecentPage};
 use storage::{StorageError, Store};
 
 #[derive(Serialize)]
@@ -89,6 +91,47 @@ fn book_restore(store: State<'_, Store>, id: i64) -> Result<(), StorageError> {
 #[tauri::command]
 fn book_opened(store: State<'_, Store>, id: i64) -> Result<(), StorageError> {
     store.mark_opened(id, now())
+}
+
+#[tauri::command]
+fn page_finished(store: State<'_, Store>, page: PageFinished) -> Result<(), StorageError> {
+    store.finish_page(&page, now())
+}
+
+#[tauri::command]
+fn pages_typed(store: State<'_, Store>, book_id: i64) -> Result<Vec<PageTyped>, StorageError> {
+    store.pages_typed(book_id)
+}
+
+#[tauri::command]
+fn pages_recent(store: State<'_, Store>, limit: i64) -> Result<Vec<RecentPage>, StorageError> {
+    store.recent_pages(limit)
+}
+
+#[tauri::command]
+fn book_resume_set(
+    store: State<'_, Store>,
+    book_id: i64,
+    chapter: i64,
+    offset: i64,
+) -> Result<(), StorageError> {
+    store.set_resume(book_id, chapter, offset)
+}
+
+#[tauri::command]
+fn book_progress_reset(store: State<'_, Store>, book_id: i64) -> Result<(), StorageError> {
+    store.reset_progress(book_id, now())
+}
+
+#[tauri::command]
+fn chapter_skipped_set(
+    store: State<'_, Store>,
+    book_id: i64,
+    chapter: i64,
+    skipped: bool,
+    progress: f64,
+) -> Result<(), StorageError> {
+    store.set_chapter_skipped(book_id, chapter, skipped, progress)
 }
 
 #[tauri::command]
@@ -170,6 +213,12 @@ pub fn run() {
             book_restore,
             book_opened,
             books_known_paths,
+            page_finished,
+            pages_typed,
+            pages_recent,
+            book_resume_set,
+            book_progress_reset,
+            chapter_skipped_set,
             file_read,
             folder_books,
             opened_files_take
