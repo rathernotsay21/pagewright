@@ -1,0 +1,133 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const shot = (name: string) => `test-results/screens/${name}`;
+
+/** The page's characters in order, with paragraph breaks as '\n'. */
+async function pageText(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.page .c')]
+      .sort((a, b) => Number(a.dataset['i']) - Number(b.dataset['i']))
+      .map((el) => (el.classList.contains('break') ? '\n' : el.textContent)),
+  );
+}
+
+async function typeText(page: Page, text: string | readonly string[], stepMs = 0) {
+  for (const char of text) {
+    if (char === '\n') await page.keyboard.press('Enter');
+    else await page.keyboard.insertText(char);
+    if (stepMs) await page.clock.runFor(stepMs);
+  }
+}
+
+const char = (page: Page, index: number) => page.locator(`.page .c[data-i="${String(index)}"]`);
+
+const start = new Date('2026-01-01T09:00:00');
+
+/** Fakes time and freezes it, so only runFor moves the clock. */
+async function freezeClock(page: Page) {
+  await page.clock.pauseAt(new Date(start.getTime() + 60_000));
+}
+
+async function openSample(page: Page, theme = 'paper') {
+  await page.goto(`/?os=linux&theme=${theme}`);
+  await page.getByRole('button', { name: 'Type a sample page' }).click();
+  await expect(page.getByRole('textbox', { name: 'Type the page' })).toBeFocused();
+}
+
+async function chooseMistakes(page: Page, mode: 'Move on' | 'Fix each word' | 'Stop until right') {
+  await page.getByRole('button', { name: 'Typing settings' }).click();
+  await page.getByRole('radio', { name: mode }).click();
+  await page.getByRole('button', { name: 'Typing settings' }).click();
+  await page.locator('.page').click();
+}
+
+const heading = 'CHAPTER I. Down the Rabbit-Hole';
+
+for (const theme of ['paper', 'sepia', 'ink'] as const) {
+  test(`mid-page with a mistake in ${theme}`, async ({ page }) => {
+    await openSample(page, theme);
+    await typeText(page, 'CHAPTER I. Down the Rabbit-Hloe\nAlice was beginning to get very');
+    // "Hloe" for "Hole": the two swapped letters are marked, typing moved on.
+    await expect(char(page, 28)).toHaveAttribute('data-s', 'wrong');
+    await expect(char(page, 29)).toHaveAttribute('data-s', 'wrong');
+    await expect(char(page, 30)).toHaveAttribute('data-s', 'correct');
+    await expect(char(page, 28)).toHaveText('l');
+    await page.screenshot({ path: shot(`typing-${theme}.png`) });
+  });
+}
+
+test('lines never start with a space', async ({ page }) => {
+  await openSample(page);
+  const starts = await page.evaluate(() => {
+    const tops = new Map<number, HTMLElement>();
+    for (const el of document.querySelectorAll<HTMLElement>('.page .c')) {
+      const top = Math.round(el.getBoundingClientRect().top);
+      if (!tops.has(top)) tops.set(top, el);
+    }
+    return [...tops.values()].map((el) => el.classList.contains('space'));
+  });
+  expect(starts).not.toContain(true);
+});
+
+test('fix-words refuses to move past a word with a mistake', async ({ page }) => {
+  await openSample(page);
+  await chooseMistakes(page, 'Fix each word');
+  await typeText(page, 'CHAPTER I. Down the Rabbit-Hloe\n');
+  await expect(char(page, heading.length)).toHaveAttribute('data-s', 'pending');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await typeText(page, 'ole\n');
+  await expect(char(page, 28)).toHaveAttribute('data-s', 'corrected');
+  await expect(char(page, heading.length)).toHaveAttribute('data-s', 'correct');
+  // The finished word is locked: backspace stops at the start of the new paragraph.
+  await page.keyboard.press('Backspace');
+  await expect(char(page, heading.length)).toHaveAttribute('data-s', 'correct');
+});
+
+test('stop mode keeps the caret until the right key', async ({ page }) => {
+  await openSample(page);
+  await chooseMistakes(page, 'Stop until right');
+  await typeText(page, 'CHAPX');
+  await expect(char(page, 4)).toHaveAttribute('data-s', 'wrong');
+  await expect(char(page, 5)).toHaveAttribute('data-s', 'pending');
+  await typeText(page, 'T');
+  await expect(char(page, 4)).toHaveAttribute('data-s', 'corrected');
+  await expect(char(page, 5)).toHaveAttribute('data-s', 'pending');
+});
+
+test('results match a hand-checked page at five keys a second', async ({ page }) => {
+  await page.clock.install({ time: start });
+  await openSample(page);
+  await freezeClock(page);
+  const text = await pageText(page);
+  expect(text).toHaveLength(1358);
+  // One wrong key ("x" for the "T" of CHAPTER), everything else right, 200 ms apart.
+  const typed = [...text];
+  typed[4] = 'x';
+  await typeText(page, typed, 200);
+  const results = page.getByRole('region', { name: 'Page results' });
+  await expect(results).toBeVisible();
+  // 1,357 correct chars ÷ 5 over 1,357 gaps × 0.2 s = 271.4 s → exactly 60 wpm.
+  await expect(results.getByText('Speed').locator('..')).toContainText('60 wpm');
+  // 1,357 of 1,358 keys right = 99.93%, shown as 99%, never rounded up to 100%.
+  await expect(results.getByText('Accuracy').locator('..')).toContainText('99%');
+  await expect(results.getByText('Time').locator('..')).toContainText('4:31');
+  await expect(results.getByText('Mistakes').locator('..')).toContainText('1');
+  await expect(results.getByText('Missed').locator('..')).toContainText('CHAPTER');
+  await page.screenshot({ path: shot('typing-results.png') });
+});
+
+test('pausing stops the clock and keeps the place', async ({ page }) => {
+  await page.clock.install({ time: start });
+  await openSample(page);
+  await freezeClock(page);
+  await typeText(page, 'CHAPTER', 200);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
+  await page.screenshot({ path: shot('typing-paused.png') });
+  await page.clock.runFor(60_000);
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await typeText(page, ' ');
+  await expect(char(page, 7)).toHaveAttribute('data-s', 'correct');
+});

@@ -42,7 +42,7 @@ test('the Linux menu button offers every command with its shortcut', async ({ pa
   await page.goto('/?os=linux&theme=paper');
   await page.getByRole('button', { name: 'Menu' }).click();
   const menu = page.getByRole('menu');
-  await expect(menu.getByRole('menuitem')).toHaveCount(11);
+  await expect(menu.getByRole('menuitem')).toHaveCount(14);
   await expect(menu.getByRole('menuitem', { name: /Recent/ })).toContainText('Ctrl+2');
   await page.screenshot({ path: shot('linux-menu.png') });
   await page.keyboard.press('ArrowDown');
