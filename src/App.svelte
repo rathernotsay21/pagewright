@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import AboutDialog from './lib/app/AboutDialog.svelte';
   import ShortcutsDialog from './lib/app/ShortcutsDialog.svelte';
   import Toolbar from './lib/app/Toolbar.svelte';
@@ -18,7 +19,12 @@
   import Recent from './screens/Recent.svelte';
   import Test from './screens/Test.svelte';
   import Typing from './screens/typing/Typing.svelte';
-  import { samplePages } from './lib/sample';
+  import { Importer } from './lib/import/importer';
+  import FoldersDialog from './lib/library/FoldersDialog.svelte';
+  import ImportPanel from './lib/library/ImportPanel.svelte';
+  import { readingPages, readingTitle, samePlace, type Reading } from './lib/library/reading';
+  import { Shelf } from './lib/library/shelf.svelte';
+  import type { BookFile } from './lib/platform/types';
 
   interface Props {
     platform: Platform;
@@ -37,8 +43,102 @@
   let view: { kind: 'sections' } | { kind: 'typing'; page: number; attempt: number } = $state({
     kind: 'sections',
   });
+  /** The book being typed; its pages follow the page-length setting. */
+  let reading: Reading | undefined = $state.raw();
+  const pageLength = $derived(settings.pageLength);
+  const pages = $derived(reading ? readingPages(reading, pageLength) : []);
   let fullscreen = $state(false);
-  let dialog: 'none' | 'about' | 'shortcuts' = $state('none');
+  let dialog: 'none' | 'about' | 'shortcuts' | 'folders' = $state('none');
+  let dropping = $state(false);
+  let query = $state('');
+  let searchField: HTMLInputElement | undefined = $state();
+
+  const importer = new Importer();
+  // svelte-ignore state_referenced_locally
+  const shelf = new Shelf(platform, (name, bytes) => importer.read(name, bytes));
+
+  // List the shelf, then add new books from library folders and any files opened at launch.
+  $effect(() => {
+    void shelf.refresh().then(() => scanFolders(untrack(() => settings.libraryFolders)));
+    return () => {
+      importer.dispose();
+    };
+  });
+
+  $effect(() => {
+    const stop = platform.onFilesDropped({
+      hover: (over) => (dropping = over),
+      drop: (files) => {
+        dropping = false;
+        void addBooks(files, 'dropped');
+      },
+    });
+    return () => {
+      void stop.then((unlisten) => {
+        unlisten();
+      });
+    };
+  });
+
+  $effect(() => {
+    const stop = platform.onFilesOpened((files) => void addBooks(files, 'opened'));
+    return () => {
+      void stop.then((unlisten) => {
+        unlisten();
+      });
+    };
+  });
+
+  /**
+   * Adds books and shows the library. A single book opened with Pagewright opens for typing,
+   * and so does a file that is already on the shelf.
+   */
+  async function addBooks(files: readonly BookFile[], origin: 'chosen' | 'dropped' | 'opened') {
+    if (files.length === 0) return;
+    if (view.kind === 'sections') showSection('library');
+    const outcomes = await shelf.add(files);
+    const [only] = outcomes;
+    if (outcomes.length !== 1 || !only || only.kind === 'problem') return;
+    if (only.kind === 'existing' || origin === 'opened') {
+      shelf.dismissOutcomes();
+      await openBook(only.id);
+    }
+  }
+
+  async function chooseBooks() {
+    await addBooks(await platform.chooseBookFiles(), 'chosen');
+  }
+
+  async function addFolder() {
+    const folder = await platform.chooseFolder();
+    if (folder === undefined) return;
+    if (!settings.libraryFolders.includes(folder)) {
+      await update('libraryFolders', [...settings.libraryFolders, folder]);
+    }
+    showSection('library');
+    await scanFolders([folder]);
+  }
+
+  /** Adds new books from library folders; files that can't be added are reported once, then left alone. */
+  async function scanFolders(folders: readonly string[]) {
+    const outcomes = await shelf.scanFolders(folders, settings.refusedFiles);
+    const refused = outcomes.flatMap((outcome) =>
+      outcome.kind === 'problem' && outcome.path !== undefined ? [outcome.path] : [],
+    );
+    if (refused.length > 0) await update('refusedFiles', [...settings.refusedFiles, ...refused]);
+  }
+
+  async function openBook(id: number) {
+    const book = await shelf.open(id);
+    if (!book) return;
+    reading = { kind: 'book', book };
+    view = { kind: 'typing', page: 1, attempt: 0 };
+  }
+
+  function openSample() {
+    reading = { kind: 'sample' };
+    view = { kind: 'typing', page: 1, attempt: 0 };
+  }
   let systemPrefersDark = $state(matchMedia('(prefers-color-scheme: dark)').matches);
 
   const theme = $derived(resolveTheme(settings.theme, systemPrefersDark));
@@ -79,7 +179,7 @@
   });
 
   function showPage(page: number) {
-    if (page < 1 || page > samplePages.length) return;
+    if (page < 1 || page > pages.length) return;
     view = { kind: 'typing', page, attempt: 0 };
   }
 
@@ -89,13 +189,40 @@
   }
 
   async function update<K extends SettingKey>(key: K, value: Settings[K]) {
-    settings = { ...settings, [key]: value };
+    // A new page length keeps the reader on the page that holds where they were.
+    if (
+      key === 'pageLength' &&
+      reading &&
+      view.kind === 'typing' &&
+      value !== settings.pageLength
+    ) {
+      const here = pages[view.page - 1];
+      settings = { ...settings, [key]: value };
+      view = { kind: 'typing', page: samePlace(pages, here), attempt: 0 };
+    } else {
+      settings = { ...settings, [key]: value };
+    }
     const saved = await platform.saveSetting(key, serializeSetting(value));
     if (!saved.ok) notice = 'Pagewright couldn’t save that change. It will last until you quit.';
   }
 
   function run(command: Command) {
     switch (command) {
+      case 'import-books':
+        void chooseBooks();
+        break;
+      case 'add-library-folder':
+        void addFolder();
+        break;
+      case 'find':
+        if (view.kind !== 'sections') break;
+        showSection('library');
+        // The field appears once the library has drawn.
+        queueMicrotask(() => {
+          searchField?.focus();
+          searchField?.select();
+        });
+        break;
       case 'show-library':
         showSection('library');
         break;
@@ -164,19 +291,20 @@
       oncommand={run}
     />
   {/if}
-  {#if notice}
-    <p class="notice" role="status">{notice}</p>
+  {#if notice ?? shelf.problem}
+    <p class="notice" role="status">{notice ?? shelf.problem}</p>
   {/if}
   <main>
-    {#if view.kind === 'typing'}
-      {@const page = samplePages[view.page - 1]}
+    {#if view.kind === 'typing' && reading}
+      {@const page = pages[view.page - 1]}
       {#if page}
-        {#key `${String(view.page)}-${String(view.attempt)}`}
+        {#key `${String(view.page)}-${String(view.attempt)}-${pageLength}`}
           <Typing
             source={page}
+            book={readingTitle(reading)}
             chapter={page.chapter}
             page={view.page}
-            pages={samplePages.length}
+            pages={pages.length}
             {settings}
             {fullscreen}
             onsetting={update}
@@ -192,9 +320,13 @@
       {/if}
     {:else if section === 'library'}
       <Library
-        onsample={() => {
-          showPage(1);
-        }}
+        {shelf}
+        bind:query
+        bind:searchField
+        onimport={() => void chooseBooks()}
+        onfolders={() => (dialog = 'folders')}
+        onopen={(id: number) => void openBook(id)}
+        onsample={openSample}
       />
     {:else if section === 'recent'}
       <Recent />
@@ -205,6 +337,35 @@
     {/if}
   </main>
 </div>
+
+{#if shelf.progress || shelf.outcomes.length > 0}
+  <ImportPanel
+    progress={shelf.progress}
+    outcomes={shelf.outcomes}
+    ondismiss={() => {
+      shelf.dismissOutcomes();
+    }}
+  />
+{/if}
+
+{#if dropping}
+  <div class="drop" aria-hidden="true">
+    <p>Drop to add to your library</p>
+  </div>
+{/if}
+
+<FoldersDialog
+  open={dialog === 'folders'}
+  folders={settings.libraryFolders}
+  canChoose={platform.canChooseFolders}
+  onadd={() => void addFolder()}
+  onremove={(folder) =>
+    void update(
+      'libraryFolders',
+      settings.libraryFolders.filter((other) => other !== folder),
+    )}
+  onclose={() => (dialog = 'none')}
+/>
 
 <AboutDialog
   version={platform.version}
@@ -228,6 +389,24 @@
 
   main:has(:global(.typing)) {
     overflow: hidden;
+  }
+
+  .drop {
+    position: fixed;
+    inset: var(--space-3);
+    z-index: 10;
+    display: grid;
+    place-items: center;
+    border: 2px dashed var(--color-accent);
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--color-page) 96%, transparent);
+    pointer-events: none;
+  }
+
+  .drop p {
+    font-size: var(--text-xl);
+    font-weight: 600;
+    color: var(--color-accent);
   }
 
   .notice {

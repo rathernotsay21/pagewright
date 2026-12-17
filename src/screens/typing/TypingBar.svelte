@@ -7,6 +7,7 @@
   import type { Snippet } from 'svelte';
 
   interface Props {
+    book: string;
     chapter: string;
     page: number;
     pages: number;
@@ -21,6 +22,7 @@
   }
 
   let {
+    book,
     chapter,
     page,
     pages,
@@ -41,7 +43,11 @@
     </IconButton>
   </div>
   <div class="center" data-tauri-drag-region>
-    <span class="chapter">{chapter}</span>
+    <span class="book" title={book}>{book}</span>
+    {#if chapter && chapter !== book}
+      <span class="sep" aria-hidden="true">·</span>
+      <span class="chapter" title={chapter}>{chapter}</span>
+    {/if}
     <span class="sep" aria-hidden="true">·</span>
     <span>Page {page} of {pages}</span>
     {#if stats}
@@ -98,8 +104,15 @@
     white-space: nowrap;
   }
 
+  .book {
+    max-width: 200px;
+    overflow: hidden;
+    color: var(--color-ink);
+    text-overflow: ellipsis;
+  }
+
   .chapter {
-    max-width: 280px;
+    max-width: 220px;
     overflow: hidden;
     text-overflow: ellipsis;
   }

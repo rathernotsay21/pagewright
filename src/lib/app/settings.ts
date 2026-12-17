@@ -1,4 +1,5 @@
 import type { BreakKey, ErrorMode } from '../engine/session';
+import type { PageLength } from '../import/paginate';
 
 export const themeChoices = ['system', 'paper', 'sepia', 'ink'] as const;
 export type ThemeChoice = (typeof themeChoices)[number];
@@ -13,6 +14,7 @@ export type StatsRate = (typeof statsRates)[number];
 export const mistakeDisplays = ['typed', 'expected'] as const;
 export type MistakeDisplay = (typeof mistakeDisplays)[number];
 export const idleSeconds = [3, 5, 10] as const;
+export const pageLengths = ['short', 'standard', 'long'] as const satisfies readonly PageLength[];
 
 export const readingFonts = {
   'instrument-sans': { label: 'Instrument Sans', family: "'Instrument Sans'" },
@@ -42,6 +44,12 @@ export interface Settings {
   readonly skipPunctuation: boolean;
   readonly idleSeconds: (typeof idleSeconds)[number];
   readonly autoNextPage: boolean;
+  /** About 800, 1,400 or 2,500 characters a page. */
+  readonly pageLength: PageLength;
+  /** Folders whose new books are added at launch. */
+  readonly libraryFolders: readonly string[];
+  /** Files in library folders that couldn't be added, so each launch doesn't report them again. */
+  readonly refusedFiles: readonly string[];
 }
 
 export const readingSizes = { min: 16, max: 32, step: 2, initial: 22 } as const;
@@ -62,6 +70,9 @@ export const defaultSettings: Settings = {
   skipPunctuation: false,
   idleSeconds: 5,
   autoNextPage: false,
+  pageLength: 'standard',
+  libraryFolders: [],
+  refusedFiles: [],
 };
 
 export type SettingKey = keyof Settings;
@@ -74,6 +85,11 @@ const oneOf =
     choices.find((choice) => choice === value);
 
 const flag: Reader<boolean> = (value) => (typeof value === 'boolean' ? value : undefined);
+
+const paths: Reader<readonly string[]> = (value) =>
+  Array.isArray(value)
+    ? [...new Set(value.filter((item): item is string => typeof item === 'string' && item !== ''))]
+    : undefined;
 
 const readers: { readonly [K in SettingKey]: Reader<Settings[K]> } = {
   theme: oneOf(themeChoices),
@@ -91,6 +107,9 @@ const readers: { readonly [K in SettingKey]: Reader<Settings[K]> } = {
   skipPunctuation: flag,
   idleSeconds: oneOf(idleSeconds),
   autoNextPage: flag,
+  pageLength: oneOf(pageLengths),
+  libraryFolders: paths,
+  refusedFiles: paths,
 };
 
 function read<K extends SettingKey>(key: K, stored: Readonly<Record<string, string>>): Settings[K] {
@@ -115,6 +134,9 @@ export function parseSettings(stored: Readonly<Record<string, string>>): Setting
     skipPunctuation: read('skipPunctuation', stored),
     idleSeconds: read('idleSeconds', stored),
     autoNextPage: read('autoNextPage', stored),
+    pageLength: read('pageLength', stored),
+    libraryFolders: read('libraryFolders', stored),
+    refusedFiles: read('refusedFiles', stored),
   };
 }
 

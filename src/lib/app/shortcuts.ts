@@ -15,6 +15,8 @@ export interface Shortcut {
 }
 
 const shared: readonly Shortcut[] = [
+  { command: 'import-books', keys: ['o', 'O'], primary: true, label: 'O' },
+  { command: 'find', keys: ['f', 'F'], primary: true, label: 'F' },
   { command: 'show-library', keys: ['1'], primary: true, label: '1' },
   { command: 'show-recent', keys: ['2'], primary: true, label: '2' },
   { command: 'show-classics', keys: ['3'], primary: true, label: '3' },

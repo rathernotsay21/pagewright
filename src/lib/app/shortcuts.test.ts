@@ -59,10 +59,21 @@ describe('describeShortcut', () => {
     expect(fullscreen && describeShortcut(fullscreen, 'macos')).toBe('⌃⌘F');
   });
 
-  it('gives every command except About a shortcut on both systems', () => {
+  it('gives every command except About and Add library folder a shortcut on both systems', () => {
     for (const os of ['macos', 'linux'] as const) {
       const missing = commands.filter((command) => shortcutFor(command, os) === undefined);
-      expect(missing).toEqual(['show-about']);
+      expect(missing).toEqual(['add-library-folder', 'show-about']);
     }
+  });
+});
+
+describe('library shortcuts', () => {
+  it('opens books with primary+O and finds with primary+F, apart from Mac full screen', () => {
+    expect(matchShortcut(press('o', { ctrlKey: true }), 'linux')).toBe('import-books');
+    expect(matchShortcut(press('f', { ctrlKey: true }), 'linux')).toBe('find');
+    expect(matchShortcut(press('f', { metaKey: true }), 'macos')).toBe('find');
+    expect(matchShortcut(press('f', { metaKey: true, ctrlKey: true }), 'macos')).toBe(
+      'toggle-fullscreen',
+    );
   });
 });

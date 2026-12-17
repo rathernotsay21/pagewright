@@ -1,0 +1,181 @@
+import { SvelteMap } from 'svelte/reactivity';
+import type { BookFile, Platform } from '../platform/types';
+import { addFile, type AddOutcome, type Reader } from './add';
+import { imageType } from './covers';
+import type { BookSummary, StoredBook } from './types';
+
+export interface ImportProgress {
+  readonly total: number;
+  readonly done: number;
+  /** The file being read now. */
+  readonly current: string | undefined;
+}
+
+export interface Removed {
+  readonly id: number;
+  readonly title: string;
+}
+
+/** How long Undo stays on screen after a book is removed. */
+export const undoMs = 8000;
+
+/** The library's books and everything that changes them: adding, removing, folder scans. */
+export class Shelf {
+  books: BookSummary[] = $state.raw([]);
+  loaded = $state(false);
+  /** Set when the books couldn't be listed or changed. */
+  problem: string | undefined = $state();
+  progress: ImportProgress | undefined = $state.raw();
+  /** Outcomes of the imports since the panel was last dismissed. */
+  outcomes: AddOutcome[] = $state.raw([]);
+  removed: Removed | undefined = $state.raw();
+  /** Object URLs of cover images, by book id. */
+  readonly covers = new SvelteMap<number, string>();
+
+  readonly #platform: Platform;
+  readonly #read: Reader;
+  #chain: Promise<unknown> = Promise.resolve();
+  #undoTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(platform: Platform, read: Reader) {
+    this.#platform = platform;
+    this.#read = read;
+  }
+
+  async refresh(): Promise<void> {
+    const listed = await this.#platform.listBooks();
+    if (!listed.ok) {
+      this.problem = `Pagewright couldn’t list your books: ${listed.error.message}`;
+      return;
+    }
+    this.books = listed.value;
+    this.loaded = true;
+    await Promise.all(
+      listed.value
+        .filter((book) => book.hasCover && !this.covers.has(book.id))
+        .map((book) => this.#loadCover(book.id)),
+    );
+  }
+
+  async #loadCover(id: number): Promise<void> {
+    const cover = await this.#platform.bookCover(id);
+    if (!cover.ok || cover.value.length === 0) return;
+    const blob = new Blob([cover.value as Uint8Array<ArrayBuffer>], {
+      type: imageType(cover.value),
+    });
+    this.covers.set(id, URL.createObjectURL(blob));
+  }
+
+  /** Adds files one at a time, in order; files added while a batch runs join the queue. */
+  add(files: readonly BookFile[]): Promise<AddOutcome[]> {
+    if (files.length === 0) return Promise.resolve([]);
+    const progress = this.progress;
+    this.progress = progress
+      ? { ...progress, total: progress.total + files.length }
+      : { total: files.length, done: 0, current: undefined };
+    const batch = this.#chain.then(() => this.#addAll(files));
+    this.#chain = batch;
+    return batch;
+  }
+
+  async #addAll(files: readonly BookFile[]): Promise<AddOutcome[]> {
+    const outcomes: AddOutcome[] = [];
+    for (const file of files) {
+      this.#step({ current: file.name });
+      const outcome = await addFile(this.#platform, this.#read, file).catch(
+        (error: unknown): AddOutcome => ({
+          kind: 'problem',
+          name: file.name,
+          path: file.path,
+          reason: `“${file.name}” couldn’t be added: ${error instanceof Error ? error.message : String(error)}`,
+        }),
+      );
+      outcomes.push(outcome);
+      this.outcomes = [...this.outcomes, outcome];
+      if (outcome.kind !== 'problem') await this.refresh();
+      this.#step({ done: (this.progress?.done ?? 0) + 1, current: undefined });
+    }
+    if (this.progress && this.progress.done >= this.progress.total) this.progress = undefined;
+    return outcomes;
+  }
+
+  #step(change: Partial<ImportProgress>) {
+    if (this.progress) this.progress = { ...this.progress, ...change };
+  }
+
+  dismissOutcomes() {
+    this.outcomes = [];
+  }
+
+  /**
+   * Adds the files in library folders that aren't on the shelf yet. Removed books stay removed,
+   * and files in `refused` (ones that couldn't be added before) are left alone.
+   */
+  async scanFolders(
+    folders: readonly string[],
+    refused: readonly string[] = [],
+  ): Promise<AddOutcome[]> {
+    if (folders.length === 0) return [];
+    const known = await this.#platform.knownBookPaths();
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- a local lookup, not state.
+    const seen = new Set([...(known.ok ? known.value : []), ...refused]);
+    const found: BookFile[] = [];
+    const missing: string[] = [];
+    for (const folder of folders) {
+      const listed = await this.#platform.booksInFolder(folder);
+      if (listed.ok)
+        found.push(
+          ...listed.value.filter((file) => file.path === undefined || !seen.has(file.path)),
+        );
+      else missing.push(folder);
+    }
+    if (missing.length > 0) {
+      this.problem = `Pagewright couldn’t open ${missing.length === 1 ? 'the library folder' : 'these library folders'} ${missing.join(', ')}.`;
+    }
+    return this.add(found);
+  }
+
+  async remove(book: Pick<BookSummary, 'id' | 'title'>): Promise<void> {
+    const done = await this.#platform.removeBook(book.id);
+    if (!done.ok) {
+      this.problem = `Pagewright couldn’t remove “${book.title}”: ${done.error.message}`;
+      return;
+    }
+    this.books = this.books.filter((other) => other.id !== book.id);
+    this.removed = { id: book.id, title: book.title };
+    clearTimeout(this.#undoTimer);
+    this.#undoTimer = setTimeout(() => {
+      this.removed = undefined;
+    }, undoMs);
+  }
+
+  async undo(): Promise<void> {
+    const removed = this.removed;
+    if (!removed) return;
+    clearTimeout(this.#undoTimer);
+    this.removed = undefined;
+    const done = await this.#platform.restoreBook(removed.id);
+    if (!done.ok)
+      this.problem = `Pagewright couldn’t put “${removed.title}” back: ${done.error.message}`;
+    await this.refresh();
+  }
+
+  dismissUndo() {
+    clearTimeout(this.#undoTimer);
+    this.removed = undefined;
+  }
+
+  /** Loads a book to type and moves it to the front of the shelf. */
+  async open(id: number): Promise<StoredBook | undefined> {
+    const loaded = await this.#platform.loadBook(id);
+    if (!loaded.ok || !loaded.value) {
+      this.problem = loaded.ok
+        ? 'That book is no longer on the shelf.'
+        : `Pagewright couldn’t open the book: ${loaded.error.message}`;
+      return undefined;
+    }
+    await this.#platform.markBookOpened(id);
+    void this.refresh();
+    return loaded.value;
+  }
+}

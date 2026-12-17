@@ -15,6 +15,7 @@
 
   interface Props {
     source: PageSource;
+    book: string;
     chapter: string;
     page: number;
     pages: number;
@@ -28,6 +29,7 @@
 
   let {
     source,
+    book,
     chapter,
     page,
     pages,
@@ -145,6 +147,7 @@
 >
   <div class="chrome" class:dim class:hidden={dim && fullscreen}>
     <TypingBar
+      {book}
       {chapter}
       {page}
       {pages}

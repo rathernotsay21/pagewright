@@ -17,6 +17,7 @@
 
   // Linux apps keep their menu in a toolbar button instead of a menu bar.
   const groups: readonly (readonly Command[])[] = [
+    ['import-books', 'add-library-folder', 'find'],
     ['show-library', 'show-recent', 'show-classics', 'show-test'],
     ['text-bigger', 'text-smaller', 'text-reset', 'toggle-fullscreen'],
     ['previous-page', 'next-page', 'restart-page'],
