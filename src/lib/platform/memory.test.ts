@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { createMemoryPlatform, memoryOptionsFromLocation } from './memory';
+
+const macAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15';
+const linuxAgent = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15';
+
+describe('memoryOptionsFromLocation', () => {
+  it('guesses the system from the browser', () => {
+    expect(memoryOptionsFromLocation('', macAgent).os).toBe('macos');
+    expect(memoryOptionsFromLocation('', linuxAgent).os).toBe('linux');
+  });
+
+  it('lets the address choose the system and theme', () => {
+    expect(memoryOptionsFromLocation('?os=linux&theme=ink', macAgent)).toEqual({
+      os: 'linux',
+      settings: { theme: '"ink"' },
+    });
+  });
+
+  it('ignores an unknown system', () => {
+    expect(memoryOptionsFromLocation('?os=amiga', linuxAgent).os).toBe('linux');
+  });
+});
+
+describe('createMemoryPlatform', () => {
+  it('keeps saved settings', async () => {
+    const platform = createMemoryPlatform({ os: 'linux' });
+    await platform.saveSetting('theme', '"sepia"');
+    expect(await platform.loadSettings()).toEqual({ ok: true, value: { theme: '"sepia"' } });
+  });
+});

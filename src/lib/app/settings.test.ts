@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import {
+  clampReadingSize,
+  defaultSettings,
+  parseSettings,
+  resolveTheme,
+  serializeSetting,
+  stepReadingSize,
+} from './settings';
+
+describe('parseSettings', () => {
+  it.each([
+    ['nothing stored', {}, defaultSettings],
+    ['valid values', { theme: '"ink"', readingSize: '26' }, { theme: 'ink', readingSize: 26 }],
+    ['an unknown theme', { theme: '"neon"' }, defaultSettings],
+    ['damaged JSON', { theme: '"ink', readingSize: 'big' }, defaultSettings],
+    ['a size out of range', { readingSize: '90' }, { ...defaultSettings, readingSize: 32 }],
+    ['a size off the step', { readingSize: '23' }, { ...defaultSettings, readingSize: 24 }],
+    ['the wrong type', { readingSize: '"22"' }, defaultSettings],
+  ])('reads %s', (_case, stored, expected) => {
+    expect(parseSettings(stored)).toEqual(expected);
+  });
+
+  it('reads back what it writes', () => {
+    const stored = { theme: serializeSetting('sepia'), readingSize: serializeSetting(18) };
+    expect(parseSettings(stored)).toEqual({ theme: 'sepia', readingSize: 18 });
+  });
+});
+
+describe('reading size', () => {
+  it.each([
+    [22, 'bigger', 24],
+    [32, 'bigger', 32],
+    [22, 'smaller', 20],
+    [16, 'smaller', 16],
+    [30, 'reset', 22],
+  ] as const)('%i made %s is %i', (size, direction, expected) => {
+    expect(stepReadingSize(size, direction)).toBe(expected);
+  });
+
+  it('stays within 16 to 32 px', () => {
+    expect(clampReadingSize(4)).toBe(16);
+    expect(clampReadingSize(64)).toBe(32);
+  });
+});
+
+describe('resolveTheme', () => {
+  it('follows the system when asked', () => {
+    expect(resolveTheme('system', false)).toBe('paper');
+    expect(resolveTheme('system', true)).toBe('ink');
+  });
+
+  it('keeps a chosen theme whatever the system says', () => {
+    expect(resolveTheme('sepia', true)).toBe('sepia');
+    expect(resolveTheme('ink', false)).toBe('ink');
+  });
+});
