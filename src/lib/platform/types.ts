@@ -25,5 +25,6 @@ export interface Platform {
   /** Commands chosen from the native menu. Returns a function that stops listening. */
   onMenuCommand(handler: (command: Command) => void): Promise<() => void>;
   toggleFullscreen(): Promise<void>;
+  onFullscreenChange(handler: (fullscreen: boolean) => void): Promise<() => void>;
   quit(): Promise<void>;
 }

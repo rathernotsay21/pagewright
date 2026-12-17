@@ -13,6 +13,9 @@ const COMMANDS: &[&str] = &[
     "text-smaller",
     "text-reset",
     "toggle-fullscreen",
+    "previous-page",
+    "next-page",
+    "restart-page",
     "show-shortcuts",
     "show-about",
     "quit",
@@ -71,6 +74,14 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
             Some("CmdOrCtrl+-"),
         )?)
         .item(&item("text-reset", "Actual Size", Some("CmdOrCtrl+0"))?)
+        .separator()
+        .item(&item(
+            "previous-page",
+            "Previous Page",
+            Some("CmdOrCtrl+["),
+        )?)
+        .item(&item("next-page", "Next Page", Some("CmdOrCtrl+]"))?)
+        .item(&item("restart-page", "Restart Page", Some("CmdOrCtrl+R"))?)
         .separator()
         // The system's own item: it handles ⌃⌘F and switches its title to Exit Full Screen.
         .fullscreen()

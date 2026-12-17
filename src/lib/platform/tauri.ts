@@ -49,6 +49,10 @@ export async function createTauriPlatform(): Promise<Platform> {
     toggleFullscreen: async () => {
       await window.setFullscreen(!(await window.isFullscreen()));
     },
+    onFullscreenChange: (handler) =>
+      window.onResized(() => {
+        void window.isFullscreen().then(handler);
+      }),
     quit: () => window.close(),
   };
 }

@@ -11,7 +11,30 @@ import {
 describe('parseSettings', () => {
   it.each([
     ['nothing stored', {}, defaultSettings],
-    ['valid values', { theme: '"ink"', readingSize: '26' }, { theme: 'ink', readingSize: 26 }],
+    [
+      'valid values',
+      { theme: '"ink"', readingSize: '26' },
+      { ...defaultSettings, theme: 'ink', readingSize: 26 },
+    ],
+    [
+      'typing options',
+      { errorMode: '"stop"', caretStyle: '"block"', smoothCaret: 'false', idleSeconds: '10' },
+      {
+        ...defaultSettings,
+        errorMode: 'stop',
+        caretStyle: 'block',
+        smoothCaret: false,
+        idleSeconds: 10,
+      },
+    ],
+    ['an unknown error mode', { errorMode: '"strict"', idleSeconds: '7' }, defaultSettings],
+    ['a flag stored as text', { smoothCaret: '"no"' }, defaultSettings],
+    [
+      'the dyslexia-friendly font',
+      { readingFont: '"opendyslexic"' },
+      { ...defaultSettings, readingFont: 'opendyslexic' },
+    ],
+    ['an unknown font', { readingFont: '"Comic Sans"' }, defaultSettings],
     ['an unknown theme', { theme: '"neon"' }, defaultSettings],
     ['damaged JSON', { theme: '"ink', readingSize: 'big' }, defaultSettings],
     ['a size out of range', { readingSize: '90' }, { ...defaultSettings, readingSize: 32 }],
@@ -23,7 +46,7 @@ describe('parseSettings', () => {
 
   it('reads back what it writes', () => {
     const stored = { theme: serializeSetting('sepia'), readingSize: serializeSetting(18) };
-    expect(parseSettings(stored)).toEqual({ theme: 'sepia', readingSize: 18 });
+    expect(parseSettings(stored)).toEqual({ ...defaultSettings, theme: 'sepia', readingSize: 18 });
   });
 });
 

@@ -22,6 +22,9 @@ const shared: readonly Shortcut[] = [
   { command: 'text-bigger', keys: ['=', '+'], primary: true, label: '+' },
   { command: 'text-smaller', keys: ['-', '_'], primary: true, label: '−' },
   { command: 'text-reset', keys: ['0'], primary: true, label: '0' },
+  { command: 'previous-page', keys: ['['], primary: true, label: '[' },
+  { command: 'next-page', keys: [']'], primary: true, label: ']' },
+  { command: 'restart-page', keys: ['r', 'R'], primary: true, label: 'R' },
   { command: 'show-shortcuts', keys: ['/', '?'], primary: true, label: '/' },
   { command: 'quit', keys: ['q', 'Q'], primary: true, label: 'Q' },
 ];
