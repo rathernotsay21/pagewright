@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>PageWright</title>
+  <g transform="translate(48 48) scale(0.90625)">
+    <rect x="0" y="0" width="1024" height="1024" rx="230" fill="#22346A"/>
+    <path d="M150 344 L150 742 C300 714 440 724 512 768 C584 724 724 714 874 742 L874 344 C724 318 584 328 512 366 C440 328 300 318 150 344 Z" fill="#F2A33A"/>
+    <path d="M512 336 C440 296 300 286 176 314 L176 712 C300 684 440 694 512 736 Z" fill="#FBF6EA"/>
+    <path d="M512 336 C584 296 724 286 848 314 L848 712 C724 684 584 694 512 736 Z" fill="#FBF6EA"/>
+    <path d="M512 338 L512 734" stroke="#D9CCAE" stroke-width="5"/>
+    <g stroke="#2A3557" stroke-width="20" stroke-linecap="round" fill="none"><path d="M236 404 L456 392"/><path d="M236 458 L440 448"/><path d="M236 512 L460 504"/><path d="M236 566 L426 560"/><path d="M236 620 L452 616"/><path d="M568 392 L788 404"/><path d="M568 448 L770 458"/><path d="M568 504 L652 507"/></g>
+    <g stroke="#2A3557" stroke-opacity="0.17" stroke-width="20" stroke-linecap="round" fill="none"><path d="M736 510 L788 512"/><path d="M568 560 L788 566"/><path d="M568 616 L752 620"/></g>
+    <rect x="680" y="470" width="26" height="88" rx="13" fill="#F2A33A"/>
+  </g>
+</svg>
