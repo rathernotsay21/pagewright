@@ -4,6 +4,18 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### 0.4.0: Books and progress (test build)
+
+- Each book has its own page: cover, author, average speed and accuracy, chapters and pages done, a progress bar and the description.
+- Chapters list their pages and how many are typed. Click a chapter to start at its first untyped page, or open its grid of page squares to jump to any page.
+- Skip any chapter, or include one that was skipped (such as front matter).
+- Continue, Reset progress (asks first) and Book info (the file and when it was added).
+- Progress is saved as you finish each page and survives quitting and changing the page length.
+- The library shows a progress line on each cover and a Continue strip for the book you opened last.
+- Recent lists the pages you've finished, by day.
+- The results card compares each page with your average for the book.
+- Chapter headings are now typed as the start of each chapter, including in books added with 0.3.0.
+
 ### 0.3.0: Import and library (test build)
 
 - Add EPUB, PDF and TXT books with Add books (Ctrl+O, ⌘O on a Mac), by dropping them on the window, or with Open With from the file manager.
