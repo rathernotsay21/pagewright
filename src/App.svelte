@@ -346,12 +346,13 @@
     void shelf.refresh();
   }
 
-  async function resetProgress() {
-    if (!current) return;
-    const id = current.book.id;
-    current = { ...current, typed: [], resume: { chapter: 0, offset: 0 } };
-    drafts = new Map();
-    draftList = [];
+  async function resetProgress(id = current?.book.id) {
+    if (id === undefined) return;
+    if (current?.book.id === id) {
+      current = { ...current, typed: [], resume: { chapter: 0, offset: 0 } };
+      drafts = new Map();
+      draftList = [];
+    }
     const resetting = writes.then(() => platform.resetProgress(id));
     writes = resetting;
     const saved = await resetting;
@@ -590,6 +591,8 @@
         onimport={() => void chooseBooks()}
         onfolders={() => (dialog = 'folders')}
         onopen={(id: number) => void openBook(id)}
+        ontype={(id: number) => void openBook(id, true)}
+        onreset={(id: number) => void resetProgress(id)}
         onsample={openSample}
       />
     {:else if section === 'recent'}

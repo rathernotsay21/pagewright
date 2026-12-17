@@ -57,6 +57,8 @@ export function explain(name: string, problem: ImportProblem | FileProblem): str
     case 'unsupported':
     case 'not-a-book':
       return `${quoted(name)} isn’t a book Pagewright can read. It reads EPUB, PDF and TXT files.`;
+    case 'not-an-image':
+      return `${quoted(name)} isn’t a picture Pagewright can use. Choose a JPEG, PNG, GIF or WebP image.`;
     case 'damaged':
       return `${quoted(name)} couldn’t be opened. The file may be damaged or incomplete.`;
     case 'missing':

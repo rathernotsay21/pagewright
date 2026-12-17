@@ -57,6 +57,9 @@ BUILD_BRIEF.md is the source of truth. This file records the choices the brief l
 - Generated covers pick a cloth color from the title and author, so a book always looks the same; every ink passes 7:1 contrast on its cloth.
 - Files are read in Rust and handed to the window as bytes, so the window needs no file-system permissions; the dialog plugin only returns paths.
 - Opening files: on Linux the `.deb` registers Pagewright for EPUB, PDF and plain text (as an alternative, never the default), and a second launch passes its files to the running window (single-instance plugin). On a Mac, Finder's open events arrive through `RunEvent::Opened`.
+- The webview's own right-click menu is turned off in `src/lib/ui/contextmenu.ts` (it offered browser items such as Save image as); search and text boxes keep it for cut, copy and paste. Books get their own menu (`BookMenu.svelte`).
+- Show file in folder runs the system's own tool instead of adding the opener plugin: `open -R` on a Mac, and on Linux the freedesktop `FileManager1.ShowItems` call through `gdbus` (COSMIC Files, Nautilus and Dolphin select the file), falling back to `xdg-open` on the folder.
+- Changed covers are read in Rust, checked by their first bytes (JPEG, PNG, GIF or WebP, up to 20 MB) and stored in the book's row like imported covers.
 - The app icon is a first version (open book with a caret); Phase 7 refines it on Apple's icon template.
 
 ## Dependencies

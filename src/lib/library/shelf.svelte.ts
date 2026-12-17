@@ -44,6 +44,11 @@ export class Shelf {
   #chain: Promise<unknown> = Promise.resolve();
   #undoTimer: ReturnType<typeof setTimeout> | undefined;
 
+  /** Whether books' files can be shown in the file manager. */
+  get canReveal(): boolean {
+    return this.#platform.canReveal;
+  }
+
   constructor(platform: Platform, read: Reader) {
     this.#platform = platform;
     this.#read = read;
@@ -170,6 +175,29 @@ export class Shelf {
   dismissUndo() {
     clearTimeout(this.#undoTimer);
     this.removed = undefined;
+  }
+
+  /** Asks for a picture and makes it the book's cover. */
+  async changeCover(book: Pick<BookSummary, 'id' | 'title'>): Promise<void> {
+    const changed = await this.#platform.chooseCover(book.id);
+    if (!changed.ok) {
+      this.problem = `Pagewright couldn’t change the cover of “${book.title}”. ${changed.error.message}`;
+      return;
+    }
+    if (!changed.value) return;
+    this.problem = undefined;
+    const old = this.covers.get(book.id);
+    await this.#loadCover(book.id);
+    if (old) URL.revokeObjectURL(old);
+    await this.refresh();
+  }
+
+  /** Shows the file a book came from in the file manager. */
+  async reveal(book: Pick<BookSummary, 'title' | 'sourcePath'>): Promise<void> {
+    if (book.sourcePath === null) return;
+    const shown = await this.#platform.revealFile(book.sourcePath);
+    if (!shown.ok)
+      this.problem = `Pagewright couldn’t show the file for “${book.title}”. ${shown.error.message}`;
   }
 
   /** Loads a book and its typed pages without changing the shelf's order. */

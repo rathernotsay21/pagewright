@@ -2,6 +2,7 @@
 //! opened with Pagewright from the file manager or Finder.
 
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::Mutex;
 
 use serde::ser::SerializeStruct;
@@ -24,6 +25,10 @@ pub enum FileError {
     TooLarge,
     #[error("Pagewright doesn't read that kind of file.")]
     NotABook,
+    #[error(
+        "That file isn't a picture Pagewright can use. Choose a JPEG, PNG, GIF or WebP image."
+    )]
+    NotAnImage,
     #[error("{0}")]
     Failed(String),
 }
@@ -46,6 +51,7 @@ impl Serialize for FileError {
             Self::Denied => "denied",
             Self::TooLarge => "too-large",
             Self::NotABook => "not-a-book",
+            Self::NotAnImage => "not-an-image",
             Self::Failed(_) => "failed",
         };
         let mut state = serializer.serialize_struct("FileError", 2)?;
@@ -69,6 +75,97 @@ pub fn read_book(path: &Path) -> Result<Vec<u8>, FileError> {
         return Err(FileError::TooLarge);
     }
     Ok(std::fs::read(path)?)
+}
+
+/// Covers larger than this are almost certainly not covers.
+const LARGEST_COVER: u64 = 20 * 1024 * 1024;
+
+/// The image type of a cover picture, from its first bytes.
+pub fn image_type(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        Some("image/jpeg")
+    } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") {
+        Some("image/gif")
+    } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some("image/webp")
+    } else {
+        None
+    }
+}
+
+/// Reads a picture to use as a cover, with its type.
+pub fn read_image(path: &Path) -> Result<(Vec<u8>, &'static str), FileError> {
+    if std::fs::metadata(path)?.len() > LARGEST_COVER {
+        return Err(FileError::Failed(
+            "That picture is too large. Choose one under 20 MB.".into(),
+        ));
+    }
+    let bytes = std::fs::read(path)?;
+    let kind = image_type(&bytes).ok_or(FileError::NotAnImage)?;
+    Ok((bytes, kind))
+}
+
+/// Shows a file in the system's file manager, selected where the file manager allows.
+pub fn reveal(path: &Path) -> Result<(), FileError> {
+    if !path.exists() {
+        return Err(FileError::Missing);
+    }
+    let failed = |error: std::io::Error| FileError::Failed(error.to_string());
+    if cfg!(target_os = "macos") {
+        let status = Command::new("open")
+            .arg("-R")
+            .arg(path)
+            .status()
+            .map_err(failed)?;
+        return if status.success() {
+            Ok(())
+        } else {
+            Err(FileError::Failed("Finder couldn't show the file.".into()))
+        };
+    }
+    // The freedesktop file-manager interface selects the file; not every file manager has it,
+    // so fall back to opening the folder that holds it.
+    let uri = url_of(path);
+    let selected = Command::new("gdbus")
+        .args([
+            "call",
+            "--session",
+            "--dest",
+            "org.freedesktop.FileManager1",
+            "--object-path",
+            "/org/freedesktop/FileManager1",
+            "--method",
+            "org.freedesktop.FileManager1.ShowItems",
+        ])
+        .arg(format!("['{uri}']"))
+        .arg("")
+        .output()
+        .is_ok_and(|output| output.status.success());
+    if selected {
+        return Ok(());
+    }
+    let folder = path.parent().unwrap_or(path);
+    Command::new("xdg-open")
+        .arg(folder)
+        .spawn()
+        .map_err(failed)?;
+    Ok(())
+}
+
+/// A `file://` URL, with the characters that would break a URL or the GVariant string escaped.
+fn url_of(path: &Path) -> String {
+    let mut url = String::from("file://");
+    for byte in path.to_string_lossy().bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'/' | b'-' | b'_' | b'.' | b'~' => {
+                url.push(char::from(byte));
+            }
+            _ => url.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    url
 }
 
 /// Book files in a folder and its subfolders, skipping hidden ones, in a stable order.
@@ -263,6 +360,22 @@ mod tests {
         assert_eq!(
             json,
             r#"{"kind":"too-large","message":"That file is too large to be a book."}"#
+        );
+    }
+
+    #[test]
+    fn covers_must_be_pictures() {
+        assert_eq!(image_type(&[0xFF, 0xD8, 0xFF, 0xE0]), Some("image/jpeg"));
+        assert_eq!(image_type(b"\x89PNG\r\n\x1a\nrest"), Some("image/png"));
+        assert_eq!(image_type(b"RIFF\0\0\0\0WEBPVP8 "), Some("image/webp"));
+        assert_eq!(image_type(b"%PDF-1.7"), None);
+    }
+
+    #[test]
+    fn file_urls_escape_what_would_break_them() {
+        assert_eq!(
+            url_of(Path::new("/home/jen/Books/It's a book.epub")),
+            "file:///home/jen/Books/It%27s%20a%20book.epub"
         );
     }
 }

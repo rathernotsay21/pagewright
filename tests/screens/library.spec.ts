@@ -49,6 +49,9 @@ for (const theme of ['paper', 'sepia', 'ink'] as const) {
     await panel(page).getByRole('button', { name: 'Done' }).click();
     await expect(panel(page)).toHaveCount(0);
     await page.screenshot({ path: shot(`shelf-${theme}.png`) });
+    await shelf.getByRole('button').first().click({ button: 'right' });
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.screenshot({ path: shot(`book-menu-${theme}.png`) });
   });
 }
 
@@ -135,4 +138,105 @@ test('adds books dropped onto the window', async ({ page }) => {
   await expect(page.getByRole('list', { name: 'Books' }).getByRole('listitem')).toHaveCount(1, {
     timeout: 20_000,
   });
+});
+
+const picture = (name: string) => `tests/fixtures/pictures/${name}`;
+
+test('right-clicking a book opens its own menu, not the browser’s', async ({ page }) => {
+  await page.goto('/?os=linux');
+  await addBooks(page, ['alice-gutenberg.txt', 'pride-and-prejudice-1252.txt']);
+  await panel(page).getByRole('button', { name: 'Done' }).click({ timeout: 20_000 });
+  const shelf = page.getByRole('list', { name: 'Books' });
+  const alice = shelf.getByRole('button', { name: /^Alice's Adventures in Wonderland/ });
+  const menu = page.getByRole('menu', { name: "Alice's Adventures in Wonderland options" });
+
+  // The browser's own menu is off everywhere but text boxes, where it offers copy and paste.
+  const blocked = (selector: string) =>
+    page.locator(selector).evaluate((element) => {
+      const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      element.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+  expect(await blocked('main')).toBe(true);
+  expect(await blocked('input[type="search"]')).toBe(false);
+
+  await alice.click({ button: 'right' });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem')).toHaveText([
+    'Start typing',
+    'Reset progress…',
+    'Show file in folder',
+    'Change cover…',
+    'Remove from library',
+  ]);
+  await expect(menu.getByRole('menuitem', { name: 'Reset progress…' })).toBeDisabled();
+  // A browser can't open the file manager.
+  await expect(menu.getByRole('menuitem', { name: 'Show file in folder' })).toBeDisabled();
+  await expect(menu.getByRole('menuitem', { name: 'Start typing' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: 'Change cover…' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+
+  // From the keyboard: Shift+F10 opens it on the focused book.
+  await alice.focus();
+  await page.keyboard.press('Shift+F10');
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(alice).toBeFocused();
+
+  // Change cover takes pictures only.
+  await expect(shelf.locator('img')).toHaveCount(0);
+  await alice.click({ button: 'right' });
+  let chooser = page.waitForEvent('filechooser');
+  await menu.getByRole('menuitem', { name: 'Change cover…' }).click();
+  await (await chooser).setFiles(picture('not-a-picture.png'));
+  await expect(page.getByRole('status').filter({ hasText: 'isn’t a picture' })).toBeVisible();
+  await alice.click({ button: 'right' });
+  chooser = page.waitForEvent('filechooser');
+  await menu.getByRole('menuitem', { name: 'Change cover…' }).click();
+  await (await chooser).setFiles(picture('cover.png'));
+  await expect(shelf.locator('img')).toHaveCount(1);
+
+  // Start typing, then come back: the book can now be continued or reset.
+  await alice.click({ button: 'right' });
+  await menu.getByRole('menuitem', { name: 'Start typing' }).click();
+  await expect(page.getByText('Page 1 of')).toBeVisible();
+  await page.keyboard.type('CHAPTER');
+  await page.getByRole('button', { name: 'Back to book' }).click();
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await alice.click({ button: 'right' });
+  await expect(menu.getByRole('menuitem').first()).toHaveText('Continue typing');
+  await page.screenshot({ path: shot('book-menu.png') });
+  await menu.getByRole('menuitem', { name: 'Reset progress…' }).click();
+  const reset = page.getByRole('dialog', { name: 'Reset progress?' });
+  await expect(reset).toContainText("“Alice's Adventures in Wonderland” will start again");
+  await reset.getByRole('button', { name: 'Reset progress' }).click();
+  await expect(reset).toBeHidden();
+
+  await expect(page.getByRole('status').filter({ hasText: 'isn’t a picture' })).toHaveCount(0);
+
+  // The book in the Continue strip has the same menu.
+  await page
+    .getByRole('region', { name: 'Continue reading' })
+    .getByRole('button', { name: /^Open Alice/ })
+    .click({ button: 'right' });
+  await expect(menu).toBeVisible();
+  // Right-clicking another book moves the menu to it.
+  await shelf
+    .getByRole('button', { name: /^Pride and Prejudice/ })
+    // Clear of the open menu, which covers the middle of the cover.
+    .click({ button: 'right', position: { x: 125, y: 190 } });
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByRole('menu', { name: 'Pride and Prejudice options' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Remove from library, with Undo, like the × button.
+  await alice.click({ button: 'right' });
+  await menu.getByRole('menuitem', { name: 'Remove from library' }).click();
+  await expect(shelf.getByRole('listitem')).toHaveCount(1);
+  await expect(page.getByRole('status').filter({ hasText: 'Removed' })).toContainText(
+    "Removed “Alice's Adventures in Wonderland”.",
+  );
 });

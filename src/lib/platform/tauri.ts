@@ -39,7 +39,9 @@ function isFileProblem(value: unknown): value is FileProblem {
     'kind' in value &&
     'message' in value &&
     typeof value.kind === 'string' &&
-    ['missing', 'denied', 'too-large', 'not-a-book', 'failed'].includes(value.kind) &&
+    ['missing', 'denied', 'too-large', 'not-a-book', 'not-an-image', 'failed'].includes(
+      value.kind,
+    ) &&
     typeof value.message === 'string'
   );
 }
@@ -161,6 +163,16 @@ export async function createTauriPlatform(): Promise<Platform> {
       const inside = await callFiles<string[]>('folder_books', { path });
       return inside.ok ? { ok: true, value: inside.value.map(fileAt) } : inside;
     },
+    chooseCover: async (bookId) => {
+      const path = await open({
+        filters: [{ name: 'Pictures', extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp'] }],
+      });
+      if (path === null) return { ok: true, value: false };
+      const saved = await callFiles<null>('book_cover_from_file', { bookId, path });
+      return saved.ok ? { ok: true, value: true } : saved;
+    },
+    canReveal: true,
+    revealFile: (path) => callFiles<null>('file_reveal', { path }),
     onFilesDropped: (handlers) =>
       getCurrentWebview().onDragDropEvent((event) => {
         const { payload } = event;

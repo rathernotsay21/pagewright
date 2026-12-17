@@ -17,6 +17,8 @@ Pagewright reads EPUB (2 and 3), PDF with real text, and TXT. It can't read book
 
 Click a cover to open the book's page. **Continue** picks up where you left off; click a chapter to start at its first untyped page, or open its page squares to jump anywhere. **Skip** leaves a chapter out of your progress. Every letter you type is saved, so you can stop mid-page, quit, and pick up at the same letter.
 
+Right-click a book (or press the menu key or Shift+F10 on it) to continue or start typing, reset its progress, show its file in the file manager, change its cover, or remove it from the library.
+
 ## Install a test build
 
 Test builds come from the Release workflow on GitHub (Actions › Release › the latest run › Artifacts).
