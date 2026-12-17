@@ -4,6 +4,7 @@
   import Toolbar from './lib/app/Toolbar.svelte';
   import type { Command, Section } from './lib/app/commands';
   import {
+    readingFonts,
     resolveTheme,
     serializeSetting,
     stepReadingSize,
@@ -16,6 +17,8 @@
   import Library from './screens/Library.svelte';
   import Recent from './screens/Recent.svelte';
   import Test from './screens/Test.svelte';
+  import Typing from './screens/typing/Typing.svelte';
+  import { samplePages } from './lib/sample';
 
   interface Props {
     platform: Platform;
@@ -30,6 +33,11 @@
   // svelte-ignore state_referenced_locally
   let notice = $state(storageProblem);
   let section: Section = $state('library');
+  /** What fills the window: the sections, or a page being typed (`attempt` restarts it). */
+  let view: { kind: 'sections' } | { kind: 'typing'; page: number; attempt: number } = $state({
+    kind: 'sections',
+  });
+  let fullscreen = $state(false);
   let dialog: 'none' | 'about' | 'shortcuts' = $state('none');
   let systemPrefersDark = $state(matchMedia('(prefers-color-scheme: dark)').matches);
 
@@ -49,6 +57,7 @@
     root.dataset['theme'] = theme;
     root.dataset['os'] = platform.os;
     root.style.setProperty('--reading-size', `${settings.readingSize}px`);
+    root.style.setProperty('--font-reading', readingFonts[settings.readingFont].family);
   });
 
   $effect(() => {
@@ -60,6 +69,25 @@
     };
   });
 
+  $effect(() => {
+    const stop = platform.onFullscreenChange((value) => (fullscreen = value));
+    return () => {
+      void stop.then((unlisten) => {
+        unlisten();
+      });
+    };
+  });
+
+  function showPage(page: number) {
+    if (page < 1 || page > samplePages.length) return;
+    view = { kind: 'typing', page, attempt: 0 };
+  }
+
+  function showSection(next: Section) {
+    section = next;
+    view = { kind: 'sections' };
+  }
+
   async function update<K extends SettingKey>(key: K, value: Settings[K]) {
     settings = { ...settings, [key]: value };
     const saved = await platform.saveSetting(key, serializeSetting(value));
@@ -69,16 +97,16 @@
   function run(command: Command) {
     switch (command) {
       case 'show-library':
-        section = 'library';
+        showSection('library');
         break;
       case 'show-recent':
-        section = 'recent';
+        showSection('recent');
         break;
       case 'show-classics':
-        section = 'classics';
+        showSection('classics');
         break;
       case 'show-test':
-        section = 'test';
+        showSection('test');
         break;
       case 'text-bigger':
       case 'text-smaller':
@@ -87,6 +115,15 @@
         break;
       case 'toggle-fullscreen':
         void platform.toggleFullscreen();
+        break;
+      case 'previous-page':
+        if (view.kind === 'typing') showPage(view.page - 1);
+        break;
+      case 'next-page':
+        if (view.kind === 'typing') showPage(view.page + 1);
+        break;
+      case 'restart-page':
+        if (view.kind === 'typing') view = { ...view, attempt: view.attempt + 1 };
         break;
       case 'show-shortcuts':
         dialog = 'shortcuts';
@@ -118,19 +155,47 @@
 <svelte:window {onkeydown} />
 
 <div class="app">
-  <Toolbar
-    os={platform.os}
-    menuBar={platform.menuBar}
-    {section}
-    onsection={(next: Section) => (section = next)}
-    oncommand={run}
-  />
+  {#if view.kind === 'sections'}
+    <Toolbar
+      os={platform.os}
+      menuBar={platform.menuBar}
+      {section}
+      onsection={showSection}
+      oncommand={run}
+    />
+  {/if}
   {#if notice}
     <p class="notice" role="status">{notice}</p>
   {/if}
   <main>
-    {#if section === 'library'}
-      <Library />
+    {#if view.kind === 'typing'}
+      {@const page = samplePages[view.page - 1]}
+      {#if page}
+        {#key `${String(view.page)}-${String(view.attempt)}`}
+          <Typing
+            source={page}
+            chapter={page.chapter}
+            page={view.page}
+            pages={samplePages.length}
+            {settings}
+            {fullscreen}
+            onsetting={update}
+            onpage={showPage}
+            onrestart={() => {
+              run('restart-page');
+            }}
+            onexit={() => {
+              showSection('library');
+            }}
+          />
+        {/key}
+      {/if}
+    {:else if section === 'library'}
+      <Library
+        onsample={() => {
+          showPage(1);
+        }}
+      />
     {:else if section === 'recent'}
       <Recent />
     {:else if section === 'classics'}
@@ -159,6 +224,10 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
+  }
+
+  main:has(:global(.typing)) {
+    overflow: hidden;
   }
 
   .notice {
