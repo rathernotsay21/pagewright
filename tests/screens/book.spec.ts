@@ -141,3 +141,40 @@ test('skipping a chapter and resetting progress', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.getByRole('list', { name: 'Books' })).toBeVisible();
 });
+
+test('a page left part-way reopens at the same letter and shows in Recent', async ({ page }) => {
+  await openAlice(page, '&length=short');
+  await page.getByRole('button', { name: /^Start typing/ }).click();
+  await page.keyboard.insertText('CHAPTER I. Dx');
+  const at = (i: number) => page.locator(`.page .c[data-i="${String(i)}"]`);
+  await expect(at(12)).toHaveAttribute('data-s', 'wrong');
+
+  // Leave the page, then come back to it.
+  await page.getByRole('button', { name: 'Back to book' }).click();
+  await page.getByRole('button', { name: 'Show pages of CHAPTER I. Down the Rabbit-Hole' }).click();
+  await expect(page.getByRole('button', { name: 'Page 1, current, started' })).toBeVisible();
+  await page.screenshot({ path: shot('book-page-started.png') });
+
+  await page.getByRole('radio', { name: 'Recent' }).click();
+  const today = page.getByRole('region', { name: 'Today' });
+  await expect(today.getByRole('listitem')).toHaveCount(1);
+  await expect(today).toContainText('In progress');
+  await page.screenshot({ path: shot('recent-in-progress.png') });
+  await today.getByRole('button').click();
+
+  await page.getByRole('button', { name: /^Continue/ }).click();
+  await expect(at(11)).toHaveAttribute('data-s', 'correct');
+  await expect(at(12)).toHaveAttribute('data-s', 'wrong');
+  await expect(at(13)).toHaveAttribute('data-s', 'pending');
+  await expect(page.getByText('Timer paused')).toBeVisible();
+  // Typing carries on from the next letter.
+  await page.keyboard.insertText('w');
+  await expect(at(13)).toHaveAttribute('data-s', 'correct');
+
+  // Restarting the page forgets it.
+  await page.keyboard.press('Control+R');
+  await expect(at(0)).toHaveAttribute('data-s', 'pending');
+  await page.getByRole('button', { name: 'Back to book' }).click();
+  await page.getByRole('button', { name: 'Show pages of CHAPTER I. Down the Rabbit-Hole' }).click();
+  await expect(page.getByRole('button', { name: 'Page 1, current' })).toBeVisible();
+});

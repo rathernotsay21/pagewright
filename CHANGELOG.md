@@ -10,9 +10,10 @@ Pagewright follows semantic versioning.
 - Chapters list their pages and how many are typed. Click a chapter to start at its first untyped page, or open its grid of page squares to jump to any page.
 - Skip any chapter, or include one that was skipped (such as front matter).
 - Continue, Reset progress (asks first) and Book info (the file and when it was added).
-- Progress is saved as you finish each page and survives quitting and changing the page length.
+- Progress is saved as you type: every letter is kept, so a page you leave reopens at the exact letter, even after quitting. Finished pages survive changing the page length.
 - The library shows a progress line on each cover and a Continue strip for the book you opened last.
-- Recent lists the pages you've finished, by day.
+- Recent lists the pages you've typed, by day, including pages still in progress.
+- Text size moves into the typing settings; the Linux menu keeps only what applies to the library.
 - The results card compares each page with your average for the book.
 - Chapter headings are now typed as the start of each chapter, including in books added with 0.3.0.
 

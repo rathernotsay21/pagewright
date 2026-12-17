@@ -1,6 +1,8 @@
 import type {
   Added,
   BookSummary,
+  Draft,
+  DraftSaved,
   NewBook,
   PageTyped,
   RecentPage,
@@ -66,6 +68,15 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
   const done: Outcome<null> = { ok: true, value: null };
   const books: MemoryBook[] = [];
   const pages: MemoryPage[] = [];
+  const drafts: (DraftSaved & { updatedAt: number })[] = [];
+  const sameRange = (
+    a: { bookId: number; chapter: number; start: number; end: number },
+    b: { bookId: number; chapter: number; start: number; end: number },
+  ) => a.bookId === b.bookId && a.chapter === b.chapter && a.start === b.start && a.end === b.end;
+  const dropDrafts = (keep: (draft: DraftSaved) => boolean) => {
+    const kept = drafts.filter(keep);
+    drafts.splice(0, drafts.length, ...kept);
+  };
   const ok = <T>(value: T): Promise<Outcome<T>> => Promise.resolve({ ok: true, value });
   const live = (id: number) => books.find((entry) => entry.id === id && !entry.removed);
   let clock = 0;
@@ -191,6 +202,7 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
         accuracy: page.accuracy,
         mistakes: page.mistakes,
       });
+      dropDrafts((draft) => !sameRange(draft, page));
       if (entry) {
         entry.progress = Math.min(1, Math.max(0, page.progress));
         entry.resume = { chapter: page.resumeChapter, offset: page.resumeOffset };
@@ -217,7 +229,11 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
     },
     recentPages: (limit) =>
       ok(
-        pages
+        [
+          ...pages.map((page) => ({ ...page, at: page.finishedAt, finished: true })),
+          ...drafts.map((draft) => ({ ...draft, at: draft.updatedAt, finished: false })),
+        ]
+          .sort((a, b) => b.at - a.at)
           .flatMap((page): RecentPage[] => {
             const entry = live(page.bookId);
             if (!entry) return [];
@@ -228,16 +244,45 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
                 chapterTitle: entry.chapters[page.chapter]?.title ?? '',
                 chapter: page.chapter,
                 start: page.start,
-                finishedAt: page.finishedAt,
+                finishedAt: page.at,
                 activeMs: page.activeMs,
                 wpm: page.wpm,
                 accuracy: page.accuracy,
+                finished: page.finished,
               },
             ];
           })
-          .reverse()
           .slice(0, limit),
       ),
+    saveDraft: (draft) => {
+      const updatedAt = now();
+      dropDrafts((other) => !sameRange(other, draft));
+      drafts.push({ ...draft, updatedAt });
+      const entry = books.find((book) => book.id === draft.bookId);
+      if (entry) {
+        entry.resume = { chapter: draft.chapter, offset: draft.start };
+        entry.openedAt = updatedAt;
+      }
+      return Promise.resolve(done);
+    },
+    drafts: (bookId) =>
+      ok(
+        drafts
+          .filter((draft) => draft.bookId === bookId)
+          .sort((a, b) => b.updatedAt - a.updatedAt)
+          .map((draft): Draft => ({
+            chapter: draft.chapter,
+            start: draft.start,
+            end: draft.end,
+            updatedAt: draft.updatedAt,
+            typed: draft.typed,
+            state: draft.state,
+          })),
+      ),
+    clearDraft: (bookId, chapter, start, end) => {
+      dropDrafts((draft) => !sameRange(draft, { bookId, chapter, start, end }));
+      return Promise.resolve(done);
+    },
     setResume: (bookId, chapter, offset) => {
       const entry = books.find((book) => book.id === bookId);
       if (entry) entry.resume = { chapter, offset };
@@ -247,6 +292,7 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
       const entry = books.find((book) => book.id === bookId);
       if (entry) {
         entry.resetAt = now();
+        dropDrafts((draft) => draft.bookId !== bookId);
         entry.progress = 0;
         entry.resume = { chapter: 0, offset: 0 };
       }

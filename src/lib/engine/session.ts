@@ -38,6 +38,36 @@ export interface Numbers {
   readonly mistakes: number;
 }
 
+/**
+ * A page part-way typed, as saved between visits: enough to put every letter, count and timing
+ * back where it was. States are one letter per character (see `stateCodes`).
+ */
+export interface SessionSnapshot {
+  readonly length: number;
+  readonly cursor: number;
+  readonly floor: number;
+  readonly states: string;
+  readonly typedAs: readonly (readonly [number, string])[];
+  readonly everMissed: readonly number[];
+  readonly missedWords: readonly number[];
+  readonly keystrokes: number;
+  readonly correctKeystrokes: number;
+  readonly activeMs: number;
+  readonly keys: readonly (readonly [string, KeyTotals])[];
+  readonly pairs: readonly (readonly [string, KeyTotals])[];
+}
+
+const stateCodes: Record<CharState, string> = {
+  pending: 'p',
+  correct: 'c',
+  wrong: 'w',
+  corrected: 'f',
+  skipped: 's',
+};
+const codeStates = new Map(
+  Object.entries(stateCodes).map(([state, code]) => [code, state as CharState]),
+);
+
 /** Gaps longer than this are thinking, not typing, so they don't count toward key timing. */
 export const timingLimitMs = 2000;
 
@@ -126,6 +156,71 @@ export class TypingSession {
       target = before;
     }
     return this.#clearFrom(target, now);
+  }
+
+  /** The page as typed so far, to save and later `restore`. */
+  snapshot(now: number): SessionSnapshot {
+    return {
+      length: this.chars.length,
+      cursor: this.#cursor,
+      floor: this.#floor,
+      states: this.states.map((state) => stateCodes[state]).join(''),
+      typedAs: this.typedAs.flatMap((typed, index): [number, string][] =>
+        typed === undefined ? [] : [[index, typed]],
+      ),
+      everMissed: this.#everMissed.flatMap((missed, index) => (missed ? [index] : [])),
+      missedWords: [...this.missedWords],
+      keystrokes: this.#keystrokes,
+      correctKeystrokes: this.#correctKeystrokes,
+      activeMs: this.activeMs(now),
+      keys: [...this.keys].map(([key, totals]) => [key, { ...totals }]),
+      pairs: [...this.pairs].map(([key, totals]) => [key, { ...totals }]),
+    };
+  }
+
+  /**
+   * Puts a saved page back. The clock stays stopped until the next keystroke, so time away
+   * doesn't count. Returns false, changing nothing, if the snapshot is for different text.
+   */
+  restore(saved: SessionSnapshot): boolean {
+    const states = saved.states.split('').map((code) => codeStates.get(code));
+    if (
+      saved.length !== this.chars.length ||
+      states.length !== this.chars.length ||
+      states.some((state) => state === undefined) ||
+      saved.cursor < 0 ||
+      saved.cursor > this.chars.length ||
+      saved.keystrokes <= 0 ||
+      // Skipped characters (punctuation, when skipped) must sit where they did.
+      this.chars.some(
+        (char, index) =>
+          (states[index] === 'skipped') !== (char.kind === 'skip' && index < saved.cursor),
+      )
+    ) {
+      return false;
+    }
+    states.forEach((state, index) => (this.states[index] = state ?? 'pending'));
+    this.typedAs.fill(undefined);
+    for (const [index, typed] of saved.typedAs) {
+      if (index >= 0 && index < this.chars.length) this.typedAs[index] = typed;
+    }
+    this.#everMissed.fill(false);
+    for (const index of saved.everMissed) this.#everMissed[index] = true;
+    this.missedWords.clear();
+    for (const word of saved.missedWords) this.missedWords.add(word);
+    this.keys.clear();
+    for (const [key, totals] of saved.keys) this.keys.set(key, { ...totals });
+    this.pairs.clear();
+    for (const [key, totals] of saved.pairs) this.pairs.set(key, { ...totals });
+    this.#cursor = saved.cursor;
+    this.#floor = Math.min(saved.floor, saved.cursor);
+    this.#keystrokes = saved.keystrokes;
+    this.#correctKeystrokes = saved.correctKeystrokes;
+    this.#activeMs = saved.activeMs;
+    this.#startedAt = 0;
+    this.#lastKeystrokeAt = undefined;
+    this.#held = true;
+    return true;
   }
 
   /** Stops the clock now (the pause card) until the next keystroke. */

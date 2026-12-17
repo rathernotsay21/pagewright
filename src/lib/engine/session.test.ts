@@ -298,3 +298,36 @@ describe('key statistics', () => {
     expect([...s.missedWords]).toEqual([0]);
   });
 });
+
+describe('snapshots', () => {
+  it('puts a part-typed page back exactly, with the clock stopped until the next key', () => {
+    const first = session(['One two', 'three']);
+    const end = typeAll(first, 'Onx tw');
+    const saved = JSON.parse(JSON.stringify(first.snapshot(end))) as ReturnType<
+      TypingSession['snapshot']
+    >;
+
+    const again = session(['One two', 'three']);
+    expect(again.restore(saved)).toBe(true);
+    expect(view(again)).toBe(view(first));
+    expect(again.cursor).toBe(first.cursor);
+    expect(again.typedAs[2]).toBe('x');
+    expect(again.numbers(99_999)).toEqual(first.numbers(end));
+    expect(again.paused(99_999)).toBe(true);
+
+    // A long time later, typing goes on and the time away isn't counted.
+    typeAll(again, 'o\nthree', 100_000);
+    expect(again.finished).toBe(true);
+    expect(again.numbers(0).activeMs).toBe(first.numbers(end).activeMs + 6 * 200);
+    expect(again.numbers(0).mistakes).toBe(1);
+    expect([...again.missedWords]).toEqual([0]);
+  });
+
+  it('refuses a snapshot of other text', () => {
+    const first = session('Short');
+    typeAll(first, 'Sh');
+    const other = session('Something longer');
+    expect(other.restore(first.snapshot(1000))).toBe(false);
+    expect(other.started).toBe(false);
+  });
+});

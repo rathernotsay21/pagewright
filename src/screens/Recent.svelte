@@ -48,7 +48,7 @@
 </script>
 
 {#if pages && pages.length === 0}
-  <EmptyState message="Pages you finish will appear here, newest first." />
+  <EmptyState message="Pages you type will appear here, newest first." />
 {:else if pages}
   <div class="recent">
     {#each days as day (day.name)}
@@ -70,9 +70,14 @@
                     <span class="chapter">{page.chapterTitle}</span>
                   {/if}
                 </span>
-                <span class="num"><b>{formatWpm(page.wpm)}</b> wpm</span>
+                <span class="num">
+                  {#if page.activeMs < 2000}–{:else}<b>{formatWpm(page.wpm)}</b> wpm{/if}
+                </span>
                 <span class="num"><b>{formatAccuracy(page.accuracy)}</b></span>
                 <span class="num time">{formatDuration(page.activeMs)}</span>
+                <span class="status" class:going={!page.finished}>
+                  {page.finished ? 'Finished' : 'In progress'}
+                </span>
               </button>
             </li>
           {/each}
@@ -111,7 +116,7 @@
 
   button {
     display: grid;
-    grid-template-columns: 72px 1fr auto 48px 48px;
+    grid-template-columns: 72px 1fr auto 48px 48px 88px;
     gap: var(--space-4);
     align-items: center;
     width: 100%;
@@ -137,6 +142,17 @@
 
   .num {
     text-align: right;
+  }
+
+  .status {
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+    text-align: right;
+  }
+
+  .status.going {
+    color: var(--color-accent);
+    font-weight: 600;
   }
 
   b {

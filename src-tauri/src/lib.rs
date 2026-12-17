@@ -17,7 +17,7 @@ use tauri_plugin_window_state::StateFlags;
 
 use books::{Added, BookSummary, NewBook, StoredBook};
 use files::{FileError, Opened};
-use progress::{PageFinished, PageTyped, RecentPage};
+use progress::{Draft, DraftSaved, PageFinished, PageTyped, RecentPage};
 use storage::{StorageError, Store};
 
 #[derive(Serialize)]
@@ -119,6 +119,27 @@ fn book_resume_set(
 }
 
 #[tauri::command]
+fn page_draft_save(store: State<'_, Store>, draft: DraftSaved) -> Result<(), StorageError> {
+    store.save_draft(&draft, now())
+}
+
+#[tauri::command]
+fn page_drafts(store: State<'_, Store>, book_id: i64) -> Result<Vec<Draft>, StorageError> {
+    store.drafts(book_id)
+}
+
+#[tauri::command]
+fn page_draft_clear(
+    store: State<'_, Store>,
+    book_id: i64,
+    chapter: i64,
+    start: i64,
+    end: i64,
+) -> Result<(), StorageError> {
+    store.clear_draft(book_id, chapter, start, end)
+}
+
+#[tauri::command]
 fn book_progress_reset(store: State<'_, Store>, book_id: i64) -> Result<(), StorageError> {
     store.reset_progress(book_id, now())
 }
@@ -217,6 +238,9 @@ pub fn run() {
             pages_typed,
             pages_recent,
             book_resume_set,
+            page_draft_save,
+            page_drafts,
+            page_draft_clear,
             book_progress_reset,
             chapter_skipped_set,
             file_read,
