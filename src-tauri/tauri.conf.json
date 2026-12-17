@@ -33,6 +33,7 @@
     "longDescription": "Pagewright turns any DRM-free ebook into typing practice. Retype EPUB, PDF and TXT books page by page, with live speed and accuracy. Works offline, needs no account, and keeps every book on your computer.",
     "copyright": "© 2026 Pagewright",
     "icon": [
+      "icons/256x256.png",
       "icons/16x16.png",
       "icons/22x22.png",
       "icons/24x24.png",
@@ -40,10 +41,8 @@
       "icons/48x48.png",
       "icons/64x64.png",
       "icons/128x128.png",
-      "icons/128x128@2x.png",
-      "icons/256x256.png",
-      "icons/icon.icns",
-      "icons/icon.png"
+      "icons/icon.png",
+      "icons/icon.icns"
     ],
     "macOS": {
       "minimumSystemVersion": "13.0",
