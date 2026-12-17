@@ -33,7 +33,7 @@ export function demoPractice(now: number): { history: Typed[]; weak: WeakSpots }
     const pages = 1 + Math.floor(random() * 3);
     for (let i = 0; i < pages; i++) {
       const wpm = 38 + progress * 20 + (random() - 0.5) * 8;
-      const characters = 1400 + Math.floor(random() * 400);
+      const characters = 900 + Math.floor(random() * 300);
       const activeMs = (characters / 5 / wpm) * 60_000;
       history.push({
         kind: 'page',

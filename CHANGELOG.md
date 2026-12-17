@@ -4,6 +4,11 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### 0.5.1: Shorter pages (test build)
+
+- Pages are shorter, so the page arrows show without scrolling: standard is about 900 characters (was 1,400), short about 500 (was 800) and long about 1,600 (was 2,500).
+- Finished pages and your place in each book are kept. A page you had part-typed starts fresh, because its edges moved.
+
 ### 0.5.0: Stats and motivation (test build)
 
 - A Stats section (Ctrl+5, ⌘5 on a Mac): words typed, pages, tests, time practiced, current and best streak, and your level.

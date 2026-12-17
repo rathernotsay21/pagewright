@@ -47,7 +47,7 @@ export interface Settings {
   readonly skipPunctuation: boolean;
   readonly idleSeconds: (typeof idleSeconds)[number];
   readonly autoNextPage: boolean;
-  /** About 800, 1,400 or 2,500 characters a page. */
+  /** About 500, 900 or 1,600 characters a page. */
   readonly pageLength: PageLength;
   /** Folders whose new books are added at launch. */
   readonly libraryFolders: readonly string[];

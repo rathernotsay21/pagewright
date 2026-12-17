@@ -3,7 +3,7 @@ import type { Chapter } from './book';
 export type PageLength = 'short' | 'standard' | 'long';
 
 /** Characters per page; standard is about one TypeLit page. */
-export const pageTargets: Record<PageLength, number> = { short: 800, standard: 1400, long: 2500 };
+export const pageTargets: Record<PageLength, number> = { short: 500, standard: 900, long: 1600 };
 
 /** Paragraphs are joined with this in a chapter's text; a single "\n" is a line break inside one. */
 export const paragraphBreak = '\n\n';
