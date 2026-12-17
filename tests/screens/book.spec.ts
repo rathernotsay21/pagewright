@@ -137,6 +137,7 @@ test('skipping a chapter and resetting progress', async ({ page }) => {
     'alice-gutenberg.txt',
   );
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Book info' })).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('list', { name: 'Books' })).toBeVisible();
 });

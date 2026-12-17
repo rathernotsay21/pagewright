@@ -85,7 +85,9 @@
 
 <svelte:window
   onkeydown={(event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || dialog !== 'none' || event.defaultPrevented) return;
+    // An open dialog takes Escape itself; its state updates only after the close event.
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (event.target instanceof Element && event.target.closest('dialog')) return;
     event.preventDefault();
     onback();
   }}
