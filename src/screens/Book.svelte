@@ -14,6 +14,7 @@
     typedSpans,
   } from '../lib/library/progress';
   import type { ReadingPage } from '../lib/library/reading';
+  import { sourceOf } from '../lib/classics/starter';
   import type { Draft, PageTyped, StoredBook } from '../lib/library/types';
   import { formatAccuracy, formatWpm } from '../lib/stats/format';
   import Dialog from '../lib/ui/Dialog.svelte';
@@ -31,6 +32,8 @@
     onskip: (chapter: number, skipped: boolean) => void;
     onreset: () => void;
     onback: () => void;
+    /** Opens the book's source page in the browser. */
+    onlink: (url: string) => void;
   }
 
   let {
@@ -44,7 +47,9 @@
     onskip,
     onreset,
     onback,
+    onlink,
   }: Props = $props();
+  const source = $derived(book.sourceUrl ? sourceOf(book.sourceUrl) : undefined);
 
   const spans = $derived(typedSpans(book.chapters, typed));
   const progress = $derived(bookProgress(book.chapters, spans));
@@ -303,6 +308,23 @@
     {#if book.language}
       <dt>Language</dt>
       <dd>{book.language}</dd>
+    {/if}
+    {#if book.sourceUrl && source}
+      {@const url = book.sourceUrl}
+      <dt>Source</dt>
+      <dd>
+        <button
+          type="button"
+          class="link"
+          title={url}
+          onclick={() => {
+            onlink(url);
+          }}
+        >
+          {source.name}
+        </button>
+        {#if source.note}<span class="note">{source.note}</span>{/if}
+      </dd>
     {/if}
   </dl>
 </Dialog>
@@ -643,6 +665,19 @@
     font-weight: 400;
     font-size: var(--text-sm);
     overflow-wrap: anywhere;
+  }
+
+  .info .link {
+    display: inline;
+    padding: 0;
+    color: var(--color-accent);
+    text-decoration: underline;
+  }
+
+  .info .note {
+    display: block;
+    margin-top: var(--space-1);
+    color: var(--color-text-secondary);
   }
 
   @media (max-width: 640px) {

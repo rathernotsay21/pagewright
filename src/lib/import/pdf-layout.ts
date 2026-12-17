@@ -188,7 +188,8 @@ export function paragraphsOf(lines: readonly Line[], words: ReadonlySet<string>)
   };
 
   for (const line of lines) {
-    if (line.size > bodySize * 1.15 && line.text.length <= 120) {
+    // Words in larger type; a big symbol in a formula (∑, a brace) is not a heading.
+    if (line.size > bodySize * 1.15 && line.text.length <= 120 && /\p{L}.*\p{L}/u.test(line.text)) {
       flush();
       paragraphs.push({ text: line.text, page: line.page, heading: true });
       previous = undefined;

@@ -323,6 +323,7 @@ mod tests {
             format: "txt".into(),
             source_name: "alice.txt".into(),
             source_path: None,
+            source_url: None,
             cover: None,
             cover_type: None,
             chapters: vec![

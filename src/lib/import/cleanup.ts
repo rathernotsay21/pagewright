@@ -47,12 +47,87 @@ export function cleanBook(book: Book): Book {
     title: cleanParagraph(book.title).replace(/\n/g, ' '),
     author: cleanParagraph(book.author).replace(/\n/g, ' '),
     description: cleanParagraph(book.description).replace(/\n/g, ' '),
-    chapters: book.chapters.map(cleanChapter).filter((chapter) => chapter.paragraphs.length > 0),
+    chapters: tidyChapters(
+      book.chapters
+        .map(cleanChapter)
+        .map(withoutGutenbergNotes)
+        .filter((chapter) => chapter.paragraphs.length > 0)
+        .map((chapter) =>
+          gutenbergNote(chapter) && !chapter.skipped ? { ...chapter, skipped: true } : chapter,
+        ),
+      cleanParagraph(book.title).replace(/\n/g, ' '),
+    ),
   };
 }
 
+/** Lines Project Gutenberg adds to the books themselves. */
+const gutenbergLine =
+  /^new original cover art included with this e-?book is granted to the public domain\.?$/i;
+
+/** A transcriber's notes at the end of a chapter, added by whoever made the ebook. */
+const transcriberHeading = /^transcriber[’']?s notes?:?$/i;
+
+function withoutGutenbergNotes(chapter: Chapter): Chapter {
+  const notes = chapter.paragraphs.findIndex((paragraph) => transcriberHeading.test(paragraph));
+  const paragraphs = (notes < 0 ? chapter.paragraphs : chapter.paragraphs.slice(0, notes)).filter(
+    (paragraph) => !gutenbergLine.test(paragraph),
+  );
+  return paragraphs.length === chapter.paragraphs.length ? chapter : { ...chapter, paragraphs };
+}
+
+/** "Chapter 4", "IV.", "Letter 2", "FEDERALIST No. 10": a heading, not a title page. */
+const numbered =
+  /^(?:(?:chapter|book|part|section|letter|stave|act|scene)\s+)?(?:[ivxlc]+|\d+)\b[.:]?(?:\s|$)|\bno\.\s*\d+/i;
+
+/** A chapter long enough to be a real one, not a heading on a page of its own. */
+const real = 1000;
+const lengthOf = (chapter: Chapter) =>
+  chapter.paragraphs.reduce((sum, paragraph) => sum + paragraph.length, 0);
+
+/**
+ * Ebooks often put a title page, or a part's name, in a file of its own, which would make a page
+ * with one line to type. Title pages before the first real chapter are skipped; a heading on its
+ * own later on is typed as the start of the chapter after it.
+ */
+function tidyChapters(chapters: readonly Chapter[], bookTitle: string): Chapter[] {
+  const firstReal = chapters.findIndex((chapter) => !chapter.skipped && lengthOf(chapter) >= real);
+  if (firstReal < 0) return [...chapters];
+  const tidy = [...chapters];
+  for (let index = tidy.length - 2; index >= 0; index -= 1) {
+    const stub = tidy[index];
+    const next = tidy[index + 1];
+    if (!stub || !next || stub.skipped || next.skipped) continue;
+    if (lengthOf(stub) >= 200 || lengthOf(next) < real) continue;
+    // Before the first real chapter, only a numbered heading joins; anything else is a title page.
+    if (index < firstReal && !numbered.test(stub.title)) continue;
+    const division = /^(part|book|volume)\b/i.test(stub.title);
+    tidy.splice(index, 2, {
+      ...next,
+      title: division ? next.title : stub.title,
+      paragraphs: [...stub.paragraphs, ...next.paragraphs],
+    });
+  }
+  const start = tidy.findIndex((chapter) => !chapter.skipped && lengthOf(chapter) >= real);
+  const titled = tidy.map((chapter, index) =>
+    index < start && !chapter.skipped && lengthOf(chapter) < 400
+      ? { ...chapter, skipped: true }
+      : chapter,
+  );
+  // A short story in one unnamed section is named after the book.
+  const typed = titled.filter((chapter) => !chapter.skipped);
+  return typed.length === 1 && /^Section \d+$/.test(typed[0]?.title ?? '')
+    ? titled.map((chapter) => (chapter.skipped ? chapter : { ...chapter, title: bookTitle }))
+    : titled;
+}
+
+/** Project Gutenberg's own notes about the ebook (its editions, its etext preface). */
+function gutenbergNote(chapter: Chapter): boolean {
+  const opening = `${chapter.title}\n${chapter.paragraphs[0] ?? ''}`;
+  return /project gutenberg/i.test(opening);
+}
+
 const matterTitle =
-  /^(cover|title ?page|half ?title|copyright|contents|table of contents|toc|colophon|imprint|license|licen[cs]e|index|dedication|also by|about the (author|publisher)|the full project gutenberg license|uncopyright|endnotes|notes|footnotes)\b/i;
+  /^(cover|title ?page|half ?title|copyright|contents|table of contents|toc|colophon|imprint|license|licen[cs]e|index|dedication|also by|about the (author|publisher)|the full project gutenberg license|uncopyright|endnotes|notes|footnotes|transcriber[’']?s notes?|(list of )?illustrations)\b/i;
 
 /** Likely front or back matter, skipped by default. */
 export function looksLikeMatter(title: string): boolean {

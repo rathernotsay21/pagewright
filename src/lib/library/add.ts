@@ -24,19 +24,28 @@ export type AddOutcome =
 export type Reader = (name: string, bytes: Uint8Array) => Promise<Imported>;
 
 export function toNewBook(book: Book, hash: string, format: Format, file: BookFile): NewBook {
+  const title = file.about?.title;
+  // A one-chapter book's chapter is named after the book, or after its pages; a better title wins.
+  const renamed = (chapterTitle: string) =>
+    title !== undefined &&
+    book.chapters.length === 1 &&
+    (chapterTitle === book.title || /^Pages \d+–\d+$/.test(chapterTitle))
+      ? title
+      : chapterTitle;
   return {
     hash,
-    title: book.title,
-    author: book.author,
+    title: file.about?.title ?? book.title,
+    author: file.about?.author ?? book.author,
     language: book.language,
     description: book.description,
     format,
     sourceName: file.name,
     sourcePath: file.path ?? null,
+    sourceUrl: file.about?.sourceUrl ?? null,
     cover: book.cover?.bytes ?? null,
     coverType: book.cover?.mediaType ?? null,
     chapters: book.chapters.map((chapter) => ({
-      title: chapter.title,
+      title: renamed(chapter.title),
       skipped: chapter.skipped,
       text: chapterText(chapter),
     })),
@@ -107,6 +116,6 @@ export async function addFile(
     kind: saved.value.existing ? 'existing' : 'added',
     name: file.name,
     id: saved.value.id,
-    title: result.book.title,
+    title: file.about?.title ?? result.book.title,
   };
 }

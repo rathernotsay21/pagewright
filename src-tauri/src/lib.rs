@@ -1,4 +1,5 @@
 mod books;
+mod classics;
 mod files;
 mod progress;
 mod stats;
@@ -200,6 +201,39 @@ async fn file_read(path: PathBuf) -> Result<Response, FileError> {
         .map(Response::new)
 }
 
+/// A starter-shelf book's bundled file.
+#[tauri::command]
+async fn starter_read(app: AppHandle, name: String) -> Result<Response, FileError> {
+    let folder = app
+        .path()
+        .resolve("classics", tauri::path::BaseDirectory::Resource)
+        .map_err(|error| FileError::Failed(error.to_string()))?;
+    let path = classics::starter_path(&folder, &name)?;
+    tauri::async_runtime::spawn_blocking(move || files::read_book(&path))
+        .await
+        .map_err(|error| FileError::Failed(error.to_string()))?
+        .map(Response::new)
+}
+
+#[tauri::command]
+fn catalog_cached(
+    store: State<'_, Store>,
+    url: String,
+    max_age_ms: i64,
+) -> Result<Option<String>, StorageError> {
+    store.cached(&url, max_age_ms, now())
+}
+
+#[tauri::command]
+fn catalog_cache(store: State<'_, Store>, url: String, body: String) -> Result<(), StorageError> {
+    store.cache(&url, &body, now())
+}
+
+#[tauri::command]
+fn link_open(url: String) -> Result<(), FileError> {
+    classics::open_link(&url)
+}
+
 #[tauri::command]
 async fn folder_books(path: PathBuf) -> Result<Vec<String>, FileError> {
     let found = tauri::async_runtime::spawn_blocking(move || files::books_in(&path))
@@ -266,6 +300,7 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_http::init())
         .manage(Opened::default())
         .setup(|app| {
             let folder = app.path().app_data_dir()?;
@@ -297,6 +332,10 @@ pub fn run() {
             book_progress_reset,
             chapter_skipped_set,
             file_read,
+            starter_read,
+            catalog_cached,
+            catalog_cache,
+            link_open,
             folder_books,
             book_cover_from_file,
             file_reveal,

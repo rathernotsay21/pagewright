@@ -4,6 +4,17 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### 0.6.0: Free classics (test build)
+
+- Free classics (Ctrl+3, ⌘3 on a Mac) has a starter shelf of 30 classics and five papers that come with Pagewright: add any of them in one click, no connection needed. Hide the shelf if you don't want it.
+- Papers: the Bitcoin white paper, Vannevar Bush's _Science, the Endless Frontier_, Darwin and Wallace's 1858 paper, Einstein's _Relativity_ and _The Federalist Papers_.
+- Search Project Gutenberg's 75,000 free books by title or author, in any of 11 languages, with covers. Click Add to download a book into your library; books already on your shelf show Open instead.
+- Results come 25 at a time; scrolling to the end loads the next 25. Searches are remembered for a day, so repeating one costs nothing.
+- Book info names where a free book came from, with a link to its page.
+- Project Gutenberg's license text, transcriber's notes and title pages are left out of the typing text of any Gutenberg book, including ones you add yourself, and a part's name on a page of its own is typed with the chapter after it.
+- A big symbol in a PDF's formula is no longer taken for a chapter heading.
+- About lists where the free classics come from.
+
 ### 0.5.1: Shorter pages (test build)
 
 - Pages are shorter, so the page arrows show without scrolling: standard is about 900 characters (was 1,400), short about 500 (was 800) and long about 1,600 (was 2,500).

@@ -11,6 +11,8 @@ export interface BookSummary {
   readonly openedAt: number | null;
   /** The file it was imported from, when known. */
   readonly sourcePath: string | null;
+  /** The web page of a book downloaded from a free library (Project Gutenberg's page for it). */
+  readonly sourceUrl: string | null;
   /** Chapters and characters to type, skipped chapters left out. */
   readonly chapters: number;
   readonly characters: number;
@@ -34,6 +36,7 @@ export interface NewBook {
   readonly format: Format;
   readonly sourceName: string;
   readonly sourcePath: string | null;
+  readonly sourceUrl: string | null;
   readonly cover: Uint8Array | null;
   readonly coverType: string | null;
   readonly chapters: readonly NewChapter[];
@@ -54,6 +57,7 @@ export interface StoredBook {
   readonly format: Format;
   readonly sourceName: string;
   readonly sourcePath: string | null;
+  readonly sourceUrl: string | null;
   readonly addedAt: number;
   /** Where to pick up: a chapter and a character offset into its text. */
   readonly resumeChapter: number;
