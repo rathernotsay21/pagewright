@@ -28,3 +28,18 @@ export function cleanWords(words: readonly string[]): string[] {
   }
   return [...seen];
 }
+
+/** Time practiced in words: 45 sec, 14 min, 3 h 05 min. */
+export function formatMinutes(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 1) return `${String(Math.round(ms / 1000))} sec`;
+  if (minutes < 60) return `${String(minutes)} min`;
+  return `${String(Math.floor(minutes / 60))} h ${String(minutes % 60).padStart(2, '0')} min`;
+}
+
+const grouped = new Intl.NumberFormat('en-US');
+
+/** Whole numbers with thousands separators. */
+export function formatCount(count: number): string {
+  return grouped.format(Math.floor(count));
+}

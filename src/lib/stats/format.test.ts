@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { cleanWords, formatAccuracy, formatDuration, formatWpm } from './format';
+import {
+  cleanWords,
+  formatAccuracy,
+  formatCount,
+  formatDuration,
+  formatMinutes,
+  formatWpm,
+} from './format';
 
 describe('format', () => {
   it('rounds speed to whole words', () => {
@@ -26,5 +33,15 @@ describe('format', () => {
       'dear',
       'rabbit-hole',
     ]);
+  });
+
+  it('writes time practiced in minutes and hours', () => {
+    expect(formatMinutes(45_000)).toBe('45 sec');
+    expect(formatMinutes(14 * 60_000 + 59_000)).toBe('14 min');
+    expect(formatMinutes(185 * 60_000)).toBe('3 h 05 min');
+  });
+
+  it('groups thousands', () => {
+    expect(formatCount(1234567.8)).toBe('1,234,567');
   });
 });

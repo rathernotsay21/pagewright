@@ -8,7 +8,10 @@ import type {
   RecentPage,
   StoredBook,
 } from '../library/types';
+import type { KeyTotals } from '../engine/session';
 import { imageType } from '../library/covers';
+import { demoPractice } from '../stats/demo';
+import type { Earned, Tally, Typed, WeakSpots } from '../stats/types';
 import type { BookFile, OS, Outcome, Platform } from './types';
 
 interface MemoryBook {
@@ -25,6 +28,8 @@ interface MemoryBook {
 
 interface MemoryPage extends PageTyped {
   readonly bookId: number;
+  readonly characters: number;
+  readonly correct: number;
 }
 
 /** A browser File as a book file; browsers don't reveal where it lives. */
@@ -61,6 +66,8 @@ function pickFiles(accept = '.epub,.pdf,.txt', multiple = true): Promise<File[]>
 export interface MemoryPlatformOptions {
   readonly os: OS;
   readonly settings?: Readonly<Record<string, string>>;
+  /** Typing done before, for previews and tests of the statistics screen. */
+  readonly practice?: { readonly history: readonly Typed[]; readonly weak: WeakSpots };
 }
 
 /** Keeps everything in memory; used for browser previews and screen tests. */
@@ -70,6 +77,30 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
   const books: MemoryBook[] = [];
   const pages: MemoryPage[] = [];
   const drafts: (DraftSaved & { updatedAt: number })[] = [];
+  const runs: Typed[] = (options.practice?.history ?? []).filter((typed) => typed.kind !== 'page');
+  const earlierPages = (options.practice?.history ?? []).filter((typed) => typed.kind === 'page');
+  const keyTotals = new Map(options.practice?.weak.keys.map(([key, t]) => [key, { ...t }]));
+  const pairTotals = new Map(options.practice?.weak.pairs.map(([key, t]) => [key, { ...t }]));
+  const wordMisses = new Map(
+    options.practice?.weak.words.map(({ word, misses }) => [word, { misses, at: 0 }]),
+  );
+  const earned: Earned[] = [];
+  const addTotals = (into: Map<string, KeyTotals>, from: Tally['keys']) => {
+    for (const [key, totals] of from) {
+      const had = into.get(key);
+      into.set(
+        key,
+        had
+          ? {
+              attempts: had.attempts + totals.attempts,
+              misses: had.misses + totals.misses,
+              timedMs: had.timedMs + totals.timedMs,
+              timedAttempts: had.timedAttempts + totals.timedAttempts,
+            }
+          : { ...totals },
+      );
+    }
+  };
   const sameRange = (
     a: { bookId: number; chapter: number; start: number; end: number },
     b: { bookId: number; chapter: number; start: number; end: number },
@@ -203,6 +234,8 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
         wpm: page.wpm,
         accuracy: page.accuracy,
         mistakes: page.mistakes,
+        characters: page.characters,
+        correct: page.correct,
       });
       dropDrafts((draft) => !sameRange(draft, page));
       if (entry) {
@@ -310,6 +343,63 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
       return Promise.resolve(done);
     },
 
+    addTally: (tally) => {
+      addTotals(keyTotals, tally.keys);
+      addTotals(pairTotals, tally.pairs);
+      const at = now();
+      for (const word of tally.missedWords) {
+        wordMisses.set(word, { misses: (wordMisses.get(word)?.misses ?? 0) + 1, at });
+      }
+      return Promise.resolve(done);
+    },
+    weakSpots: () =>
+      ok<WeakSpots>({
+        keys: [...keyTotals].sort(([a], [b]) => (a < b ? -1 : 1)),
+        pairs: [...pairTotals].sort(([a], [b]) => (a < b ? -1 : 1)),
+        words: [...wordMisses]
+          .sort(([a, x], [b, y]) => y.misses - x.misses || y.at - x.at || (a < b ? -1 : 1))
+          .slice(0, 40)
+          .map(([word, { misses }]) => ({ word, misses })),
+      }),
+    addRun: (run) => {
+      runs.push({
+        kind: run.kind,
+        bookId: run.bookId,
+        detail: run.seconds,
+        finishedAt: now(),
+        activeMs: run.activeMs,
+        characters: run.characters,
+        correct: run.correct,
+        wpm: run.wpm,
+        accuracy: run.accuracy,
+      });
+      return Promise.resolve(done);
+    },
+    history: () =>
+      ok<Typed[]>(
+        [
+          ...earlierPages,
+          ...pages.map((page): Typed => ({
+            kind: 'page',
+            bookId: page.bookId,
+            detail: page.chapter,
+            finishedAt: page.finishedAt,
+            activeMs: page.activeMs,
+            characters: page.characters,
+            correct: page.correct,
+            wpm: page.wpm,
+            accuracy: page.accuracy,
+          })),
+          ...runs,
+        ].sort((a, b) => a.finishedAt - b.finishedAt),
+      ),
+    achievements: () => ok([...earned]),
+    earn: (id) => {
+      if (earned.some((entry) => entry.id === id)) return ok(false);
+      earned.push({ id, earnedAt: now() });
+      return ok(true);
+    },
+
     chooseBookFiles: async () => (await pickFiles()).map(fromBrowser),
     canChooseFolders: false,
     chooseFolder: () => Promise.resolve(undefined),
@@ -393,5 +483,7 @@ export function memoryOptionsFromLocation(
   if (theme !== null) settings['theme'] = JSON.stringify(theme);
   const length = params.get('length');
   if (length !== null) settings['pageLength'] = JSON.stringify(length);
-  return { os, settings };
+  // ?practice=demo fills in months of typing, to preview the statistics screen.
+  const practice = params.get('practice') === 'demo' ? demoPractice(Date.now()) : undefined;
+  return { os, settings, ...(practice ? { practice } : {}) };
 }

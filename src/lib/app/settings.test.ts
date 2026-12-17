@@ -40,6 +40,14 @@ describe('parseSettings', () => {
     ['a size out of range', { readingSize: '90' }, { ...defaultSettings, readingSize: 32 }],
     ['a size off the step', { readingSize: '23' }, { ...defaultSettings, readingSize: 24 }],
     ['the wrong type', { readingSize: '"22"' }, defaultSettings],
+    [
+      'a daily goal and test length',
+      { dailyGoal: '3', testLength: '120' },
+      { ...defaultSettings, dailyGoal: 3, testLength: 120 },
+    ],
+    ['a goal out of range', { dailyGoal: '99' }, { ...defaultSettings, dailyGoal: 20 }],
+    ['a fractional goal', { dailyGoal: '2.5' }, defaultSettings],
+    ['an unknown test length', { testLength: '45' }, defaultSettings],
   ])('reads %s', (_case, stored, expected) => {
     expect(parseSettings(stored)).toEqual(expected);
   });

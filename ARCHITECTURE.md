@@ -8,11 +8,11 @@ BUILD_BRIEF.md is the source of truth. This file records the choices the brief l
 - `src/lib/platform`: the only code that talks to Tauri. `types.ts` is the interface; `tauri.ts` is the app, `memory.ts` backs browser previews and screen tests.
 - `src/lib/ui`: design tokens, bundled fonts and small primitives.
 - `src/lib/engine`: the typing engine, plain TypeScript with no interface code: character matching, building a page from paragraphs, and `TypingSession`, which owns states, the clock and the numbers.
-- `src/lib/stats`: how numbers are shown.
+- `src/lib/stats`: how numbers are shown, and the Stats section's sums: history by day, streaks, bests, levels, achievements, weak spots, drills and test passages, all plain TypeScript, plus the hand-drawn SVG charts.
 - `src/lib/import`: the importers (EPUB, PDF, TXT), text clean-up and pagination, all plain TypeScript. `worker.ts` runs them in a Web Worker; `importer.ts` is the window's side of it.
 - `src/lib/library`: adding books (`add.ts`), the shelf's state (`shelf.svelte.ts`), the reading model (`reading.ts`), covers and the library's components.
 - `src/screens`: one component per section; `src/screens/typing` is the typing screen.
-- `src-tauri`: the window, the macOS menu (`menu.rs`), the SQLite file (`storage.rs`), books (`books.rs`) and reading files and folders from disk (`files.rs`).
+- `src-tauri`: the window, the macOS menu (`menu.rs`), the SQLite file (`storage.rs`), books (`books.rs`), practice totals (`stats.rs`) and reading files and folders from disk (`files.rs`).
 - `tests/screens`: Playwright tests against the dev server with the in-memory platform. Pictures land in `test-results/screens`; CI uploads them.
 
 ## Decisions
@@ -60,6 +60,13 @@ BUILD_BRIEF.md is the source of truth. This file records the choices the brief l
 - The webview's own right-click menu is turned off in `src/lib/ui/contextmenu.ts` (it offered browser items such as Save image as); search and text boxes keep it for cut, copy and paste. Books get their own menu (`BookMenu.svelte`).
 - Show file in folder runs the system's own tool instead of adding the opener plugin: `open -R` on a Mac, and on Linux the freedesktop `FileManager1.ShowItems` call through `gdbus` (COSMIC Files, Nautilus and Dolphin select the file), falling back to `xdg-open` on the folder.
 - Changed covers are read in Rust, checked by their first bytes (JPEG, PNG, GIF or WebP, up to 20 MB) and stored in the book's row like imported covers.
+- Statistics are worked out in the interface from the raw history (finished pages and runs, each with its time), so days, streaks and the calendar follow the computer's local time, and a change of time zone never rewrites the past.
+- Only book pages count toward the daily goal; tests and drills count toward time and speed but not the streak. Today stays open: a streak counts from yesterday until today's goal is met.
+- Weak spots are running totals (`key_stats`, `pair_stats`, `word_stats`) added after each page or run, so they cost nothing to show and need no per-keystroke log. A key needs 20 tries before it is colored; letter pairs need 10.
+- The level comes from all correct characters: level n starts at 2,000 × (n − 1)², so early levels come quickly and later ones take longer.
+- Achievements are checked after each page, test, drill and at launch; the database keeps when each was earned, and the note shows once. It appears on the results card that earned it or on a section, never while a page is being typed.
+- A typing test is a passage from a random book (weighted by chapter length, skipping skipped chapters), long enough for a fast typist at that length; the sample is used when the library is empty. The clock starts on the first key and never pauses for idling.
+- Charts are SVG drawn by hand in Svelte, so no chart library is added.
 - The app icon is a first version (open book with a caret); Phase 7 refines it on Apple's icon template.
 
 ## Dependencies

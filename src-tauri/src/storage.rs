@@ -87,6 +87,44 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (book_id, chapter, start, end)
     ) STRICT;
     CREATE INDEX page_drafts_updated ON page_drafts (updated_at);",
+    // Statistics: timed tests and drills, running totals per key, letter pair and missed word,
+    // and the achievements earned (each announced once).
+    "CREATE TABLE runs (
+        id INTEGER PRIMARY KEY,
+        kind TEXT NOT NULL,
+        seconds INTEGER NOT NULL,
+        book_id INTEGER REFERENCES books (id) ON DELETE SET NULL,
+        finished_at INTEGER NOT NULL,
+        active_ms INTEGER NOT NULL,
+        characters INTEGER NOT NULL,
+        correct INTEGER NOT NULL,
+        keystrokes INTEGER NOT NULL,
+        mistakes INTEGER NOT NULL,
+        wpm REAL NOT NULL,
+        raw_wpm REAL NOT NULL,
+        accuracy REAL NOT NULL
+    ) STRICT;
+    CREATE INDEX runs_finished ON runs (finished_at);
+    CREATE TABLE key_stats (
+        key TEXT PRIMARY KEY NOT NULL,
+        attempts INTEGER NOT NULL,
+        misses INTEGER NOT NULL,
+        timed_ms REAL NOT NULL,
+        timed_attempts INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE pair_stats (
+        key TEXT PRIMARY KEY NOT NULL,
+        attempts INTEGER NOT NULL,
+        misses INTEGER NOT NULL,
+        timed_ms REAL NOT NULL,
+        timed_attempts INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE word_stats (
+        word TEXT PRIMARY KEY NOT NULL,
+        misses INTEGER NOT NULL,
+        last_missed_at INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE achievements (id TEXT PRIMARY KEY NOT NULL, earned_at INTEGER NOT NULL) STRICT;",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

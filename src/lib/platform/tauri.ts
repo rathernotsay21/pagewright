@@ -13,6 +13,7 @@ import type {
   RecentPage,
   StoredBook,
 } from '../library/types';
+import type { Earned, Typed, WeakSpots } from '../stats/types';
 import type { BookFile, FileProblem, OS, Outcome, Platform, StorageError } from './types';
 
 interface AppInfo {
@@ -149,6 +150,13 @@ export async function createTauriPlatform(): Promise<Platform> {
     resetProgress: (bookId) => call<null>('book_progress_reset', { bookId }),
     setChapterSkipped: (bookId, chapter, skipped, progress) =>
       call<null>('chapter_skipped_set', { bookId, chapter, skipped, progress }),
+
+    addTally: (tally) => call<null>('stats_tally_add', { tally }),
+    weakSpots: () => call<WeakSpots>('stats_weak_spots', {}),
+    addRun: (run) => call<null>('stats_run_add', { run }),
+    history: () => call<Typed[]>('stats_history', {}),
+    achievements: () => call<Earned[]>('achievements_list', {}),
+    earn: (id) => call<boolean>('achievement_earn', { id }),
 
     chooseBookFiles: async () => {
       const chosen = await open({

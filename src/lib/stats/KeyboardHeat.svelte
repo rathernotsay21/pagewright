@@ -1,0 +1,107 @@
+<script lang="ts">
+  import { formatCount } from './format';
+  import { fewestAttempts, keyboardRows, type KeyHeat } from './weak';
+
+  interface Props {
+    heat: ReadonlyMap<string, KeyHeat>;
+  }
+
+  let { heat }: Props = $props();
+
+  /** The worst key sets the top of the scale, so differences show even when all are good. */
+  const worst = $derived(Math.max(0.05, ...[...heat.values()].map((key) => key.missRate ?? 0)));
+
+  function shade(key: KeyHeat | undefined): string | undefined {
+    if (key?.missRate === undefined) return undefined;
+    const share = Math.round((key.missRate / worst) * 85);
+    return `color-mix(in srgb, var(--color-error) ${String(share)}%, var(--color-surface))`;
+  }
+
+  function describe(name: string, key: KeyHeat | undefined): string {
+    const label = name === 'space' ? 'Space' : name;
+    if (!key || key.missRate === undefined) {
+      return `${label}: fewer than ${String(fewestAttempts)} presses so far`;
+    }
+    const percent = (key.missRate * 100).toFixed(1);
+    return `${label}: ${percent}% missed (${formatCount(key.misses)} of ${formatCount(key.attempts)} presses)`;
+  }
+</script>
+
+<div class="keyboard" role="img" aria-label="Keyboard shaded by how often each key is missed">
+  {#each keyboardRows as row, index (index)}
+    <div class="row" style:padding-left="{[0, 0.75, 1.1, 1.6, 4][index] ?? 0}em">
+      {#each row as name (name)}
+        {@const key = heat.get(name)}
+        <span
+          class="key"
+          class:space={name === 'space'}
+          class:unknown={key?.missRate === undefined}
+          style:background={shade(key)}
+          title={describe(name, key)}
+        >
+          {name === 'space' ? '' : name}
+        </span>
+      {/each}
+    </div>
+  {/each}
+  <p class="scale">
+    <span>Fewer misses</span>
+    <span class="ramp" aria-hidden="true"></span>
+    <span>More</span>
+  </p>
+</div>
+
+<style>
+  .keyboard {
+    display: grid;
+    gap: 4px;
+    font-size: var(--text-sm);
+  }
+
+  .row {
+    display: flex;
+    gap: 4px;
+  }
+
+  .key {
+    display: grid;
+    place-items: center;
+    width: 2.2em;
+    height: 2.2em;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    box-shadow: inset 0 0 0 1px var(--color-line);
+    color: var(--color-ink);
+    text-transform: uppercase;
+  }
+
+  .key.unknown {
+    background: var(--color-surface-sunken);
+    color: var(--color-text-secondary);
+  }
+
+  .key.space {
+    width: 14em;
+  }
+
+  .scale {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: var(--space-2) 0 0;
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+  }
+
+  .ramp {
+    width: 80px;
+    height: 8px;
+    border-radius: 4px;
+    background: linear-gradient(
+      to right,
+      var(--color-surface),
+      color-mix(in srgb, var(--color-error) 85%, var(--color-surface))
+    );
+    box-shadow: inset 0 0 0 1px var(--color-line);
+  }
+</style>

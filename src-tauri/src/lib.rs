@@ -1,6 +1,7 @@
 mod books;
 mod files;
 mod progress;
+mod stats;
 mod storage;
 
 #[cfg(target_os = "macos")]
@@ -18,6 +19,7 @@ use tauri_plugin_window_state::StateFlags;
 use books::{Added, BookSummary, NewBook, StoredBook};
 use files::{FileError, Opened};
 use progress::{Draft, DraftSaved, PageFinished, PageTyped, RecentPage};
+use stats::{Earned, RunFinished, Tally, Typed, WeakSpots};
 use storage::{StorageError, Store};
 
 #[derive(Serialize)]
@@ -91,6 +93,36 @@ fn book_restore(store: State<'_, Store>, id: i64) -> Result<(), StorageError> {
 #[tauri::command]
 fn book_opened(store: State<'_, Store>, id: i64) -> Result<(), StorageError> {
     store.mark_opened(id, now())
+}
+
+#[tauri::command]
+fn stats_tally_add(store: State<'_, Store>, tally: Tally) -> Result<(), StorageError> {
+    store.add_tally(&tally, now())
+}
+
+#[tauri::command]
+fn stats_weak_spots(store: State<'_, Store>) -> Result<WeakSpots, StorageError> {
+    store.weak_spots()
+}
+
+#[tauri::command]
+fn stats_run_add(store: State<'_, Store>, run: RunFinished) -> Result<(), StorageError> {
+    store.add_run(&run, now())
+}
+
+#[tauri::command]
+fn stats_history(store: State<'_, Store>) -> Result<Vec<Typed>, StorageError> {
+    store.history()
+}
+
+#[tauri::command]
+fn achievements_list(store: State<'_, Store>) -> Result<Vec<Earned>, StorageError> {
+    store.achievements()
+}
+
+#[tauri::command]
+fn achievement_earn(store: State<'_, Store>, id: String) -> Result<bool, StorageError> {
+    store.earn(&id, now())
 }
 
 #[tauri::command]
@@ -268,6 +300,12 @@ pub fn run() {
             folder_books,
             book_cover_from_file,
             file_reveal,
+            stats_tally_add,
+            stats_weak_spots,
+            stats_run_add,
+            stats_history,
+            achievements_list,
+            achievement_earn,
             opened_files_take
         ]);
 

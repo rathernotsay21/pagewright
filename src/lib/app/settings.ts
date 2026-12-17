@@ -15,6 +15,9 @@ export const mistakeDisplays = ['typed', 'expected'] as const;
 export type MistakeDisplay = (typeof mistakeDisplays)[number];
 export const idleSeconds = [3, 5, 10] as const;
 export const pageLengths = ['short', 'standard', 'long'] as const satisfies readonly PageLength[];
+export const dailyGoals = { min: 1, max: 20 } as const;
+export const testLengths = [30, 60, 120, 300] as const;
+export type TestLength = (typeof testLengths)[number];
 
 export const readingFonts = {
   'instrument-sans': { label: 'Instrument Sans', family: "'Instrument Sans'" },
@@ -50,6 +53,10 @@ export interface Settings {
   readonly libraryFolders: readonly string[];
   /** Files in library folders that couldn't be added, so each launch doesn't report them again. */
   readonly refusedFiles: readonly string[];
+  /** Book pages a day that keep the streak going. */
+  readonly dailyGoal: number;
+  /** The typing test's length, in seconds. */
+  readonly testLength: TestLength;
 }
 
 export const readingSizes = { min: 16, max: 32, step: 2, initial: 22 } as const;
@@ -73,6 +80,8 @@ export const defaultSettings: Settings = {
   pageLength: 'standard',
   libraryFolders: [],
   refusedFiles: [],
+  dailyGoal: 1,
+  testLength: 60,
 };
 
 export type SettingKey = keyof Settings;
@@ -110,6 +119,11 @@ const readers: { readonly [K in SettingKey]: Reader<Settings[K]> } = {
   pageLength: oneOf(pageLengths),
   libraryFolders: paths,
   refusedFiles: paths,
+  dailyGoal: (value) =>
+    typeof value === 'number' && Number.isInteger(value)
+      ? Math.min(dailyGoals.max, Math.max(dailyGoals.min, value))
+      : undefined,
+  testLength: oneOf(testLengths),
 };
 
 function read<K extends SettingKey>(key: K, stored: Readonly<Record<string, string>>): Settings[K] {
@@ -137,6 +151,8 @@ export function parseSettings(stored: Readonly<Record<string, string>>): Setting
     pageLength: read('pageLength', stored),
     libraryFolders: read('libraryFolders', stored),
     refusedFiles: read('refusedFiles', stored),
+    dailyGoal: read('dailyGoal', stored),
+    testLength: read('testLength', stored),
   };
 }
 

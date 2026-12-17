@@ -4,6 +4,17 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### 0.5.0: Stats and motivation (test build)
+
+- A Stats section (Ctrl+5, ⌘5 on a Mac): words typed, pages, tests, time practiced, current and best streak, and your level.
+- Speed and accuracy charts for the last 90 days, with a 7-day average line, and a year calendar of the days you practiced.
+- Personal bests overall, per test length and per book.
+- Weak spots: a keyboard colored by how often each key is missed, the slowest letter pairs and the most-missed words. Practice weak words builds a one-minute drill from those words and words in your own books.
+- A daily goal (one page unless you change it) keeps the streak going. Days follow your computer's clock.
+- Ten achievements with their own badges. Each is announced once, in a small note in the corner, never while you're typing a page.
+- Typing test: 30 seconds, 1, 2 or 5 minutes on a random passage from your books, with the same results card and a history chart for each length.
+- Click a missed word on any results card to practice it.
+
 ### 0.4.1: Book menu (test build)
 
 - Right-click a book (or press the menu key or Shift+F10 on it) for its own menu: Continue or Start typing, Reset progress (asks first), Show file in folder, Change cover and Remove from library.

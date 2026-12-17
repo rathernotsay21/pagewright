@@ -2,7 +2,7 @@
 
 Typing practice from the books you love. Drop in any DRM-free EPUB, PDF or TXT book and retype it page by page, with live speed and accuracy. Works offline, needs no account, and keeps every book on your computer.
 
-Pagewright is being built in phases (see BUILD_BRIEF.md). Phase 4 adds book pages and progress: Pagewright remembers what you've typed in each book and where to pick up. Statistics and the starter shelf arrive in the next phases.
+Pagewright is being built in phases (see BUILD_BRIEF.md). Phase 5 adds statistics, a daily goal, achievements and a typing test. The starter shelf arrives in the next phase.
 
 ## Adding books
 
@@ -18,6 +18,12 @@ Pagewright reads EPUB (2 and 3), PDF with real text, and TXT. It can't read book
 Click a cover to open the book's page. **Continue** picks up where you left off; click a chapter to start at its first untyped page, or open its page squares to jump anywhere. **Skip** leaves a chapter out of your progress. Every letter you type is saved, so you can stop mid-page, quit, and pick up at the same letter.
 
 Right-click a book (or press the menu key or Shift+F10 on it) to continue or start typing, reset its progress, show its file in the file manager, change its cover, or remove it from the library.
+
+## Stats and tests
+
+**Stats** (Ctrl+5, ⌘5 on a Mac) shows your totals, streak and level, speed and accuracy over time, a calendar of practice days, personal bests, your weak keys, letter pairs and words, and your achievements. Set a daily goal in pages there; meeting it keeps your streak. **Practice weak words** makes a one-minute drill from the words you miss most.
+
+**Typing test** times you for 30 seconds, 1, 2 or 5 minutes on a random passage from your books. On any results card, click a missed word to practice it.
 
 ## Install a test build
 
