@@ -12,6 +12,8 @@ Test builds come from the Release workflow on GitHub (Actions › Release › th
 
 **Mac (macOS 13 or later):** download `pagewright-macos-dmg`, unzip it, open the DMG and drag Pagewright to Applications. Test builds aren't signed by Apple yet, so the first time: open Pagewright once, then go to System Settings › Privacy & Security and click Open Anyway.
 
+A newer test build installs over an older one; your settings and library are kept.
+
 ## Build from source
 
 Requirements: Node 22, Rust (stable), and on Linux Tauri's prerequisites:
@@ -48,4 +50,6 @@ Pagewright makes no network requests. The open backup format will be documented 
 
 ## Credits
 
-Fonts: Instrument Sans, Literata, Newsreader, iA Writer Quattro and JetBrains Mono, each under the SIL Open Font License (texts in `public/licenses`).
+Fonts: Instrument Sans, Literata, Newsreader, iA Writer Quattro, JetBrains Mono and OpenDyslexic, each under the SIL Open Font License (texts in `public/licenses`).
+
+Sample text: the opening of Alice's Adventures in Wonderland by Lewis Carroll (1865), public domain.
