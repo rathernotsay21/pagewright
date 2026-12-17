@@ -100,4 +100,30 @@ export interface RecentPage {
   readonly activeMs: number;
   readonly wpm: number;
   readonly accuracy: number;
+  /** False for a page still being typed. */
+  readonly finished: boolean;
+}
+
+/** A page part-way typed, saved after each keystroke (src-tauri/src/progress.rs DraftSaved). */
+export interface DraftSaved {
+  readonly bookId: number;
+  readonly chapter: number;
+  readonly start: number;
+  readonly end: number;
+  /** Characters typed so far. */
+  readonly typed: number;
+  readonly activeMs: number;
+  readonly wpm: number;
+  readonly accuracy: number;
+  /** A JSON SessionSnapshot. */
+  readonly state: string;
+}
+
+export interface Draft {
+  readonly chapter: number;
+  readonly start: number;
+  readonly end: number;
+  readonly updatedAt: number;
+  readonly typed: number;
+  readonly state: string;
 }

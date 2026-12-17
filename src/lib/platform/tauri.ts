@@ -5,7 +5,14 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open } from '@tauri-apps/plugin-dialog';
 import { isCommand } from '../app/commands';
 import { formatOf } from '../import/book';
-import type { Added, BookSummary, PageTyped, RecentPage, StoredBook } from '../library/types';
+import type {
+  Added,
+  BookSummary,
+  Draft,
+  PageTyped,
+  RecentPage,
+  StoredBook,
+} from '../library/types';
 import type { BookFile, FileProblem, OS, Outcome, Platform, StorageError } from './types';
 
 interface AppInfo {
@@ -131,6 +138,10 @@ export async function createTauriPlatform(): Promise<Platform> {
     finishPage: (page) => call<null>('page_finished', { page }),
     pagesTyped: (bookId) => call<PageTyped[]>('pages_typed', { bookId }),
     recentPages: (limit) => call<RecentPage[]>('pages_recent', { limit }),
+    saveDraft: (draft) => call<null>('page_draft_save', { draft }),
+    drafts: (bookId) => call<Draft[]>('page_drafts', { bookId }),
+    clearDraft: (bookId, chapter, start, end) =>
+      call<null>('page_draft_clear', { bookId, chapter, start, end }),
     setResume: (bookId, chapter, offset) =>
       call<null>('book_resume_set', { bookId, chapter, offset }),
     resetProgress: (bookId) => call<null>('book_progress_reset', { bookId }),

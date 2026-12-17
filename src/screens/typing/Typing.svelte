@@ -3,7 +3,12 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { untrack } from 'svelte';
   import { buildPage, wordTexts, type PageSource } from '../../lib/engine/page';
-  import { TypingSession, type InputResult, type Numbers } from '../../lib/engine/session';
+  import {
+    TypingSession,
+    type InputResult,
+    type Numbers,
+    type SessionSnapshot,
+  } from '../../lib/engine/session';
   import type { SettingKey, Settings } from '../../lib/app/settings';
   import IconButton from '../../lib/ui/IconButton.svelte';
   import { cleanWords } from '../../lib/stats/format';
@@ -31,6 +36,10 @@
     average?: { wpm: number; accuracy: number } | undefined;
     /** Called once when the page is finished. */
     oncomplete?: (numbers: Numbers, characters: number) => void;
+    /** The page as left part-way last time, to carry on from. */
+    saved?: SessionSnapshot | undefined;
+    /** Called after each change to a page not yet finished, so it can be saved. */
+    onprogress?: (snapshot: SessionSnapshot, numbers: Numbers) => void;
   }
 
   let {
@@ -48,22 +57,30 @@
     exitTo = 'library',
     average,
     oncomplete,
+    saved,
+    onprogress,
   }: Props = $props();
 
   // Compared against the average from before this page, not one that already counts it.
   const before = untrack(() => average);
 
-  function create(): TypingSession {
-    return new TypingSession(buildPage(source, { skipPunctuation: settings.skipPunctuation }), {
-      errorMode: settings.errorMode,
-      breakKey: settings.breakKey,
-      idleMs: settings.idleSeconds * 1000,
-      ignoreAccents: settings.ignoreAccents,
-      ignoreCase: settings.ignoreCase,
-    });
+  function create(from?: SessionSnapshot): TypingSession {
+    const created = new TypingSession(
+      buildPage(source, { skipPunctuation: settings.skipPunctuation }),
+      {
+        errorMode: settings.errorMode,
+        breakKey: settings.breakKey,
+        idleMs: settings.idleSeconds * 1000,
+        ignoreAccents: settings.ignoreAccents,
+        ignoreCase: settings.ignoreCase,
+      },
+    );
+    if (from) created.restore(from);
+    return created;
   }
 
-  let session = $state.raw(create());
+  // A page left part-way opens where it was left, with the clock stopped until the next key.
+  let session = $state.raw(create(untrack(() => saved)));
   let phase: 'typing' | 'paused' | 'results' = $state('typing');
   let live: Numbers = $state(untrack(() => session.numbers(0)));
   let idle = $state(false);
@@ -111,6 +128,10 @@
     dim = true;
     settingsOpen = false;
     if (result.kind !== 'typed') return;
+    if (!result.finished) {
+      const now = performance.now();
+      onprogress?.(session.snapshot(now), session.numbers(now));
+    }
     if (result.finished) {
       refresh();
       phase = 'results';

@@ -2,7 +2,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import type { BookFile, Platform } from '../platform/types';
 import { addFile, type AddOutcome, type Reader } from './add';
 import { imageType } from './covers';
-import type { BookSummary, PageTyped, StoredBook } from './types';
+import type { BookSummary, Draft, PageTyped, StoredBook } from './types';
 
 export interface ImportProgress {
   readonly total: number;
@@ -14,6 +14,13 @@ export interface ImportProgress {
 export interface Removed {
   readonly id: number;
   readonly title: string;
+}
+
+/** A book with its progress: finished pages and pages part-way typed. */
+export interface Loaded {
+  readonly book: StoredBook;
+  readonly typed: PageTyped[];
+  readonly drafts: Draft[];
 }
 
 /** How long Undo stays on screen after a book is removed. */
@@ -166,10 +173,11 @@ export class Shelf {
   }
 
   /** Loads a book and its typed pages without changing the shelf's order. */
-  async load(id: number): Promise<{ book: StoredBook; typed: PageTyped[] } | undefined> {
-    const [loaded, typed] = await Promise.all([
+  async load(id: number): Promise<Loaded | undefined> {
+    const [loaded, typed, drafts] = await Promise.all([
       this.#platform.loadBook(id),
       this.#platform.pagesTyped(id),
+      this.#platform.drafts(id),
     ]);
     if (!loaded.ok || !loaded.value) {
       this.problem = loaded.ok
@@ -178,11 +186,15 @@ export class Shelf {
       return undefined;
     }
     if (!typed.ok) this.problem = `Pagewright couldn’t read your progress: ${typed.error.message}`;
-    return { book: loaded.value, typed: typed.ok ? typed.value : [] };
+    return {
+      book: loaded.value,
+      typed: typed.ok ? typed.value : [],
+      drafts: drafts.ok ? drafts.value : [],
+    };
   }
 
   /** Loads a book and moves it to the front of the shelf. */
-  async open(id: number): Promise<{ book: StoredBook; typed: PageTyped[] } | undefined> {
+  async open(id: number): Promise<Loaded | undefined> {
     const loaded = await this.load(id);
     if (!loaded) return undefined;
     await this.#platform.markBookOpened(id);

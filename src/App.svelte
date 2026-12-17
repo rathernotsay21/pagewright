@@ -31,9 +31,9 @@
     typedSpans,
   } from './lib/library/progress';
   import { readingPages, samePlace } from './lib/library/reading';
-  import { Shelf } from './lib/library/shelf.svelte';
-  import type { PageTyped, RecentPage, StoredBook } from './lib/library/types';
-  import type { Numbers } from './lib/engine/session';
+  import { Shelf, type Loaded } from './lib/library/shelf.svelte';
+  import type { Draft, DraftSaved, PageTyped, RecentPage, StoredBook } from './lib/library/types';
+  import type { Numbers, SessionSnapshot } from './lib/engine/session';
   import type { BookFile } from './lib/platform/types';
 
   interface Props {
@@ -91,6 +91,19 @@
     current ? nextUntyped(pagesDone(current.book.chapters, spans, bookPages), resumePage) : 1,
   );
   let recent: RecentPage[] | undefined = $state.raw();
+  /**
+   * Pages of the current book typed part-way, by range. Plain, not reactive: it changes with
+   * every keystroke, and only a page's first showing and the book page read it.
+   */
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- deliberately not reactive, see above.
+  let drafts = new Map<string, Draft>();
+  /** The drafts as the book page last saw them. */
+  let draftList: readonly Draft[] = $state.raw([]);
+  const rangeKey = (range: { chapter: number; start: number; end: number }) =>
+    `${String(range.chapter)}:${String(range.start)}:${String(range.end)}`;
+  /** Saves go one at a time, in order; a save waiting its turn is replaced by a newer one. */
+  let writes: Promise<unknown> = Promise.resolve();
+  let waitingDraft: DraftSaved | undefined;
   let fullscreen = $state(false);
   let dialog: 'none' | 'about' | 'shortcuts' | 'folders' = $state('none');
   let dropping = $state(false);
@@ -176,7 +189,9 @@
     if (refused.length > 0) await update('refusedFiles', [...settings.refusedFiles, ...refused]);
   }
 
-  function currentOf(loaded: { book: StoredBook; typed: PageTyped[] }): Current {
+  function currentOf(loaded: Loaded): Current {
+    drafts = new Map(loaded.drafts.map((draft) => [rangeKey(draft), draft]));
+    draftList = loaded.drafts;
     return {
       book: loaded.book,
       typed: loaded.typed,
@@ -185,7 +200,7 @@
   }
 
   /** Makes a book loaded at launch the current one, unless another was opened meanwhile. */
-  function adopt(loaded: { book: StoredBook; typed: PageTyped[] } | undefined) {
+  function adopt(loaded: Loaded | undefined) {
     if (loaded && !current) current = currentOf(loaded);
   }
 
@@ -195,7 +210,7 @@
     if (!loaded) return;
     current = currentOf(loaded);
     if (typing) typePage(continuePage);
-    else view = { kind: 'book' };
+    else showBook();
   }
 
   function openSample() {
@@ -237,7 +252,8 @@
     const { chapters } = current.book;
     const progress = bookProgress(chapters, typedSpans(chapters, typed)).fraction;
     current = { ...current, typed, resume: { chapter: next.chapterIndex, offset: next.start } };
-    const saved = await platform.finishPage({
+    drafts.delete(rangeKey({ chapter: page.chapterIndex, start: page.start, end: page.end }));
+    const finished = {
       bookId: current.book.id,
       chapter: page.chapterIndex,
       start: page.start,
@@ -253,9 +269,69 @@
       progress,
       resumeChapter: next.chapterIndex,
       resumeOffset: next.start,
-    });
+    };
+    // After any save of this page still waiting, so the finished page clears its draft.
+    const saving = writes.then(() => platform.finishPage(finished));
+    writes = saving;
+    const saved = await saving;
     if (!saved.ok) notice = `Pagewright couldn’t save that page: ${saved.error.message}`;
     void shelf.refresh();
+  }
+
+  /** Keeps a page part-way typed, so it reopens at the same letter. */
+  function saveDraft(snapshot: SessionSnapshot, numbers: Numbers) {
+    if (!current || view.kind !== 'typing' || view.sample) return;
+    const page = bookPages[view.page - 1];
+    if (!page) return;
+    const range = { chapter: page.chapterIndex, start: page.start, end: page.end };
+    const state = JSON.stringify(snapshot);
+    const typed = snapshot.cursor;
+    drafts.set(rangeKey(range), { ...range, updatedAt: Date.now(), typed, state });
+    const waiting = waitingDraft !== undefined;
+    waitingDraft = {
+      bookId: current.book.id,
+      ...range,
+      typed,
+      activeMs: Math.round(numbers.activeMs),
+      wpm: numbers.wpm,
+      accuracy: numbers.accuracy,
+      state,
+    };
+    if (waiting) return;
+    writes = writes.then(async () => {
+      const next = waitingDraft;
+      waitingDraft = undefined;
+      if (!next) return;
+      const saved = await platform.saveDraft(next);
+      if (!saved.ok) notice = `Pagewright couldn’t save your typing: ${saved.error.message}`;
+    });
+  }
+
+  /** The saved state of a page typed part-way, if there is one and it still reads. */
+  function draftOf(page: { chapterIndex: number; start: number; end: number }) {
+    const draft = drafts.get(
+      rangeKey({ chapter: page.chapterIndex, start: page.start, end: page.end }),
+    );
+    if (!draft) return undefined;
+    try {
+      return JSON.parse(draft.state) as SessionSnapshot;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Restarting a page forgets what was typed on it. */
+  function restartPage() {
+    if (view.kind !== 'typing') return;
+    const page = pages[view.page - 1];
+    if (!view.sample && current && page) {
+      const range = { chapter: page.chapterIndex, start: page.start, end: page.end };
+      if (drafts.delete(rangeKey(range))) {
+        const id = current.book.id;
+        writes = writes.then(() => platform.clearDraft(id, range.chapter, range.start, range.end));
+      }
+    }
+    view = { ...view, attempt: view.attempt + 1 };
   }
 
   async function skipChapter(chapter: number, skipped: boolean) {
@@ -274,7 +350,11 @@
     if (!current) return;
     const id = current.book.id;
     current = { ...current, typed: [], resume: { chapter: 0, offset: 0 } };
-    const saved = await platform.resetProgress(id);
+    drafts = new Map();
+    draftList = [];
+    const resetting = writes.then(() => platform.resetProgress(id));
+    writes = resetting;
+    const saved = await resetting;
     if (!saved.ok) notice = `Pagewright couldn’t reset the book: ${saved.error.message}`;
     void shelf.refresh();
   }
@@ -336,8 +416,13 @@
   }
 
   function leaveTyping() {
-    if (view.kind === 'typing' && !view.sample && current) view = { kind: 'book' };
+    if (view.kind === 'typing' && !view.sample && current) showBook();
     else showSection('library');
+  }
+
+  function showBook() {
+    draftList = [...drafts.values()];
+    view = { kind: 'book' };
   }
 
   async function update<K extends SettingKey>(key: K, value: Settings[K]) {
@@ -397,7 +482,7 @@
         if (view.kind === 'typing') showPage(view.page + 1);
         break;
       case 'restart-page':
-        if (view.kind === 'typing') view = { ...view, attempt: view.attempt + 1 };
+        restartPage();
         break;
       case 'show-shortcuts':
         dialog = 'shortcuts';
@@ -464,6 +549,8 @@
             average={view.sample || !current ? undefined : averageOf(current.typed)}
             oncomplete={(numbers: Numbers, characters: number) =>
               void finishPage(numbers, characters)}
+            saved={view.sample ? undefined : draftOf(page)}
+            onprogress={saveDraft}
           />
         {/key}
       {/if}
@@ -473,6 +560,7 @@
         cover={shelf.covers.get(current.book.id)}
         pages={bookPages}
         typed={current.typed}
+        drafts={draftList}
         current={resumePage}
         onpage={typePage}
         onskip={(chapter: number, skipped: boolean) => void skipChapter(chapter, skipped)}

@@ -14,7 +14,7 @@
     typedSpans,
   } from '../lib/library/progress';
   import type { ReadingPage } from '../lib/library/reading';
-  import type { PageTyped, StoredBook } from '../lib/library/types';
+  import type { Draft, PageTyped, StoredBook } from '../lib/library/types';
   import { formatAccuracy, formatWpm } from '../lib/stats/format';
   import Dialog from '../lib/ui/Dialog.svelte';
 
@@ -23,6 +23,8 @@
     cover: string | undefined;
     pages: readonly ReadingPage[];
     typed: readonly PageTyped[];
+    /** Pages typed part-way. */
+    drafts?: readonly Draft[];
     /** The page (1-based) to pick up from. */
     current: number;
     onpage: (page: number) => void;
@@ -31,12 +33,36 @@
     onback: () => void;
   }
 
-  let { book, cover, pages, typed, current, onpage, onskip, onreset, onback }: Props = $props();
+  let {
+    book,
+    cover,
+    pages,
+    typed,
+    drafts = [],
+    current,
+    onpage,
+    onskip,
+    onreset,
+    onback,
+  }: Props = $props();
 
   const spans = $derived(typedSpans(book.chapters, typed));
   const progress = $derived(bookProgress(book.chapters, spans));
   const done = $derived(pagesDone(book.chapters, spans, pages));
   const average = $derived(averageOf(typed));
+  /** Pages (1-based) typed part-way. */
+  const started = $derived.by(() => {
+    const ranges = new Set(
+      drafts.map((d) => `${String(d.chapter)}:${String(d.start)}:${String(d.end)}`),
+    );
+    return new Set(
+      pages.flatMap((page, index) =>
+        ranges.has(`${String(page.chapterIndex)}:${String(page.start)}:${String(page.end)}`)
+          ? [index + 1]
+          : [],
+      ),
+    );
+  });
   const percent = $derived(percentOf(progress.fraction));
   const pagesTyped = $derived(done.filter(Boolean).length);
   const included = $derived(book.chapters.filter((chapter) => !chapter.skipped).length);
@@ -148,13 +174,13 @@
             onpage(resume);
           }}
         >
-          {pagesTyped === 0 ? 'Start typing' : 'Continue'}
+          {pagesTyped === 0 && started.size === 0 ? 'Start typing' : 'Continue'}
           <span class="where">Page {resume}</span>
         </button>
         <button
           type="button"
           class="secondary"
-          disabled={typed.length === 0}
+          disabled={typed.length === 0 && started.size === 0}
           onclick={() => (dialog = 'reset')}
         >
           <RotateCcw size={15} aria-hidden="true" /> Reset progress
@@ -230,7 +256,8 @@
                   <button
                     type="button"
                     class={state}
-                    aria-label={`Page ${String(page)}${state === 'done' ? ', typed' : state === 'current' ? ', current' : ''}`}
+                    class:started={started.has(page) && !done[page - 1]}
+                    aria-label={`Page ${String(page)}${state === 'done' ? ', typed' : state === 'current' ? ', current' : ''}${started.has(page) && !done[page - 1] ? ', started' : ''}`}
                     aria-current={state === 'current' ? 'page' : undefined}
                     onclick={() => {
                       onpage(page);
@@ -586,6 +613,15 @@
     box-shadow: inset 0 0 0 2px var(--color-accent);
     color: var(--color-accent);
     font-weight: 600;
+  }
+
+  /* A page typed part-way: its lower half is filled in. */
+  .grid .started {
+    background: linear-gradient(
+      to top,
+      var(--color-accent-soft) 50%,
+      var(--color-surface-sunken) 50%
+    );
   }
 
   .grid button:hover {

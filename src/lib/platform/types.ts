@@ -2,6 +2,8 @@ import type { Command } from '../app/commands';
 import type {
   Added,
   BookSummary,
+  Draft,
+  DraftSaved,
   NewBook,
   PageFinished,
   PageTyped,
@@ -72,8 +74,13 @@ export interface Platform {
   finishPage(page: PageFinished): Promise<Outcome<null>>;
   /** Pages finished since the book's progress was last reset, oldest first. */
   pagesTyped(bookId: number): Promise<Outcome<PageTyped[]>>;
-  /** The latest finished pages across the shelf, newest first. */
+  /** The latest pages typed across the shelf, finished or not, newest first. */
   recentPages(limit: number): Promise<Outcome<RecentPage[]>>;
+  /** Saves a page part-way typed (one per page range) and makes it the place to pick up. */
+  saveDraft(draft: DraftSaved): Promise<Outcome<null>>;
+  /** A book's pages part-way typed, newest first. */
+  drafts(bookId: number): Promise<Outcome<Draft[]>>;
+  clearDraft(bookId: number, chapter: number, start: number, end: number): Promise<Outcome<null>>;
   setResume(bookId: number, chapter: number, offset: number): Promise<Outcome<null>>;
   /** Starts a book over; its finished pages stay in the history for statistics. */
   resetProgress(bookId: number): Promise<Outcome<null>>;

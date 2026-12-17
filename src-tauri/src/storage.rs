@@ -71,6 +71,22 @@ const MIGRATIONS: &[&str] = &[
         AND title NOT GLOB 'Pages [0-9]*'
         AND title <> (SELECT books.title FROM books WHERE books.id = chapters.book_id)
         AND substr(text, 1, length(title)) <> title;",
+    // Pages part-way typed, one per page range, so each reopens at the exact letter. The state
+    // is the interface's snapshot (JSON); the numbers beside it are for the Recent list.
+    "CREATE TABLE page_drafts (
+        book_id INTEGER NOT NULL REFERENCES books (id) ON DELETE CASCADE,
+        chapter INTEGER NOT NULL,
+        start INTEGER NOT NULL,
+        end INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        typed INTEGER NOT NULL,
+        active_ms INTEGER NOT NULL,
+        wpm REAL NOT NULL,
+        accuracy REAL NOT NULL,
+        state TEXT NOT NULL,
+        PRIMARY KEY (book_id, chapter, start, end)
+    ) STRICT;
+    CREATE INDEX page_drafts_updated ON page_drafts (updated_at);",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
