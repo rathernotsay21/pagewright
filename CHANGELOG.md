@@ -4,6 +4,10 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### 0.6.4: Simpler typing settings (test build)
+
+- The typing settings show only font, text size, page length and caret at first. Everything else (smooth caret, live stats, how mistakes show, and the typing rules) is under Advanced, one click away.
+
 ### 0.6.3: Typing settings close on a click away (test build)
 
 - While typing, clicking anywhere outside the typing settings panel closes it, as the menu does in the library.

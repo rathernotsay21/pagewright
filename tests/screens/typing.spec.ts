@@ -36,6 +36,7 @@ async function openSample(page: Page, theme = 'paper') {
 
 async function chooseMistakes(page: Page, mode: 'Move on' | 'Fix each word' | 'Stop until right') {
   await page.getByRole('button', { name: 'Typing settings' }).click();
+  await page.getByRole('button', { name: 'Advanced' }).click();
   await page.getByRole('radio', { name: mode }).click();
   await page.getByRole('button', { name: 'Typing settings' }).click();
   await page.locator('.page').click();
@@ -161,4 +162,28 @@ test('typing settings close on a click outside them', async ({ page }) => {
   await expect(settings).toBeVisible();
   await page.getByRole('button', { name: 'Typing settings' }).click();
   await expect(settings).toBeHidden();
+});
+
+test('typing settings keep the advanced ones behind a click', async ({ page }) => {
+  await openSample(page);
+  await page.getByRole('button', { name: 'Typing settings' }).click();
+  const advanced = page.getByRole('button', { name: 'Advanced' });
+  await expect(page.getByRole('radiogroup', { name: 'Caret' })).toBeVisible();
+  await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+  for (const name of ['Smooth caret', 'Skip punctuation'])
+    await expect(page.getByRole('switch', { name })).toHaveCount(0);
+  await expect(page.getByRole('radiogroup', { name: 'Mistakes', exact: true })).toHaveCount(0);
+  await page.screenshot({ path: shot('typing-settings-basic.png') });
+  await advanced.click();
+  await expect(advanced).toHaveAttribute('aria-expanded', 'true');
+  for (const name of ['Smooth caret', 'Skip punctuation'])
+    await expect(page.getByRole('switch', { name })).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Mistakes', exact: true })).toBeVisible();
+  // Nothing is wider than the panel, so it never scrolls sideways.
+  expect(
+    await page.locator('.settings').evaluate((panel) => panel.scrollWidth - panel.clientWidth),
+  ).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: shot('typing-settings-advanced.png') });
+  await advanced.click();
+  await expect(page.getByRole('switch', { name: 'Smooth caret' })).toHaveCount(0);
 });

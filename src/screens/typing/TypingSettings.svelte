@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import SegmentedControl from '../../lib/ui/SegmentedControl.svelte';
   import Toggle from '../../lib/ui/Toggle.svelte';
   import {
@@ -32,6 +33,8 @@
 
   const fontOptions = Object.entries(readingFonts) as [ReadingFont, { label: string }][];
   const idleLabels = { 3: '3 s', 5: '5 s', 10: '10 s' } as const;
+  /** Everything past the caret is tucked away until asked for, to keep the panel short. */
+  let advanced = $state(false);
 </script>
 
 <div class="settings">
@@ -101,124 +104,146 @@
         }}
       />
     </div>
-    <Toggle
-      label="Smooth caret"
-      checked={settings.smoothCaret}
-      onchange={(value: boolean) => {
-        onchange('smoothCaret', value);
+    <button
+      type="button"
+      class="disclosure"
+      aria-expanded={advanced}
+      aria-controls="advanced-settings"
+      onclick={() => {
+        advanced = !advanced;
       }}
-    />
-    <div class="row">
-      <span>Live stats</span>
-      <SegmentedControl
-        label="Live stats"
-        options={statsRates}
-        labels={{ word: 'Each word', line: 'Each line', page: 'End of page', off: 'Hidden' }}
-        value={settings.statsRate}
-        onchange={(value: StatsRate) => {
-          onchange('statsRate', value);
-        }}
-      />
-    </div>
-    <div class="row">
-      <span>Mistakes show</span>
-      <SegmentedControl
-        label="Mistakes show"
-        options={mistakeDisplays}
-        labels={{ typed: 'What I typed', expected: 'The book’s letter' }}
-        value={settings.mistakeDisplay}
-        onchange={(value: MistakeDisplay) => {
-          onchange('mistakeDisplay', value);
-        }}
-      />
-    </div>
-    <Toggle
-      label="Color-blind-safe mistake color"
-      checked={settings.colorblindMistakes}
-      onchange={(value: boolean) => {
-        onchange('colorblindMistakes', value);
-      }}
-    />
+    >
+      <ChevronRight size={16} strokeWidth={2} />
+      <span>Advanced</span>
+    </button>
   </section>
 
-  <section aria-labelledby="rules">
-    <h3 id="rules">Rules</h3>
-    {#if started}<p class="note">Changes here start with the next page.</p>{/if}
-    <div class="row">
-      <span>Mistakes</span>
-      <SegmentedControl
-        label="Mistakes"
-        options={errorModes}
-        labels={{ free: 'Move on', 'fix-words': 'Fix each word', stop: 'Stop until right' }}
-        value={settings.errorMode}
-        onchange={(value: ErrorMode) => {
-          onchange('errorMode', value);
-        }}
-      />
+  {#if advanced}
+    <div id="advanced-settings" class="advanced">
+      <section aria-labelledby="display">
+        <h3 id="display">Display</h3>
+        <Toggle
+          label="Smooth caret"
+          checked={settings.smoothCaret}
+          onchange={(value: boolean) => {
+            onchange('smoothCaret', value);
+          }}
+        />
+        <div class="row">
+          <span>Live stats</span>
+          <SegmentedControl
+            label="Live stats"
+            options={statsRates}
+            labels={{ word: 'Each word', line: 'Each line', page: 'End of page', off: 'Hidden' }}
+            value={settings.statsRate}
+            onchange={(value: StatsRate) => {
+              onchange('statsRate', value);
+            }}
+          />
+        </div>
+        <div class="row">
+          <span>Mistakes show</span>
+          <SegmentedControl
+            label="Mistakes show"
+            options={mistakeDisplays}
+            labels={{ typed: 'What I typed', expected: 'The book’s letter' }}
+            value={settings.mistakeDisplay}
+            onchange={(value: MistakeDisplay) => {
+              onchange('mistakeDisplay', value);
+            }}
+          />
+        </div>
+        <Toggle
+          label="Color-blind-safe mistake color"
+          checked={settings.colorblindMistakes}
+          onchange={(value: boolean) => {
+            onchange('colorblindMistakes', value);
+          }}
+        />
+      </section>
+
+      <section aria-labelledby="rules">
+        <h3 id="rules">Rules</h3>
+        {#if started}<p class="note">Changes here start with the next page.</p>{/if}
+        <div class="row">
+          <span>Mistakes</span>
+          <SegmentedControl
+            label="Mistakes"
+            options={errorModes}
+            labels={{ free: 'Move on', 'fix-words': 'Fix each word', stop: 'Stop until right' }}
+            value={settings.errorMode}
+            onchange={(value: ErrorMode) => {
+              onchange('errorMode', value);
+            }}
+          />
+        </div>
+        <div class="row">
+          <span>New paragraph</span>
+          <SegmentedControl
+            label="New paragraph"
+            options={breakKeys}
+            labels={{ return: 'Return', space: 'Space' }}
+            value={settings.breakKey}
+            onchange={(value: BreakKey) => {
+              onchange('breakKey', value);
+            }}
+          />
+        </div>
+        <Toggle
+          label="Accept letters without accents"
+          checked={settings.ignoreAccents}
+          onchange={(value: boolean) => {
+            onchange('ignoreAccents', value);
+          }}
+        />
+        <Toggle
+          label="Ignore capitalization"
+          checked={settings.ignoreCase}
+          onchange={(value: boolean) => {
+            onchange('ignoreCase', value);
+          }}
+        />
+        <Toggle
+          label="Skip punctuation"
+          checked={settings.skipPunctuation}
+          onchange={(value: boolean) => {
+            onchange('skipPunctuation', value);
+          }}
+        />
+        <div class="row">
+          <span>Timer pauses after</span>
+          <SegmentedControl
+            label="Timer pauses after"
+            options={idleSeconds.map(String) as `${(typeof idleSeconds)[number]}`[]}
+            labels={idleLabels}
+            value={`${settings.idleSeconds}`}
+            onchange={(value: string) => {
+              const seconds = idleSeconds.find((s) => `${s}` === value);
+              if (seconds !== undefined) onchange('idleSeconds', seconds);
+            }}
+          />
+        </div>
+        <Toggle
+          label="Start the next page automatically"
+          checked={settings.autoNextPage}
+          onchange={(value: boolean) => {
+            onchange('autoNextPage', value);
+          }}
+        />
+      </section>
     </div>
-    <div class="row">
-      <span>New paragraph</span>
-      <SegmentedControl
-        label="New paragraph"
-        options={breakKeys}
-        labels={{ return: 'Return', space: 'Space' }}
-        value={settings.breakKey}
-        onchange={(value: BreakKey) => {
-          onchange('breakKey', value);
-        }}
-      />
-    </div>
-    <Toggle
-      label="Accept letters without accents"
-      checked={settings.ignoreAccents}
-      onchange={(value: boolean) => {
-        onchange('ignoreAccents', value);
-      }}
-    />
-    <Toggle
-      label="Ignore capitalization"
-      checked={settings.ignoreCase}
-      onchange={(value: boolean) => {
-        onchange('ignoreCase', value);
-      }}
-    />
-    <Toggle
-      label="Skip punctuation"
-      checked={settings.skipPunctuation}
-      onchange={(value: boolean) => {
-        onchange('skipPunctuation', value);
-      }}
-    />
-    <div class="row">
-      <span>Timer pauses after</span>
-      <SegmentedControl
-        label="Timer pauses after"
-        options={idleSeconds.map(String) as `${(typeof idleSeconds)[number]}`[]}
-        labels={idleLabels}
-        value={`${settings.idleSeconds}`}
-        onchange={(value: string) => {
-          const seconds = idleSeconds.find((s) => `${s}` === value);
-          if (seconds !== undefined) onchange('idleSeconds', seconds);
-        }}
-      />
-    </div>
-    <Toggle
-      label="Start the next page automatically"
-      checked={settings.autoNextPage}
-      onchange={(value: boolean) => {
-        onchange('autoNextPage', value);
-      }}
-    />
-  </section>
+  {/if}
 </div>
 
 <style>
   .settings {
     display: grid;
     gap: var(--space-5);
-    width: 420px;
+    width: 440px;
     max-height: calc(100vh - 120px);
-    overflow: auto;
+    /* Rows wrap rather than scroll sideways; the gutter keeps room for the vertical scroll bar. */
+    overflow: hidden auto;
+    scrollbar-gutter: stable;
     padding: var(--space-4) var(--space-5) var(--space-5);
   }
 
@@ -237,9 +262,15 @@
 
   .row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-4);
+    gap: var(--space-2) var(--space-4);
+  }
+
+  /* A control too wide to sit beside its name moves under it, still at the right. */
+  .row > :global(:last-child) {
+    margin-left: auto;
   }
 
   .stepper {
@@ -286,6 +317,38 @@
     border-radius: var(--radius-md);
     background: var(--color-surface);
     color: var(--color-ink);
+  }
+
+  .disclosure {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    justify-self: start;
+    margin-top: var(--space-1);
+    padding: var(--space-1) var(--space-2) var(--space-1) 0;
+    border: 0;
+    background: none;
+    color: var(--color-text-secondary);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .disclosure:hover {
+    color: var(--color-ink);
+  }
+
+  .disclosure :global(svg) {
+    transition: transform 120ms ease;
+  }
+
+  .disclosure[aria-expanded='true'] :global(svg) {
+    transform: rotate(90deg);
+  }
+
+  .advanced {
+    display: grid;
+    gap: var(--space-5);
   }
 
   .note {
