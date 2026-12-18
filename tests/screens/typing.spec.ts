@@ -145,3 +145,20 @@ test('text size is in the typing settings', async ({ page }) => {
   await page.getByRole('button', { name: 'Smaller text' }).click();
   await expect(size).toHaveText('20');
 });
+
+test('typing settings close on a click outside them', async ({ page }) => {
+  await openSample(page);
+  const settings = page.getByRole('group', { name: 'Text size' });
+  await page.getByRole('button', { name: 'Typing settings' }).click();
+  await expect(settings).toBeVisible();
+  // A click inside the panel keeps it open.
+  await page.getByRole('button', { name: 'Bigger text' }).click();
+  await expect(settings).toBeVisible();
+  // A click on the page closes it; so does the settings button.
+  await page.locator('.page').click();
+  await expect(settings).toBeHidden();
+  await page.getByRole('button', { name: 'Typing settings' }).click();
+  await expect(settings).toBeVisible();
+  await page.getByRole('button', { name: 'Typing settings' }).click();
+  await expect(settings).toBeHidden();
+});
