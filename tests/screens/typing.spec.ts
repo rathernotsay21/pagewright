@@ -218,14 +218,17 @@ test('the themes under Caret switch themes and go back to the default', async ({
   await font.selectOption('opendyslexic');
   await expect(html).toHaveAttribute('data-theme', 'terminal');
   expect(await fontOf()).toContain('OpenDyslexic');
-  await font.selectOption({ index: 0 });
-  expect(await fontOf()).toBe(inkFont);
 
-  // The arrow keys move through the swatches, wrapping round to the start.
+  // The arrow keys move through the swatches, wrapping round to the start,
+  // and each theme picks its own font again.
   await page.getByRole('radio', { name: 'Terminal' }).press('ArrowRight');
   await expect(html).toHaveAttribute('data-theme', 'ink');
   await expect(page.getByRole('radio', { name: 'Ink (default)' })).toBeFocused();
+  await expect(font).toHaveValue('instrument-sans');
+  expect(await fontOf()).toBe(inkFont);
 
+  await font.selectOption('literata');
   await page.getByRole('radio', { name: 'Slate' }).click();
   await expect(html).toHaveAttribute('data-theme', 'slate');
+  await expect(font).toHaveValue('instrument-sans');
 });

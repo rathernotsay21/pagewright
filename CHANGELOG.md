@@ -4,6 +4,10 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### 0.6.7: Every theme picks a font (test build)
+
+- Choosing Ink, Paper, Sepia or Slate now sets the Font menu to Instrument Sans, as Terminal sets it to JetBrains Mono. You can still change the font afterwards.
+
 ### 0.6.6: Themes in the main settings list (test build)
 
 - The five themes now sit right under Caret in the typing settings, with no Themes sub-menu to open. The "Look" heading at the top of the panel is gone.
