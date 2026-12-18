@@ -15,8 +15,14 @@ export const themeLooks: { readonly [T in Theme]: { label: string; page: string;
 };
 
 /** Terminal types in a mono font whatever reading font is chosen. */
-/** Choosing one of these themes also picks its font in the Font menu. */
-export const themeFonts: { readonly [T in Theme]?: ReadingFont } = { terminal: 'jetbrains-mono' };
+/** Choosing a theme also picks its font in the Font menu, where it can still be changed. */
+export const themeFonts: { readonly [T in Theme]: ReadingFont } = {
+  ink: 'instrument-sans',
+  paper: 'instrument-sans',
+  sepia: 'instrument-sans',
+  slate: 'instrument-sans',
+  terminal: 'jetbrains-mono',
+};
 
 export const errorModes = ['free', 'fix-words', 'stop'] as const satisfies readonly ErrorMode[];
 export const breakKeys = ['return', 'space'] as const satisfies readonly BreakKey[];

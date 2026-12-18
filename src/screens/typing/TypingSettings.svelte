@@ -40,11 +40,10 @@
   /** Everything past the caret is tucked away until asked for, to keep the panel short. */
   let advanced = $state(false);
 
-  /** A theme with its own font (Terminal) picks it in the Font menu, where it can still be changed. */
+  /** Each theme also picks its font in the Font menu, where it can still be changed. */
   function chooseTheme(theme: Theme) {
     onchange('theme', theme);
-    const font = themeFonts[theme];
-    if (font !== undefined) onchange('readingFont', font);
+    onchange('readingFont', themeFonts[theme]);
   }
 
   /** Arrow keys move the choice through the swatches, like any radio group. */
@@ -145,7 +144,7 @@
         >
           <span
             class="swatch"
-            class:mono={theme in themeFonts}
+            style:font-family={readingFonts[themeFonts[theme]].family}
             style:background={look.page}
             style:color={look.ink}
             aria-hidden="true"
@@ -433,10 +432,6 @@
     font-family: var(--font-ui);
     font-size: var(--text-md);
     font-weight: 600;
-  }
-
-  .swatch.mono {
-    font-family: 'JetBrains Mono', monospace;
   }
 
   .theme[aria-checked='true'] .swatch {
