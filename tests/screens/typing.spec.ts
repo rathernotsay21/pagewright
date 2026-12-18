@@ -188,16 +188,16 @@ test('typing settings keep the advanced ones behind a click', async ({ page }) =
   await expect(page.getByRole('switch', { name: 'Smooth caret' })).toHaveCount(0);
 });
 
-test('the Themes menu switches themes and goes back to the default', async ({ page }) => {
+test('the themes under Caret switch themes and go back to the default', async ({ page }) => {
   await openSample(page, 'ink');
   const html = page.locator('html');
   const text = page.locator('.page');
   const fontOf = () => text.evaluate((el) => getComputedStyle(el).fontFamily);
   const inkFont = await fontOf();
   await page.getByRole('button', { name: 'Typing settings' }).click();
-  const themes = page.getByRole('button', { name: 'Themes' });
-  await expect(page.getByRole('radiogroup', { name: 'Theme' })).toHaveCount(0);
-  await themes.click();
+  // The themes sit in the main list, with no heading or sub-menu to open.
+  await expect(page.getByRole('heading', { name: 'Look' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Themes' })).toHaveCount(0);
   const choices = page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio');
   await expect(choices.locator('.name')).toHaveText([
     'Ink (default)',
@@ -208,17 +208,23 @@ test('the Themes menu switches themes and goes back to the default', async ({ pa
   ]);
   await expect(page.getByRole('radio', { name: 'Ink (default)' })).toBeChecked();
 
+  const font = page.getByRole('combobox', { name: 'Font' });
   await page.getByRole('radio', { name: 'Terminal' }).click();
   await expect(html).toHaveAttribute('data-theme', 'terminal');
+  // Terminal picks JetBrains Mono in the Font menu, where it can still be changed.
+  await expect(font).toHaveValue('jetbrains-mono');
   expect(await fontOf()).toContain('JetBrains Mono');
-  await expect(page.getByText('The Terminal theme types in JetBrains Mono.')).toBeVisible();
   await page.screenshot({ path: shot('typing-settings-themes.png') });
+  await font.selectOption('opendyslexic');
+  await expect(html).toHaveAttribute('data-theme', 'terminal');
+  expect(await fontOf()).toContain('OpenDyslexic');
+  await font.selectOption({ index: 0 });
+  expect(await fontOf()).toBe(inkFont);
 
   // The arrow keys move through the swatches, wrapping round to the start.
   await page.getByRole('radio', { name: 'Terminal' }).press('ArrowRight');
   await expect(html).toHaveAttribute('data-theme', 'ink');
   await expect(page.getByRole('radio', { name: 'Ink (default)' })).toBeFocused();
-  expect(await fontOf()).toBe(inkFont);
 
   await page.getByRole('radio', { name: 'Slate' }).click();
   await expect(html).toHaveAttribute('data-theme', 'slate');

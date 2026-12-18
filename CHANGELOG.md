@@ -4,6 +4,11 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### 0.6.6: Themes in the main settings list (test build)
+
+- The five themes now sit right under Caret in the typing settings, with no Themes sub-menu to open. The "Look" heading at the top of the panel is gone.
+- Choosing Terminal now sets the Font menu to JetBrains Mono instead of overriding it, so you can pick another font and keep Terminal's colors.
+
 ### 0.6.5: Themes (test build)
 
 - Typing settings have a Themes menu with five themes: Ink (the dark default), Paper, Sepia, Slate (soft blue-gray) and Terminal (green on black, typed in JetBrains Mono). Choosing Ink brings back the default.

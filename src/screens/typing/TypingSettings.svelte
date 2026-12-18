@@ -39,8 +39,13 @@
   const idleLabels = { 3: '3 s', 5: '5 s', 10: '10 s' } as const;
   /** Everything past the caret is tucked away until asked for, to keep the panel short. */
   let advanced = $state(false);
-  let themesOpen = $state(false);
-  const forcedFont = $derived(themeFonts[settings.theme]);
+
+  /** A theme with its own font (Terminal) picks it in the Font menu, where it can still be changed. */
+  function chooseTheme(theme: Theme) {
+    onchange('theme', theme);
+    const font = themeFonts[theme];
+    if (font !== undefined) onchange('readingFont', font);
+  }
 
   /** Arrow keys move the choice through the swatches, like any radio group. */
   function onThemeKey(event: KeyboardEvent, theme: Theme) {
@@ -49,15 +54,14 @@
     event.preventDefault();
     const next = themes[(themes.indexOf(theme) + step + themes.length) % themes.length];
     if (next === undefined) return;
-    onchange('theme', next);
+    chooseTheme(next);
     const group = (event.currentTarget as HTMLElement).parentElement;
     group?.querySelector<HTMLElement>(`[data-theme-choice='${next}']`)?.focus();
   }
 </script>
 
 <div class="settings">
-  <section aria-labelledby="look">
-    <h3 id="look">Look</h3>
+  <section aria-label="Look">
     <label class="row">
       <span>Font</span>
       <select
@@ -72,11 +76,6 @@
         {/each}
       </select>
     </label>
-    {#if forcedFont}
-      <p class="note">
-        The {themeLooks[settings.theme].label} theme types in {readingFonts[forcedFont].label}.
-      </p>
-    {/if}
     <div class="row">
       <span id="text-size">Text size</span>
       <div class="stepper" role="group" aria-labelledby="text-size">
@@ -127,50 +126,36 @@
         }}
       />
     </div>
-    <button
-      type="button"
-      class="disclosure"
-      aria-expanded={themesOpen}
-      aria-controls="theme-settings"
-      onclick={() => {
-        themesOpen = !themesOpen;
-      }}
-    >
-      <ChevronRight size={16} strokeWidth={2} />
-      <span>Themes</span>
-    </button>
-    {#if themesOpen}
-      <div id="theme-settings" class="themes" role="radiogroup" aria-label="Theme">
-        {#each themes as theme (theme)}
-          {@const look = themeLooks[theme]}
-          <button
-            type="button"
-            role="radio"
-            class="theme"
-            data-theme-choice={theme}
-            aria-checked={settings.theme === theme}
-            tabindex={settings.theme === theme ? 0 : -1}
-            onclick={() => {
-              onchange('theme', theme);
-            }}
-            onkeydown={(event) => {
-              onThemeKey(event, theme);
-            }}
+    <div class="themes" role="radiogroup" aria-label="Theme">
+      {#each themes as theme (theme)}
+        {@const look = themeLooks[theme]}
+        <button
+          type="button"
+          role="radio"
+          class="theme"
+          data-theme-choice={theme}
+          aria-checked={settings.theme === theme}
+          tabindex={settings.theme === theme ? 0 : -1}
+          onclick={() => {
+            chooseTheme(theme);
+          }}
+          onkeydown={(event) => {
+            onThemeKey(event, theme);
+          }}
+        >
+          <span
+            class="swatch"
+            class:mono={theme in themeFonts}
+            style:background={look.page}
+            style:color={look.ink}
+            aria-hidden="true"
           >
-            <span
-              class="swatch"
-              class:mono={theme in themeFonts}
-              style:background={look.page}
-              style:color={look.ink}
-              aria-hidden="true"
-            >
-              Aa
-            </span>
-            <span class="name">{look.label}{theme === themes[0] ? ' (default)' : ''}</span>
-          </button>
-        {/each}
-      </div>
-    {/if}
+            Aa
+          </span>
+          <span class="name">{look.label}{theme === themes[0] ? ' (default)' : ''}</span>
+        </button>
+      {/each}
+    </div>
     <button
       type="button"
       class="disclosure"
