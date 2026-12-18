@@ -6,7 +6,6 @@
   import type { Command, Section } from './lib/app/commands';
   import {
     readingFonts,
-    themeFonts,
     serializeSetting,
     stepReadingSize,
     type SettingKey,
@@ -606,8 +605,7 @@
     root.dataset['theme'] = theme;
     root.dataset['os'] = platform.os;
     root.style.setProperty('--reading-size', `${settings.readingSize}px`);
-    const font = themeFonts[theme] ?? settings.readingFont;
-    root.style.setProperty('--font-reading', readingFonts[font].family);
+    root.style.setProperty('--font-reading', readingFonts[settings.readingFont].family);
   });
 
   $effect(() => {
