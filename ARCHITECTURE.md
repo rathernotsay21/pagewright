@@ -14,7 +14,7 @@ BUILD_BRIEF.md is the source of truth. This file records the choices the brief l
 - `src/lib/library`: adding books (`add.ts`), the shelf's state (`shelf.svelte.ts`), the reading model (`reading.ts`), covers and the library's components.
 - `src/screens`: one component per section; `src/screens/typing` is the typing screen.
 - `src-tauri`: the window, the macOS menu (`menu.rs`), the SQLite file (`storage.rs`), books (`books.rs`), practice totals (`stats.rs`), reading files and folders from disk (`files.rs`) and the free classics' files, catalog cache and source links (`classics.rs`). `src-tauri/classics` holds the bundled books.
-- `tests/screens`: Playwright tests against the dev server with the in-memory platform. Pictures land in `test-results/screens`; CI uploads them.
+- `tests/screens`: Playwright tests against a development build served by `vite preview` (not the dev server, whose on-demand compiling made cold CI runs time out), with the in-memory platform. Pictures land in `test-results/screens`; CI uploads them.
 
 ## Decisions
 

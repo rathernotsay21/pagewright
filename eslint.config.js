@@ -5,7 +5,16 @@ import ts from 'typescript-eslint';
 import svelteConfig from './svelte.config.js';
 
 export default ts.config(
-  { ignores: ['dist', 'src-tauri/target', 'src-tauri/gen', 'test-results', 'playwright-report'] },
+  {
+    ignores: [
+      'dist',
+      'dist-screens',
+      'src-tauri/target',
+      'src-tauri/gen',
+      'test-results',
+      'playwright-report',
+    ],
+  },
   js.configs.recommended,
   ...ts.configs.strictTypeChecked,
   ...svelte.configs.recommended,
