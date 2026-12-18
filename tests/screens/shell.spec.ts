@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 // Pictures for people to review (CI uploads them); the assertions are what pass or fail.
 const shot = (name: string) => `test-results/screens/${name}`;
 
-for (const theme of ['paper', 'sepia', 'ink'] as const) {
+for (const theme of ['paper', 'sepia', 'ink', 'slate', 'terminal'] as const) {
   for (const os of ['macos', 'linux'] as const) {
     test(`library in ${theme} on ${os}`, async ({ page }) => {
       await page.goto(`/?os=${os}&theme=${theme}`);
@@ -17,12 +17,10 @@ for (const theme of ['paper', 'sepia', 'ink'] as const) {
   }
 }
 
-test('follows the system appearance until a theme is chosen', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'dark' });
+test('starts in Ink, whatever the system appearance', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/?os=linux');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'ink');
-  await page.emulateMedia({ colorScheme: 'light' });
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'paper');
 });
 
 test('switches sections from the toolbar, the keyboard and the arrow keys', async ({ page }) => {

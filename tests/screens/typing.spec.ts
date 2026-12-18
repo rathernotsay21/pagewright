@@ -44,7 +44,7 @@ async function chooseMistakes(page: Page, mode: 'Move on' | 'Fix each word' | 'S
 
 const heading = 'CHAPTER I. Down the Rabbit-Hole';
 
-for (const theme of ['paper', 'sepia', 'ink'] as const) {
+for (const theme of ['paper', 'sepia', 'ink', 'slate', 'terminal'] as const) {
   test(`mid-page with a mistake in ${theme}`, async ({ page }) => {
     await openSample(page, theme);
     await typeText(page, 'CHAPTER I. Down the Rabbit-Hloe\nAlice was beginning to get very');
@@ -186,4 +186,40 @@ test('typing settings keep the advanced ones behind a click', async ({ page }) =
   await page.screenshot({ path: shot('typing-settings-advanced.png') });
   await advanced.click();
   await expect(page.getByRole('switch', { name: 'Smooth caret' })).toHaveCount(0);
+});
+
+test('the Themes menu switches themes and goes back to the default', async ({ page }) => {
+  await openSample(page, 'ink');
+  const html = page.locator('html');
+  const text = page.locator('.page');
+  const fontOf = () => text.evaluate((el) => getComputedStyle(el).fontFamily);
+  const inkFont = await fontOf();
+  await page.getByRole('button', { name: 'Typing settings' }).click();
+  const themes = page.getByRole('button', { name: 'Themes' });
+  await expect(page.getByRole('radiogroup', { name: 'Theme' })).toHaveCount(0);
+  await themes.click();
+  const choices = page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio');
+  await expect(choices.locator('.name')).toHaveText([
+    'Ink (default)',
+    'Paper',
+    'Sepia',
+    'Slate',
+    'Terminal',
+  ]);
+  await expect(page.getByRole('radio', { name: 'Ink (default)' })).toBeChecked();
+
+  await page.getByRole('radio', { name: 'Terminal' }).click();
+  await expect(html).toHaveAttribute('data-theme', 'terminal');
+  expect(await fontOf()).toContain('JetBrains Mono');
+  await expect(page.getByText('The Terminal theme types in JetBrains Mono.')).toBeVisible();
+  await page.screenshot({ path: shot('typing-settings-themes.png') });
+
+  // The arrow keys move through the swatches, wrapping round to the start.
+  await page.getByRole('radio', { name: 'Terminal' }).press('ArrowRight');
+  await expect(html).toHaveAttribute('data-theme', 'ink');
+  await expect(page.getByRole('radio', { name: 'Ink (default)' })).toBeFocused();
+  expect(await fontOf()).toBe(inkFont);
+
+  await page.getByRole('radio', { name: 'Slate' }).click();
+  await expect(html).toHaveAttribute('data-theme', 'slate');
 });

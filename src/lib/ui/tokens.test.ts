@@ -25,7 +25,7 @@ const readable = [
   'error-colorblind',
 ] as const;
 
-describe.each(['paper', 'sepia', 'ink'])('the %s theme', (theme) => {
+describe.each(['paper', 'sepia', 'ink', 'slate', 'terminal'])('the %s theme', (theme) => {
   const colors = themeColors(theme);
 
   it('declares every readable color', () => {

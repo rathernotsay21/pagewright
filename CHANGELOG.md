@@ -4,6 +4,11 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### 0.6.5: Themes (test build)
+
+- Typing settings have a Themes menu with five themes: Ink (the dark default), Paper, Sepia, Slate (soft blue-gray) and Terminal (green on black, typed in JetBrains Mono). Choosing Ink brings back the default.
+- The app now starts in Ink and keeps the theme you choose, instead of following the system's light or dark mode.
+
 ### 0.6.4: Simpler typing settings (test build)
 
 - The typing settings show only font, text size, page length and caret at first. Everything else (smooth caret, live stats, how mistakes show, and the typing rules) is under Advanced, one click away.

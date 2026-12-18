@@ -1,9 +1,21 @@
 import type { BreakKey, ErrorMode } from '../engine/session';
 import type { PageLength } from '../import/paginate';
 
-export const themeChoices = ['system', 'paper', 'sepia', 'ink'] as const;
-export type ThemeChoice = (typeof themeChoices)[number];
-export type Theme = Exclude<ThemeChoice, 'system'>;
+/** The five themes, in menu order. Ink is the default; an old "system" value reads as Ink. */
+export const themes = ['ink', 'paper', 'sepia', 'slate', 'terminal'] as const;
+export type Theme = (typeof themes)[number];
+
+/** How each theme looks in its menu swatch: its page and text colors, and its name. */
+export const themeLooks: { readonly [T in Theme]: { label: string; page: string; ink: string } } = {
+  ink: { label: 'Ink', page: '#1c1b19', ink: '#ece6db' },
+  paper: { label: 'Paper', page: '#f8f5ef', ink: '#1e1c19' },
+  sepia: { label: 'Sepia', page: '#f3e9d6', ink: '#2f2418' },
+  slate: { label: 'Slate', page: '#2c333d', ink: '#d3dae3' },
+  terminal: { label: 'Terminal', page: '#0a0d0a', ink: '#4af07a' },
+};
+
+/** Terminal types in a mono font whatever reading font is chosen. */
+export const themeFonts: { readonly [T in Theme]?: ReadingFont } = { terminal: 'jetbrains-mono' };
 
 export const errorModes = ['free', 'fix-words', 'stop'] as const satisfies readonly ErrorMode[];
 export const breakKeys = ['return', 'space'] as const satisfies readonly BreakKey[];
@@ -31,7 +43,7 @@ export type ReadingFont = keyof typeof readingFonts;
 const readingFontChoices = Object.keys(readingFonts) as ReadingFont[];
 
 export interface Settings {
-  readonly theme: ThemeChoice;
+  readonly theme: Theme;
   readonly readingSize: number;
   readonly readingFont: ReadingFont;
   readonly errorMode: ErrorMode;
@@ -64,7 +76,7 @@ export interface Settings {
 export const readingSizes = { min: 16, max: 32, step: 2, initial: 22 } as const;
 
 export const defaultSettings: Settings = {
-  theme: 'system',
+  theme: 'ink',
   readingSize: readingSizes.initial,
   readingFont: 'instrument-sans',
   errorMode: 'free',
@@ -104,7 +116,7 @@ const paths: Reader<readonly string[]> = (value) =>
     : undefined;
 
 const readers: { readonly [K in SettingKey]: Reader<Settings[K]> } = {
-  theme: oneOf(themeChoices),
+  theme: oneOf(themes),
   readingSize: (value) => (typeof value === 'number' ? clampReadingSize(value) : undefined),
   readingFont: oneOf(readingFontChoices),
   errorMode: oneOf(errorModes),
@@ -189,9 +201,4 @@ export function stepReadingSize(size: number, direction: 'bigger' | 'smaller' | 
     case 'reset':
       return readingSizes.initial;
   }
-}
-
-export function resolveTheme(choice: ThemeChoice, systemPrefersDark: boolean): Theme {
-  if (choice !== 'system') return choice;
-  return systemPrefersDark ? 'ink' : 'paper';
 }

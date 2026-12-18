@@ -6,7 +6,7 @@
   import type { Command, Section } from './lib/app/commands';
   import {
     readingFonts,
-    resolveTheme,
+    themeFonts,
     serializeSetting,
     stepReadingSize,
     type SettingKey,
@@ -599,25 +599,15 @@
     recent = loaded.ok ? loaded.value : [];
     if (!loaded.ok) notice = `Pagewright couldn’t list recent pages: ${loaded.error.message}`;
   }
-  let systemPrefersDark = $state(matchMedia('(prefers-color-scheme: dark)').matches);
-
-  const theme = $derived(resolveTheme(settings.theme, systemPrefersDark));
-
-  $effect(() => {
-    const query = matchMedia('(prefers-color-scheme: dark)');
-    const onchange = () => (systemPrefersDark = query.matches);
-    query.addEventListener('change', onchange);
-    return () => {
-      query.removeEventListener('change', onchange);
-    };
-  });
+  const theme = $derived(settings.theme);
 
   $effect(() => {
     const root = document.documentElement;
     root.dataset['theme'] = theme;
     root.dataset['os'] = platform.os;
     root.style.setProperty('--reading-size', `${settings.readingSize}px`);
-    root.style.setProperty('--font-reading', readingFonts[settings.readingFont].family);
+    const font = themeFonts[theme] ?? settings.readingFont;
+    root.style.setProperty('--font-reading', readingFonts[font].family);
   });
 
   $effect(() => {

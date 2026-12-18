@@ -95,6 +95,42 @@
   --color-shadow: rgb(0 0 0 / 40%);
 }
 
+/* Soft blue-gray, gentler than Ink for long sessions. */
+:root[data-theme='slate'] {
+  color-scheme: dark;
+  --color-page: #2c333d;
+  --color-surface: #343c47;
+  --color-surface-sunken: #252b33;
+  --color-line: #444d5a;
+  --color-ink: #d3dae3;
+  --color-text-secondary: #b0bac6;
+  --color-text-untyped: #a9b3bf;
+  --color-accent: #9cc3e6;
+  --color-accent-soft: #3a4d60;
+  --color-on-accent: #222831;
+  --color-error: #f4a08c;
+  --color-error-colorblind: #f2cf6b;
+  --color-shadow: rgb(0 0 0 / 35%);
+}
+
+/* Phosphor green on black, typed in a mono font (themeFonts in settings.ts). */
+:root[data-theme='terminal'] {
+  color-scheme: dark;
+  --color-page: #0a0d0a;
+  --color-surface: #111711;
+  --color-surface-sunken: #060806;
+  --color-line: #1f3323;
+  --color-ink: #4af07a;
+  --color-text-secondary: #39b85e;
+  --color-text-untyped: #2fa552;
+  --color-accent: #4af07a;
+  --color-accent-soft: #143a1f;
+  --color-on-accent: #0a0d0a;
+  --color-error: #ff6b5b;
+  --color-error-colorblind: #f2d24b;
+  --color-shadow: rgb(0 0 0 / 60%);
+}
+
 @media (prefers-contrast: more) {
   :root[data-theme='paper'],
   :root[data-theme='sepia'] {
@@ -107,6 +143,18 @@
     --color-text-secondary: var(--color-ink);
     --color-text-untyped: #c9c2b6;
     --color-line: #77716a;
+  }
+
+  :root[data-theme='slate'] {
+    --color-text-secondary: var(--color-ink);
+    --color-text-untyped: #c3ccd6;
+    --color-line: #7b8796;
+  }
+
+  :root[data-theme='terminal'] {
+    --color-text-secondary: var(--color-ink);
+    --color-text-untyped: #3fd36a;
+    --color-line: #3a7a4a;
   }
 }
 

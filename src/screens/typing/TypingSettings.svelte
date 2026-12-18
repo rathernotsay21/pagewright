@@ -13,12 +13,16 @@
     readingSizes,
     statsRates,
     stepReadingSize,
+    themeFonts,
+    themeLooks,
+    themes,
     type CaretStyle,
     type MistakeDisplay,
     type ReadingFont,
     type StatsRate,
     type SettingKey,
     type Settings,
+    type Theme,
   } from '../../lib/app/settings';
   import type { BreakKey, ErrorMode } from '../../lib/engine/session';
   import type { PageLength } from '../../lib/import/paginate';
@@ -35,6 +39,20 @@
   const idleLabels = { 3: '3 s', 5: '5 s', 10: '10 s' } as const;
   /** Everything past the caret is tucked away until asked for, to keep the panel short. */
   let advanced = $state(false);
+  let themesOpen = $state(false);
+  const forcedFont = $derived(themeFonts[settings.theme]);
+
+  /** Arrow keys move the choice through the swatches, like any radio group. */
+  function onThemeKey(event: KeyboardEvent, theme: Theme) {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (step === undefined) return;
+    event.preventDefault();
+    const next = themes[(themes.indexOf(theme) + step + themes.length) % themes.length];
+    if (next === undefined) return;
+    onchange('theme', next);
+    const group = (event.currentTarget as HTMLElement).parentElement;
+    group?.querySelector<HTMLElement>(`[data-theme-choice='${next}']`)?.focus();
+  }
 </script>
 
 <div class="settings">
@@ -54,6 +72,11 @@
         {/each}
       </select>
     </label>
+    {#if forcedFont}
+      <p class="note">
+        The {themeLooks[settings.theme].label} theme types in {readingFonts[forcedFont].label}.
+      </p>
+    {/if}
     <div class="row">
       <span id="text-size">Text size</span>
       <div class="stepper" role="group" aria-labelledby="text-size">
@@ -104,6 +127,50 @@
         }}
       />
     </div>
+    <button
+      type="button"
+      class="disclosure"
+      aria-expanded={themesOpen}
+      aria-controls="theme-settings"
+      onclick={() => {
+        themesOpen = !themesOpen;
+      }}
+    >
+      <ChevronRight size={16} strokeWidth={2} />
+      <span>Themes</span>
+    </button>
+    {#if themesOpen}
+      <div id="theme-settings" class="themes" role="radiogroup" aria-label="Theme">
+        {#each themes as theme (theme)}
+          {@const look = themeLooks[theme]}
+          <button
+            type="button"
+            role="radio"
+            class="theme"
+            data-theme-choice={theme}
+            aria-checked={settings.theme === theme}
+            tabindex={settings.theme === theme ? 0 : -1}
+            onclick={() => {
+              onchange('theme', theme);
+            }}
+            onkeydown={(event) => {
+              onThemeKey(event, theme);
+            }}
+          >
+            <span
+              class="swatch"
+              class:mono={theme in themeFonts}
+              style:background={look.page}
+              style:color={look.ink}
+              aria-hidden="true"
+            >
+              Aa
+            </span>
+            <span class="name">{look.label}{theme === themes[0] ? ' (default)' : ''}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
     <button
       type="button"
       class="disclosure"
@@ -344,6 +411,57 @@
 
   .disclosure[aria-expanded='true'] :global(svg) {
     transform: rotate(90deg);
+  }
+
+  .themes {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: var(--space-2);
+  }
+
+  .theme {
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    gap: var(--space-1);
+    padding: var(--space-1);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--color-text-secondary);
+    font: inherit;
+    font-size: var(--text-xs);
+  }
+
+  .theme:hover,
+  .theme[aria-checked='true'] {
+    color: var(--color-ink);
+  }
+
+  .swatch {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 40px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    font-family: var(--font-ui);
+    font-size: var(--text-md);
+    font-weight: 600;
+  }
+
+  .swatch.mono {
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .theme[aria-checked='true'] .swatch {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .name {
+    text-align: center;
+    line-height: 1.2;
   }
 
   .advanced {
