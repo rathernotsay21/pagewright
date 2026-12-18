@@ -94,11 +94,12 @@ test('typing pages records progress, and the results compare with the book avera
   await page.getByRole('button', { name: 'Back to book' }).click();
   await expect(stat(page, 'Pages')).toHaveText(/^1 \/ \d+$/);
 
-  // Recent lists both pages under today.
+  // Recent lists the book once, however many pages were typed.
   await page.getByRole('radio', { name: 'Recent' }).click();
   const today = page.getByRole('region', { name: 'Today' });
-  await expect(today.getByRole('listitem')).toHaveCount(2);
+  await expect(today.getByRole('listitem')).toHaveCount(1);
   await expect(today).toContainText(title);
+  await expect(today).toContainText(/\d+% typed/);
   await page.screenshot({ path: shot('recent.png') });
   await today.getByRole('button').first().click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
@@ -158,7 +159,7 @@ test('a page left part-way reopens at the same letter and shows in Recent', asyn
   await page.getByRole('radio', { name: 'Recent' }).click();
   const today = page.getByRole('region', { name: 'Today' });
   await expect(today.getByRole('listitem')).toHaveCount(1);
-  await expect(today).toContainText('In progress');
+  await expect(today).toContainText('0% typed');
   await page.screenshot({ path: shot('recent-in-progress.png') });
   await today.getByRole('button').click();
 

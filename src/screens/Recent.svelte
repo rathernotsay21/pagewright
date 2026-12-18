@@ -1,15 +1,21 @@
 <script lang="ts">
-  import type { RecentPage } from '../lib/library/types';
+  import { percentOf } from '../lib/library/progress';
+  import { minStatsMs, recentBooks } from '../lib/library/recent';
+  import type { BookSummary, RecentPage } from '../lib/library/types';
   import { formatAccuracy, formatDuration, formatWpm } from '../lib/stats/format';
   import EmptyState from '../lib/ui/EmptyState.svelte';
 
   interface Props {
     /** Pages typed, newest first; undefined while they load. */
     pages: readonly RecentPage[] | undefined;
+    /** The shelf, for how much of each book is typed. */
+    books: readonly BookSummary[];
     onopen: (bookId: number) => void;
   }
 
-  let { pages, onopen }: Props = $props();
+  let { pages, books, onopen }: Props = $props();
+
+  const progress = $derived(new Map(books.map((book) => [book.id, percentOf(book.progress)])));
 
   /* eslint-disable svelte/prefer-svelte-reactivity -- local date arithmetic, not state. */
   const startOfDay = (time: number) => new Date(time).setHours(0, 0, 0, 0);
@@ -34,7 +40,7 @@
     const today = startOfDay(Date.now());
     const groups: { name: string; pages: RecentPage[] }[] = [];
     let last: number | undefined;
-    for (const page of pages ?? []) {
+    for (const page of recentBooks(pages ?? [])) {
       const day = startOfDay(page.finishedAt);
       if (day !== last) groups.push({ name: dayName(day, today), pages: [] });
       groups.at(-1)?.pages.push(page);
@@ -48,14 +54,15 @@
 </script>
 
 {#if pages && pages.length === 0}
-  <EmptyState message="Pages you type will appear here, newest first." />
+  <EmptyState message="Books you type will appear here, newest first." />
 {:else if pages}
   <div class="recent">
     {#each days as day (day.name)}
       <section aria-label={day.name}>
         <h2>{day.name}</h2>
         <ol>
-          {#each day.pages as page (`${String(page.bookId)}-${String(page.finishedAt)}-${String(page.start)}`)}
+          {#each day.pages as page (page.bookId)}
+            {@const percent = progress.get(page.bookId) ?? 0}
             <li>
               <button
                 type="button"
@@ -71,12 +78,12 @@
                   {/if}
                 </span>
                 <span class="num">
-                  {#if page.activeMs < 2000}–{:else}<b>{formatWpm(page.wpm)}</b> wpm{/if}
+                  {#if page.activeMs < minStatsMs}–{:else}<b>{formatWpm(page.wpm)}</b> wpm{/if}
                 </span>
                 <span class="num"><b>{formatAccuracy(page.accuracy)}</b></span>
                 <span class="num time">{formatDuration(page.activeMs)}</span>
-                <span class="status" class:going={!page.finished}>
-                  {page.finished ? 'Finished' : 'In progress'}
+                <span class="status" class:going={percent < 100}>
+                  {percent >= 100 ? 'Finished' : `${String(percent)}% typed`}
                 </span>
               </button>
             </li>
