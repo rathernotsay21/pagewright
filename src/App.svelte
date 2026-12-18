@@ -852,7 +852,7 @@
         onsample={openSample}
       />
     {:else if section === 'recent'}
-      <Recent pages={recent} onopen={(id: number) => void openBook(id)} />
+      <Recent pages={recent} books={shelf.books} onopen={(id: number) => void openBook(id)} />
     {:else if section === 'classics'}
       <Classics
         {browse}

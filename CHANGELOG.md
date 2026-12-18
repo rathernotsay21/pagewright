@@ -4,6 +4,10 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### 0.6.8: Recent lists each book once (test build)
+
+- Recent shows one row per book, newest first, with the stats of its latest page and how much of the book is typed. A page only just opened no longer blanks the numbers; the latest page with enough typing to measure is shown instead.
+
 ### 0.6.7: Every theme picks a font (test build)
 
 - Choosing Ink, Paper, Sepia or Slate now sets the Font menu to Instrument Sans, as Terminal sets it to JetBrains Mono. You can still change the font afterwards.
