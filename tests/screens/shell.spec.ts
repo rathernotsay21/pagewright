@@ -68,9 +68,9 @@ test('shows keyboard shortcuts and About', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('menuitem', { name: 'About Pagewright' }).click();
-  await expect(page.getByRole('dialog', { name: 'About Pagewright' })).toContainText(
-    'SIL Open Font License',
-  );
+  const about = page.getByRole('dialog', { name: 'About Pagewright' });
+  await expect(about).toContainText('Typing practice from the books you love.');
+  await expect(about.locator('p')).toHaveCount(2);
 });
 
 test('text size steps stay between 16 and 32 px', async ({ page }) => {
