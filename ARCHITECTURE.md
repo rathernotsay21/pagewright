@@ -25,7 +25,8 @@ BUILD_BRIEF.md is the source of truth. This file records the choices the brief l
 - Mac menu titles use Title Case and Linux labels use sentence case, following each system's own conventions.
 - Full screen is ⌃⌘F on a Mac (the system's own menu item) and F11 on Linux, where F11 is what people expect.
 - Window size, position and maximized state are remembered; full screen and visibility are not, so the app never reopens hidden or covering the screen.
-- Browser previews read `?os=linux|macos&theme=paper|sepia|ink` so every screen can be checked on either system and theme without the app shell.
+- Browser previews read `?os=linux|macos&theme=ink|paper|sepia|slate|terminal` so every screen can be checked on either system and theme without the app shell.
+- Themes: five token blocks in `tokens.css`, listed in `themes` in `settings.ts`. Ink is the default and the app no longer follows the system appearance (an old `system` setting reads as Ink). A theme may force a reading font (`themeFonts`: Terminal types in JetBrains Mono); the chosen font comes back when the theme changes. Every theme's text colors are checked for WCAG AA in `tokens.test.ts`.
 - Screen tests run with reduced motion so pictures show screens at rest; they assert behavior and save pictures for review rather than pixel-compare, since fonts render slightly differently across Chromium builds.
 - The interface build targets Safari 16, the WebKit in macOS 13.
 - Only upright font files ship (no italics anywhere), in Latin, Latin Extended and Vietnamese subsets where the font has them.
