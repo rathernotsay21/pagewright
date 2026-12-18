@@ -4,6 +4,10 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### 0.6.3: Typing settings close on a click away (test build)
+
+- While typing, clicking anywhere outside the typing settings panel closes it, as the menu does in the library.
+
 ### 0.6.2: Cover art on the starter shelf (test build)
 
 - The starter shelf shows each classic's cover art: the first-edition covers and illustrations from Project Gutenberg's editions, also kept when you add the book. _The Gift of the Magi_ and four of the papers, whose Gutenberg covers are only a placeholder or missing, get Pagewright's generated cover.

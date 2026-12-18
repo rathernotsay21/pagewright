@@ -39,6 +39,20 @@
     onsettings,
     settingsPanel,
   }: Props = $props();
+
+  let anchor: HTMLElement | undefined = $state();
+
+  // A click anywhere outside the settings button and panel closes the panel, as menus do.
+  $effect(() => {
+    if (!settingsOpen) return;
+    const onpointerdown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !anchor?.contains(event.target)) onsettings();
+    };
+    window.addEventListener('pointerdown', onpointerdown);
+    return () => {
+      window.removeEventListener('pointerdown', onpointerdown);
+    };
+  });
 </script>
 
 <header class="bar" data-tauri-drag-region>
@@ -84,7 +98,7 @@
     <IconButton label={timeLeft === undefined ? 'Restart page' : 'Start over'} onclick={onrestart}>
       <RotateCcw size={17} strokeWidth={1.75} />
     </IconButton>
-    <div class="anchor">
+    <div class="anchor" bind:this={anchor}>
       <IconButton label="Typing settings" aria-expanded={settingsOpen} onclick={onsettings}>
         <SlidersHorizontal size={17} strokeWidth={1.75} />
       </IconButton>
