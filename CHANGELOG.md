@@ -4,6 +4,10 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### 0.6.9: Shorter About box (test build)
+
+- About Pagewright shows only the version and a one-line description. The font and free-classics credits moved to CREDITS.md in the repository.
+
 ### 0.6.8: Recent lists each book once (test build)
 
 - Recent shows one row per book, newest first, with the stats of its latest page and how much of the book is typed. A page only just opened no longer blanks the numbers; the latest page with enough typing to measure is shown instead.
