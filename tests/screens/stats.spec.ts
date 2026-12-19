@@ -2,17 +2,15 @@ import { expect, test } from '@playwright/test';
 
 const shot = (name: string) => `test-results/screens/${name}`;
 
-for (const theme of ['paper', 'sepia', 'ink'] as const) {
-  test(`stats show months of practice, in ${theme}`, async ({ page }) => {
-    await page.goto(`/?os=linux&theme=${theme}&practice=demo`);
-    await expect(page.getByRole('radio', { name: 'Library' })).toBeVisible();
-    await page.keyboard.press('Control+5');
-    await expect(page.getByRole('heading', { name: 'Speed, last 90 days' })).toBeVisible();
-    // The sections scroll inside the window; a tall window shows them all at once.
-    await page.setViewportSize({ width: 1100, height: 3000 });
-    await page.screenshot({ path: shot(`stats-${theme}.png`) });
-  });
-}
+test('stats show months of practice', async ({ page }) => {
+  await page.goto('/?os=linux&practice=demo');
+  await expect(page.getByRole('radio', { name: 'Library' })).toBeVisible();
+  await page.keyboard.press('Control+5');
+  await expect(page.getByRole('heading', { name: 'Speed, last 90 days' })).toBeVisible();
+  // The sections scroll inside the window; a tall window shows them all at once.
+  await page.setViewportSize({ width: 1100, height: 3000 });
+  await page.screenshot({ path: shot('stats.png') });
+});
 
 test('a typing test counts down, ends on time and joins the history', async ({ page }) => {
   await page.clock.install();

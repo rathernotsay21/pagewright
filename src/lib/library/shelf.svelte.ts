@@ -78,9 +78,17 @@ export class Shelf {
     this.covers.set(id, URL.createObjectURL(blob));
   }
 
-  /** Adds files one at a time, in order; files added while a batch runs join the queue. */
-  add(files: readonly BookFile[]): Promise<AddOutcome[]> {
+  /**
+   * Adds files one at a time, in order; files added while a batch runs join the queue. A quiet
+   * add (the first launch's welcome book) shows no progress or outcome panel.
+   */
+  add(files: readonly BookFile[], { quiet = false } = {}): Promise<AddOutcome[]> {
     if (files.length === 0) return Promise.resolve([]);
+    if (quiet) {
+      const batch = this.#chain.then(() => this.#addAll(files, true));
+      this.#chain = batch;
+      return batch;
+    }
     const progress = this.progress;
     this.progress = progress
       ? { ...progress, total: progress.total + files.length }
@@ -90,10 +98,10 @@ export class Shelf {
     return batch;
   }
 
-  async #addAll(files: readonly BookFile[]): Promise<AddOutcome[]> {
+  async #addAll(files: readonly BookFile[], quiet = false): Promise<AddOutcome[]> {
     const outcomes: AddOutcome[] = [];
     for (const file of files) {
-      this.#step({ current: file.name });
+      if (!quiet) this.#step({ current: file.name });
       const outcome = await addFile(this.#platform, this.#read, file).catch(
         (error: unknown): AddOutcome => ({
           kind: 'problem',
@@ -103,11 +111,12 @@ export class Shelf {
         }),
       );
       outcomes.push(outcome);
-      this.outcomes = [...this.outcomes, outcome];
+      if (!quiet) this.outcomes = [...this.outcomes, outcome];
       if (outcome.kind !== 'problem') await this.refresh();
-      this.#step({ done: (this.progress?.done ?? 0) + 1, current: undefined });
+      if (!quiet) this.#step({ done: (this.progress?.done ?? 0) + 1, current: undefined });
     }
-    if (this.progress && this.progress.done >= this.progress.total) this.progress = undefined;
+    if (!quiet && this.progress && this.progress.done >= this.progress.total)
+      this.progress = undefined;
     return outcomes;
   }
 

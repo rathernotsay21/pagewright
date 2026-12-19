@@ -4,7 +4,7 @@
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import type { Browse } from '../lib/classics/browse.svelte';
   import { languages, type CatalogBook, type SearchField } from '../lib/classics/catalog';
-  import { starters, type Starter } from '../lib/classics/starter';
+  import { starterFile, starters, type Starter } from '../lib/classics/starter';
   import Cover from '../lib/library/Cover.svelte';
   import type { Shelf } from '../lib/library/shelf.svelte';
   import type { BookFile, Platform } from '../lib/platform/types';
@@ -40,17 +40,7 @@
   }
 
   function addStarter(starter: Starter) {
-    void add(starter.sourceUrl, {
-      name: starter.file,
-      path: undefined,
-      about: {
-        title: starter.title,
-        author: starter.author,
-        sourceUrl: starter.sourceUrl,
-        ...(starter.cover ? {} : { plainCover: true }),
-      },
-      read: () => platform.readStarter(starter.file),
-    });
+    void add(starter.sourceUrl, starterFile(starter, platform));
   }
 
   /** The starter shelf's cover art, as object URLs by cover file, read once the shelf shows. */

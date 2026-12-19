@@ -49,6 +49,12 @@ export const readingFonts = {
 export type ReadingFont = keyof typeof readingFonts;
 const readingFontChoices = Object.keys(readingFonts) as ReadingFont[];
 
+/** A book's own theme and font, chosen while typing it. */
+export interface BookLook {
+  readonly theme: Theme;
+  readonly readingFont: ReadingFont;
+}
+
 export interface Settings {
   readonly theme: Theme;
   readonly readingSize: number;
@@ -78,6 +84,10 @@ export interface Settings {
   readonly testLength: TestLength;
   /** The free classics that come with Pagewright, shown above the Gutenberg search. */
   readonly showStarterShelf: boolean;
+  /** Whether the first launch has put Alice on the shelf, so it happens only once. */
+  readonly welcomeBookAdded: boolean;
+  /** Themes and fonts chosen while typing a book, by book id. Other books use `theme` and `readingFont`. */
+  readonly bookLooks: Readonly<Record<string, BookLook>>;
 }
 
 export const readingSizes = { min: 16, max: 32, step: 2, initial: 22 } as const;
@@ -104,6 +114,8 @@ export const defaultSettings: Settings = {
   dailyGoal: 1,
   testLength: 60,
   showStarterShelf: true,
+  welcomeBookAdded: false,
+  bookLooks: {},
 };
 
 export type SettingKey = keyof Settings;
@@ -147,6 +159,19 @@ const readers: { readonly [K in SettingKey]: Reader<Settings[K]> } = {
       : undefined,
   testLength: oneOf(testLengths),
   showStarterShelf: flag,
+  welcomeBookAdded: flag,
+  bookLooks: (value) => {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+    const looks: Record<string, BookLook> = {};
+    for (const [id, look] of Object.entries(value as Record<string, unknown>)) {
+      if (typeof look !== 'object' || look === null) continue;
+      const { theme, readingFont } = look as Record<string, unknown>;
+      const chosenTheme = oneOf(themes)(theme);
+      const chosenFont = oneOf(readingFontChoices)(readingFont);
+      if (chosenTheme && chosenFont) looks[id] = { theme: chosenTheme, readingFont: chosenFont };
+    }
+    return looks;
+  },
 };
 
 function read<K extends SettingKey>(key: K, stored: Readonly<Record<string, string>>): Settings[K] {
@@ -177,6 +202,8 @@ export function parseSettings(stored: Readonly<Record<string, string>>): Setting
     dailyGoal: read('dailyGoal', stored),
     testLength: read('testLength', stored),
     showStarterShelf: read('showStarterShelf', stored),
+    welcomeBookAdded: read('welcomeBookAdded', stored),
+    bookLooks: read('bookLooks', stored),
   };
 }
 
