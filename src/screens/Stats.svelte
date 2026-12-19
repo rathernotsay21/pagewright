@@ -51,6 +51,7 @@
   const finished = $derived(books.filter((book) => book.progress >= 1).length);
   const heat = $derived(weak ? keyHeat(weak) : new Map());
   const pairs = $derived(weak ? slowestPairs(weak) : []);
+  const slowestMs = $derived(Math.max(1, ...pairs.map((pair) => pair.averageMs)));
   const earnedAt = $derived(new Map(earned.map((entry) => [entry.id, entry.earnedAt])));
 
   const dateOf = (day: string) => {
@@ -199,6 +200,17 @@
   />
 {:else if history}
   <div class="stats">
+    <section class="card" aria-labelledby="calendar">
+      <header>
+        <h2 id="calendar">Practice calendar</h2>
+        <p class="meta">
+          {practicedDays}
+          {practicedDays === 1 ? 'day' : 'days'} with typing in the past year
+        </p>
+      </header>
+      <Calendar weeks={calendar} />
+    </section>
+
     <section class="top" aria-label="Today">
       <div class="card tile goal">
         <h2>Daily goal</h2>
@@ -320,6 +332,73 @@
       </ul>
     </section>
 
+    <section class="card" aria-labelledby="weak">
+      <header>
+        <h2 id="weak">Weak spots</h2>
+        <p class="meta">From every page, test and drill. Point at a key for its numbers.</p>
+      </header>
+      <div class="keys">
+        <KeyboardHeat {heat} />
+      </div>
+      <div class="lists">
+        <div class="sub">
+          <h3>Slowest letter pairs</h3>
+          {#if pairs.length === 0}
+            <p class="hint">Type a few more pages to see these.</p>
+          {:else}
+            <ol class="pairs">
+              {#each pairs as pair (pair.pair)}
+                <li
+                  title="Average time from the first letter to the second, over {pair.attempts} times typed"
+                >
+                  <span class="pair">{pair.pair}</span>
+                  <span class="pair-bar" aria-hidden="true">
+                    <span style:width="{(pair.averageMs / slowestMs) * 100}%"></span>
+                  </span>
+                  <span class="ms">{Math.round(pair.averageMs)} ms</span>
+                </li>
+              {/each}
+            </ol>
+          {/if}
+        </div>
+        <div class="sub">
+          <h3>Most-missed words</h3>
+          {#if !weak || weak.words.length === 0}
+            <p class="hint">Words you miss will collect here.</p>
+          {:else}
+            <ul class="words">
+              {#each weak.words.slice(0, 12) as word (word.word)}
+                <li>
+                  <button
+                    type="button"
+                    class="word"
+                    title="Missed {word.misses} {word.misses === 1
+                      ? 'time'
+                      : 'times'}. Click to practice it."
+                    onclick={() => {
+                      onpractice(word.word);
+                    }}
+                  >
+                    {word.word}<span class="misses">
+                      <span class="visually-hidden">, missed </span>{word.misses}<span
+                        class="visually-hidden"
+                      >
+                        {word.misses === 1 ? 'time' : 'times'}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              {/each}
+            </ul>
+            <div class="drill">
+              <button type="button" class="primary" onclick={ondrill}>Practice weak words</button>
+              <p class="hint">A one-minute drill from your own books. Or click a word above.</p>
+            </div>
+          {/if}
+        </div>
+      </div>
+    </section>
+
     <section class="card" aria-labelledby="trend">
       <header>
         <h2 id="trend">Last 90 days</h2>
@@ -378,17 +457,6 @@
       </div>
     </section>
 
-    <section class="card" aria-labelledby="calendar">
-      <header>
-        <h2 id="calendar">Practice calendar</h2>
-        <p class="meta">
-          {practicedDays}
-          {practicedDays === 1 ? 'day' : 'days'} with typing in the past year
-        </p>
-      </header>
-      <Calendar weeks={calendar} />
-    </section>
-
     <section class="card" aria-labelledby="bests">
       <header>
         <h2 id="bests">Personal bests</h2>
@@ -442,67 +510,6 @@
         </table>
       {/if}
     </section>
-
-    <section class="card" aria-labelledby="weak">
-      <header>
-        <h2 id="weak">Weak spots</h2>
-        {#if weak && weak.words.length > 0}
-          <button
-            type="button"
-            class="primary"
-            title="A one-minute drill of the words you miss, from your own books"
-            onclick={ondrill}
-          >
-            Practice weak words
-          </button>
-        {/if}
-      </header>
-      <p class="hint">From every page, test and drill. Point at a key for its numbers.</p>
-      <KeyboardHeat {heat} />
-      <div class="lists">
-        <div>
-          <h3>Slowest letter pairs</h3>
-          {#if pairs.length === 0}
-            <p class="hint">Type a few more pages to see these.</p>
-          {:else}
-            <ol class="pairs">
-              {#each pairs as pair (pair.pair)}
-                <li
-                  title="Average time from the first letter to the second, over {pair.attempts} times typed"
-                >
-                  <span class="pair">{pair.pair}</span>
-                  <span class="ms">{Math.round(pair.averageMs)} ms</span>
-                </li>
-              {/each}
-            </ol>
-          {/if}
-        </div>
-        <div>
-          <h3>Most-missed words</h3>
-          {#if !weak || weak.words.length === 0}
-            <p class="hint">Words you miss will collect here.</p>
-          {:else}
-            <p class="words">
-              {#each weak.words.slice(0, 16) as word (word.word)}
-                <button
-                  type="button"
-                  class="word"
-                  title="Missed {word.misses} {word.misses === 1
-                    ? 'time'
-                    : 'times'}. Click to practice it."
-                  onclick={() => {
-                    onpractice(word.word);
-                  }}
-                >
-                  {word.word}
-                </button>
-              {/each}
-            </p>
-            <p class="hint">Click a word to practice it on its own.</p>
-          {/if}
-        </div>
-      </div>
-    </section>
   </div>
 {/if}
 
@@ -532,10 +539,6 @@
 
   .card > header h2 {
     margin: 0;
-  }
-
-  .card > header .primary {
-    align-self: center;
   }
 
   h2 {
@@ -853,23 +856,43 @@
 
   /* Weak spots */
 
+  .keys {
+    display: flex;
+    justify-content: center;
+    padding: var(--space-2) 0 var(--space-5);
+    font-size: var(--text-md);
+  }
+
   .lists {
     display: grid;
-    grid-template-columns: 1fr 2fr;
-    gap: var(--space-6);
-    margin-top: var(--space-5);
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-4);
+  }
+
+  .sub {
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-sunken);
+  }
+
+  .sub h3 {
+    margin-bottom: var(--space-3);
   }
 
   .pairs {
+    display: grid;
+    gap: var(--space-2);
     padding: 0;
     margin: 0;
   }
 
   .pairs li {
-    display: flex;
-    justify-content: space-between;
-    padding: var(--space-1) 0;
-    border-bottom: 1px solid var(--color-line);
+    display: grid;
+    grid-template-columns: 2.5em 1fr 4.5em;
+    align-items: center;
+    gap: var(--space-3);
     list-style: none;
     font-size: var(--text-sm);
   }
@@ -878,7 +901,22 @@
     font-weight: 600;
   }
 
+  .pair-bar {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--color-surface);
+    overflow: hidden;
+  }
+
+  .pair-bar span {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--color-error) 70%, var(--color-surface));
+  }
+
   .ms {
+    text-align: right;
     font-variant-numeric: tabular-nums;
     color: var(--color-text-secondary);
   }
@@ -887,14 +925,23 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
-    margin: 0 0 var(--space-3);
+    padding: 0;
+    margin: 0;
+  }
+
+  .words li {
+    list-style: none;
   }
 
   .word {
-    padding: 2px var(--space-2);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
     border: 0;
-    border-radius: var(--radius-sm);
-    background: var(--color-surface-sunken);
+    border-radius: 999px;
+    background: var(--color-surface);
+    box-shadow: inset 0 0 0 1px var(--color-line);
     color: var(--color-ink);
     font: inherit;
     font-size: var(--text-sm);
@@ -903,6 +950,30 @@
   .word:hover,
   .word:focus-visible {
     background: var(--color-accent-soft);
+  }
+
+  .misses {
+    min-width: 1.6em;
+    padding: 0 var(--space-1);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-error) 22%, var(--color-surface));
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    color: var(--color-ink);
+  }
+
+  .drill {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin-top: auto;
+    padding-top: var(--space-4);
+  }
+
+  .drill .hint {
+    margin: 0;
   }
 
   .primary {
