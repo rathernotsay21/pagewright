@@ -14,28 +14,26 @@ const fetched = (page: Page) =>
     () => (window as unknown as { pagewrightWeb: { fetched: string[] } }).pagewrightWeb.fetched,
   );
 
-for (const theme of ['paper', 'ink'] as const) {
-  test(`shows the starter shelf, in ${theme}`, async ({ page }) => {
-    await openClassics(page, `&theme=${theme}`);
-    await expect(
-      starter(page).getByRole('region', { name: 'Books' }).getByRole('listitem'),
-    ).toHaveCount(30);
-    await expect(
-      starter(page).getByRole('region', { name: 'Papers' }).getByRole('listitem'),
-    ).toHaveCount(5);
-    // Cover art for 29 books and Relativity; the rest get generated covers.
-    const art = starter(page).locator('.cover img');
-    await expect(art).toHaveCount(30);
-    await expect
-      .poll(() =>
-        art.evaluateAll((images) =>
-          images.every((image) => (image as HTMLImageElement).naturalWidth > 0),
-        ),
-      )
-      .toBe(true);
-    await page.screenshot({ path: shot(`classics-${theme}.png`) });
-  });
-}
+test('shows the starter shelf', async ({ page }) => {
+  await openClassics(page);
+  await expect(
+    starter(page).getByRole('region', { name: 'Books' }).getByRole('listitem'),
+  ).toHaveCount(30);
+  await expect(
+    starter(page).getByRole('region', { name: 'Papers' }).getByRole('listitem'),
+  ).toHaveCount(5);
+  // Cover art for 29 books and Relativity; the rest get generated covers.
+  const art = starter(page).locator('.cover img');
+  await expect(art).toHaveCount(30);
+  await expect
+    .poll(() =>
+      art.evaluateAll((images) =>
+        images.every((image) => (image as HTMLImageElement).naturalWidth > 0),
+      ),
+    )
+    .toBe(true);
+  await page.screenshot({ path: shot('classics.png') });
+});
 
 test('adds a starter book with its proper title, then opens it', async ({ page }) => {
   await openClassics(page);

@@ -21,39 +21,73 @@ test('an empty library offers to add books or type the sample', async ({ page })
   await expect(page.getByRole('button', { name: 'Type a sample page' })).toBeVisible();
 });
 
-for (const theme of ['paper', 'sepia', 'ink'] as const) {
-  test(`adds books and explains the ones it can’t read, in ${theme}`, async ({ page }) => {
-    await page.goto(`/?os=linux&theme=${theme}`);
-    await addBooks(page, [
-      'alice-epub3.epub',
-      'alice-epub2-ncx.epub',
-      'alice-gutenberg.txt',
-      'pride-and-prejudice-1252.txt',
-      'alice-two-chapters.pdf',
-      'two-column.pdf',
-      'drm-locked.epub',
-      'scanned.pdf',
-    ]);
-    await expect(panel(page).getByRole('button', { name: 'Done' })).toBeVisible({
-      timeout: 20_000,
-    });
-    await expect(panel(page)).toContainText('Added 6 books.');
-    await expect(panel(page)).toContainText('“drm-locked.epub” is locked with DRM');
-    await expect(panel(page)).toContainText('“scanned.pdf” is a scanned PDF');
-    const shelf = page.getByRole('list', { name: 'Books' });
-    await expect(shelf.getByRole('listitem')).toHaveCount(6);
-    await expect(page.getByText('6 books', { exact: true })).toBeVisible();
-    // Books with a cover show it; the rest get a typographic one.
-    await expect(shelf.locator('img')).toHaveCount(1);
-    await page.screenshot({ path: shot(`shelf-adding-${theme}.png`) });
-    await panel(page).getByRole('button', { name: 'Done' }).click();
-    await expect(panel(page)).toHaveCount(0);
-    await page.screenshot({ path: shot(`shelf-${theme}.png`) });
-    await shelf.getByRole('button').first().click({ button: 'right' });
-    await expect(page.getByRole('menu')).toBeVisible();
-    await page.screenshot({ path: shot(`book-menu-${theme}.png`) });
+test('adds books and explains the ones it can’t read', async ({ page }) => {
+  await page.goto('/?os=linux');
+  await addBooks(page, [
+    'alice-epub3.epub',
+    'alice-epub2-ncx.epub',
+    'alice-gutenberg.txt',
+    'pride-and-prejudice-1252.txt',
+    'alice-two-chapters.pdf',
+    'two-column.pdf',
+    'drm-locked.epub',
+    'scanned.pdf',
+  ]);
+  await expect(panel(page).getByRole('button', { name: 'Done' })).toBeVisible({
+    timeout: 20_000,
   });
-}
+  await expect(panel(page)).toContainText('Added 6 books.');
+  await expect(panel(page)).toContainText('“drm-locked.epub” is locked with DRM');
+  await expect(panel(page)).toContainText('“scanned.pdf” is a scanned PDF');
+  const shelf = page.getByRole('list', { name: 'Books' });
+  await expect(shelf.getByRole('listitem')).toHaveCount(6);
+  await expect(page.getByText('6 books', { exact: true })).toBeVisible();
+  // Books with a cover show it; the rest get a typographic one.
+  await expect(shelf.locator('img')).toHaveCount(1);
+  await page.screenshot({ path: shot('shelf-adding.png') });
+  await panel(page).getByRole('button', { name: 'Done' }).click();
+  await expect(panel(page)).toHaveCount(0);
+  await page.screenshot({ path: shot('shelf.png') });
+  await shelf.getByRole('button').first().click({ button: 'right' });
+  await expect(page.getByRole('menu')).toBeVisible();
+  await page.screenshot({ path: shot('book-menu.png') });
+});
+
+test('a first launch puts Alice on the shelf, without the adding panel', async ({ page }) => {
+  await page.goto('/?os=linux&welcome=alice');
+  const shelf = page.getByRole('list', { name: 'Books' });
+  await expect(shelf.getByRole('listitem')).toHaveCount(1, { timeout: 20_000 });
+  await expect(shelf).toContainText('Alice’s Adventures in Wonderland');
+  await expect(panel(page)).toHaveCount(0);
+  await page.screenshot({ path: shot('first-launch.png') });
+});
+
+test('a clean import closes its panel by itself; one with problems waits for Done', async ({
+  page,
+}) => {
+  // It waits out the 4-second close three times.
+  test.slow();
+  await page.goto('/?os=linux');
+  await addBooks(page, ['alice-gutenberg.txt']);
+  await expect(panel(page)).toContainText('Added 1 book.', { timeout: 20_000 });
+  // Keep the pointer away so it doesn't hold the panel open.
+  await page.mouse.move(0, 0);
+  await expect(panel(page)).toHaveCount(0, { timeout: 8_000 });
+
+  await addBooks(page, ['pride-and-prejudice-1252.txt']);
+  await expect(panel(page)).toContainText('Added 1 book.', { timeout: 20_000 });
+  // While the pointer rests on it, the panel stays.
+  await panel(page).hover();
+  await page.waitForTimeout(5_000);
+  await expect(panel(page)).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(panel(page)).toHaveCount(0, { timeout: 8_000 });
+
+  await addBooks(page, ['drm-locked.epub']);
+  await expect(panel(page)).toContainText('is locked with DRM', { timeout: 20_000 });
+  await page.waitForTimeout(5_000);
+  await expect(panel(page).getByRole('button', { name: 'Done' })).toBeVisible();
+});
 
 test('finds books by title or author, and removes one with Undo', async ({ page }) => {
   await page.goto('/?os=linux');

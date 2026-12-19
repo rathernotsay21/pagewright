@@ -80,4 +80,16 @@ describe('theme', () => {
     expect(parseSettings({ theme: JSON.stringify('system') }).theme).toBe('ink');
     expect(parseSettings({ theme: JSON.stringify('terminal') }).theme).toBe('terminal');
   });
+
+  it('keeps each book’s own theme and font, dropping ones it can’t read', () => {
+    const stored = JSON.stringify({
+      '3': { theme: 'terminal', readingFont: 'jetbrains-mono' },
+      '4': { theme: 'neon', readingFont: 'jetbrains-mono' },
+      '5': 'slate',
+    });
+    expect(parseSettings({ bookLooks: stored }).bookLooks).toEqual({
+      '3': { theme: 'terminal', readingFont: 'jetbrains-mono' },
+    });
+    expect(parseSettings({ bookLooks: '[]' }).bookLooks).toEqual({});
+  });
 });
