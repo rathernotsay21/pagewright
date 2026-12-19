@@ -15,8 +15,13 @@ export default defineConfig({
     // Lets a machine with a preinstalled Chromium use it instead of downloading Playwright's.
     ...(chromium ? { launchOptions: { executablePath: chromium } } : {}),
   },
+  // A development build (the browser preview's stand-ins are development-only), served ready-made:
+  // a cold dev server compiles every module on first request, which under parallel tests pushed
+  // some past their time limit.
   webServer: {
-    command: 'npm run dev',
+    command:
+      'vite build --mode development --outDir dist-screens && vite preview --outDir dist-screens',
+    env: { NODE_ENV: 'development' },
     url: 'http://localhost:1420',
     reuseExistingServer: !process.env['CI'],
   },

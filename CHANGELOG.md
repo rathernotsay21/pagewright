@@ -4,6 +4,10 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### Testing
+
+- The screen tests run against a ready-built development copy of the app (`vite preview`) instead of the dev server, whose first-load compiling pushed some tests past their time limit in CI.
+
 ### 0.6.9: Shorter About box (test build)
 
 - About Pagewright shows only the version and a one-line description. The font and free-classics credits moved to CREDITS.md in the repository.
