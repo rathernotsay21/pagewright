@@ -4,6 +4,10 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### 0.6.13: Totals join the practice calendar (test build)
+
+- Words typed, Pages, Books finished and Time practiced now sit at the bottom of the practice calendar card, under "All time", instead of in a card of their own.
+
 ### 0.6.12: Stats page order and a tidier Weak spots card (test build)
 
 - The practice calendar is now at the top of Stats, and Weak spots comes right after Achievements.
