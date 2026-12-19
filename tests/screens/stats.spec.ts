@@ -85,14 +85,16 @@ test('the weak-words drill lasts a minute and builds on missed words', async ({ 
   await expect(page.getByRole('heading', { name: 'Weak spots' })).toBeVisible();
 });
 
-test('achievements come before the chart, which switches between speed and accuracy', async ({
+test('calendar, achievements and weak spots come before the chart, which switches between speed and accuracy', async ({
   page,
 }) => {
   await page.goto('/?os=linux&practice=demo');
   await expect(page.getByRole('radio', { name: 'Library' })).toBeVisible();
   await page.keyboard.press('Control+5');
   const headings = await page.getByRole('heading', { level: 2 }).allInnerTexts();
-  expect(headings.indexOf('Achievements')).toBeLessThan(headings.indexOf('Last 90 days'));
+  expect(headings[0]).toBe('Practice calendar');
+  expect(headings.indexOf('Achievements')).toBeLessThan(headings.indexOf('Weak spots'));
+  expect(headings.indexOf('Weak spots')).toBeLessThan(headings.indexOf('Last 90 days'));
   const achievements = page.getByRole('region', { name: 'Achievements' });
   await expect(achievements).toContainText(/\d+ of 10 earned/);
   // Unearned ones count toward the goal.

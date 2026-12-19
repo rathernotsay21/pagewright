@@ -4,6 +4,12 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### 0.6.12: Stats page order and a tidier Weak spots card (test build)
+
+- The practice calendar is now at the top of Stats, and Weak spots comes right after Achievements.
+- Most-missed words has its own card next to Daily goal and Streak, in place of the Level card. Each word shows how many times you missed it; click one to practice it, or use "Practice weak words" for the one-minute drill.
+- Weak spots is laid out evenly: the keyboard on the left, and the slowest letter pairs on the right with a bar for how slow each one is.
+
 ### 0.6.11: A clearer Stats page (test build)
 
 - Achievements now sit near the top, above the speed chart, as a compact grid with a count of how many you've earned. Achievements you haven't earned yet show how close you are, such as "13 of 30 days" or "Best 97% of 98%".
