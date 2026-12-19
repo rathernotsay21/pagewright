@@ -18,9 +18,19 @@
     ticks?: readonly { readonly index: number; readonly label: string }[];
     /** Rounds the scale out to steps of this size. */
     step: number;
+    /** Follows a point's value in the readout. */
+    valueName?: string;
   }
 
-  let { label, points, format, averageLabel, ticks = [], step }: Props = $props();
+  let {
+    label,
+    points,
+    format,
+    averageLabel,
+    ticks = [],
+    step,
+    valueName = 'that day',
+  }: Props = $props();
 
   const width = 640;
   const height = 168;
@@ -56,10 +66,54 @@
     });
     return path;
   });
+
+  /** The day the pointer or arrow keys are on, for the crosshair and its readout. */
+  let active: number | undefined = $state();
+  const shown = $derived(active === undefined ? undefined : points[active]);
+
+  function onpointermove(event: PointerEvent) {
+    const svg = event.currentTarget;
+    if (!(svg instanceof SVGSVGElement) || points.length === 0) return;
+    const box = svg.getBoundingClientRect();
+    const at = ((event.clientX - box.left) / box.width) * width;
+    const share = (at - left) / (width - left - right);
+    active = Math.max(0, Math.min(points.length - 1, Math.round(share * (points.length - 1))));
+  }
+
+  function onkeydown(event: KeyboardEvent) {
+    const step =
+      event.key === 'ArrowRight'
+        ? 1
+        : event.key === 'ArrowLeft'
+          ? -1
+          : event.key === 'End'
+            ? 1e6
+            : 0;
+    const home = event.key === 'Home';
+    if (step === 0 && !home) return;
+    event.preventDefault();
+    const from = active ?? points.length - 1;
+    active = home ? 0 : Math.max(0, Math.min(points.length - 1, from + step));
+  }
 </script>
 
 <figure class="chart">
-  <svg viewBox="0 0 {width} {height}" role="img" aria-label={label}>
+  <!-- The drawing is a picture to screen readers; arrow keys walk its days, read out below. -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+  <svg
+    viewBox="0 0 {width} {height}"
+    role="img"
+    aria-label={label}
+    tabindex="0"
+    {onpointermove}
+    onpointerleave={() => {
+      active = undefined;
+    }}
+    onblur={() => {
+      active = undefined;
+    }}
+    {onkeydown}
+  >
     {#each grid as value (value)}
       <line class="grid" x1={left} x2={width - right} y1={y(value)} y2={y(value)} />
       <text class="axis" x={left - 6} y={y(value) + 4} text-anchor="end">{format(value)}</text>
@@ -72,16 +126,47 @@
     {/if}
     {#each points as point, index (point.key)}
       {#if point.value !== undefined}
-        <circle class="point" cx={x(index)} cy={y(point.value)} r="3">
-          <title>
-            {point.label}: {format(point.value)}{point.average !== undefined && averageLabel
-              ? ` (${averageLabel.toLowerCase()} ${format(point.average)})`
-              : ''}
-          </title>
-        </circle>
+        <circle class="point" class:on={index === active} cx={x(index)} cy={y(point.value)} r="3" />
       {/if}
     {/each}
+    {#if active !== undefined && shown}
+      <line class="cross" x1={x(active)} x2={x(active)} y1={top} y2={height - bottom} />
+      {#if shown.value !== undefined}
+        <circle class="point on" cx={x(active)} cy={y(shown.value)} r="4.5" />
+      {/if}
+      {#if averageLabel && shown.average !== undefined}
+        <circle class="average-dot" cx={x(active)} cy={y(shown.average)} r="3.5" />
+      {/if}
+    {/if}
   </svg>
+  {#if active !== undefined && shown}
+    <div
+      class="readout"
+      class:flip={x(active) > width * 0.7}
+      style:left="{(x(active) / width) * 100}%"
+      role="status"
+    >
+      <span class="readout-date">{shown.label}</span>
+      {#if shown.value !== undefined}
+        <span class="readout-row">
+          <span class="key point-key" aria-hidden="true"></span><strong>
+            {format(shown.value)}
+          </strong>
+          {valueName}
+        </span>
+      {:else}
+        <span class="readout-row">No typing</span>
+      {/if}
+      {#if averageLabel && shown.average !== undefined}
+        <span class="readout-row">
+          <span class="key average-key" aria-hidden="true"></span><strong>
+            {format(shown.average)}
+          </strong>
+          {averageLabel.toLowerCase()}
+        </span>
+      {/if}
+    </div>
+  {/if}
   {#if averageLabel}
     <figcaption>
       <span class="key point-key" aria-hidden="true"></span> Each day
@@ -93,7 +178,72 @@
 
 <style>
   .chart {
+    position: relative;
     margin: 0;
+  }
+
+  svg:focus-visible {
+    outline: var(--focus-ring-width) solid var(--color-accent);
+    outline-offset: 4px;
+    border-radius: var(--radius-sm);
+  }
+
+  .cross {
+    stroke: var(--color-text-secondary);
+    stroke-width: 1;
+    stroke-dasharray: 2 3;
+  }
+
+  .point.on {
+    opacity: 1;
+    stroke: var(--color-surface);
+    stroke-width: 2;
+  }
+
+  .average-dot {
+    fill: var(--color-ink);
+    stroke: var(--color-surface);
+    stroke-width: 2;
+  }
+
+  .readout {
+    position: absolute;
+    top: 0;
+    display: grid;
+    gap: 2px;
+    margin-left: 12px;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow:
+      0 0 0 1px var(--color-line),
+      0 6px 18px var(--color-shadow);
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .readout.flip {
+    margin-left: 0;
+    transform: translateX(calc(-100% - 12px));
+  }
+
+  .readout-date {
+    color: var(--color-text-secondary);
+  }
+
+  .readout-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .readout strong {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ink);
   }
 
   svg {
@@ -117,10 +267,6 @@
   .point {
     fill: var(--color-accent);
     opacity: 0.45;
-  }
-
-  .point:hover {
-    opacity: 1;
   }
 
   .average {

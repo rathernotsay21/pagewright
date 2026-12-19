@@ -3,13 +3,15 @@
   import Plus from '@lucide/svelte/icons/plus';
   import { dailyGoals } from '../lib/app/settings';
   import type { BookSummary } from '../lib/library/types';
-  import { achievements } from '../lib/stats/achievements';
+  import { achievements, towardEach, type AchievementId } from '../lib/stats/achievements';
   import Badge from '../lib/stats/Badge.svelte';
   import Calendar from '../lib/stats/Calendar.svelte';
   import { formatAccuracy, formatCount, formatMinutes, formatWpm } from '../lib/stats/format';
   import {
+    addDays,
     bestsOf,
     byDay,
+    dayOf,
     calendarOf,
     dailySeries,
     levelOf,
@@ -91,6 +93,104 @@
       .sort((a, b) => b.best.wpm - a.best.wpm),
   );
   const pagesWord = (count: number) => (count === 1 ? 'page' : 'pages');
+
+  // The last seven days under the streak, today last.
+  const narrowDay = new Intl.DateTimeFormat(undefined, { weekday: 'narrow' });
+  const longDay = new Intl.DateTimeFormat(undefined, {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+  });
+  const week = $derived(
+    Array.from({ length: 7 }, (_, index) => {
+      const day = addDays(dayOf(now), index - 6);
+      return {
+        day,
+        met: (days.get(day)?.pages ?? 0) >= goal,
+        today: index === 6,
+        letter: narrowDay.format(dateOf(day)),
+      };
+    }),
+  );
+  const metThisWeek = $derived(week.filter((day) => day.met).length);
+
+  const earnedCount = $derived(achievements.filter(({ id }) => earnedAt.has(id)).length);
+  const furthestBook = $derived(
+    books.reduce((most, book) => (book.progress < 1 ? Math.max(most, book.progress) : most), 0),
+  );
+  const toward = $derived(
+    towardEach({ history: history ?? [], furthestBook, currentStreak: streaks.current }),
+  );
+  function towardText(id: AchievementId, done: number): string {
+    switch (id) {
+      case 'first-book':
+        return `Furthest book ${String(Math.floor(done * 100))}%`;
+      case 'streak-7':
+        return `${String(done)} of 7 days`;
+      case 'streak-30':
+        return `${String(done)} of 30 days`;
+      case 'pages-100':
+        return `${String(done)} of 100 pages`;
+      case 'wpm-60':
+        return `Best ${String(done)} of 60 wpm`;
+      case 'clean-page':
+        return `Best ${formatAccuracy(done)} of 98%`;
+      default:
+        return '';
+    }
+  }
+
+  const practicedDays = $derived(calendar.flat().filter((day) => day.level > 0).length);
+
+  /** The latest 7-day average, and how far it moved since the first one in the chart. */
+  function trendOf(points: readonly Point[]) {
+    const averages = points.flatMap((point) =>
+      point.average === undefined ? [] : [{ day: point.day, average: point.average }],
+    );
+    const first = averages[0];
+    const last = averages.at(-1);
+    if (!first || !last) return undefined;
+    return { now: last.average, change: last.average - first.average, since: first.day };
+  }
+  const speedTrend = $derived(trendOf(series.wpm));
+  const accuracyTrend = $derived(trendOf(series.accuracy));
+  const signed = (text: string, change: number) =>
+    change > 0 ? `+${text}` : change < 0 ? `−${text}` : text;
+
+  type Metric = 'speed' | 'accuracy';
+  let metric: Metric = $state('speed');
+  const metrics = $derived([
+    {
+      id: 'speed' as const,
+      name: 'Speed, 7-day average',
+      unit: ' wpm',
+      trend: speedTrend && {
+        value: formatWpm(speedTrend.now),
+        up: Math.round(speedTrend.change) > 0,
+        change: `${signed(formatWpm(Math.abs(speedTrend.change)), Math.round(speedTrend.change))} wpm since ${shortDate.format(dateOf(speedTrend.since))}`,
+      },
+    },
+    {
+      id: 'accuracy' as const,
+      name: 'Accuracy, 7-day average',
+      unit: '',
+      trend: accuracyTrend && {
+        value: formatAccuracy(accuracyTrend.now),
+        up: Math.round(accuracyTrend.change * 1000) > 0,
+        change: `${signed((Math.abs(accuracyTrend.change) * 100).toFixed(1), Math.round(accuracyTrend.change * 1000))} points since ${shortDate.format(dateOf(accuracyTrend.since))}`,
+      },
+    },
+  ]);
+
+  function onMetricKey(event: KeyboardEvent) {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    event.preventDefault();
+    metric = metric === 'speed' ? 'accuracy' : 'speed';
+    const list = (event.currentTarget as HTMLElement).parentElement;
+    requestAnimationFrame(() =>
+      list?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus(),
+    );
+  }
 </script>
 
 {#if history && history.length === 0}
@@ -100,12 +200,12 @@
 {:else if history}
   <div class="stats">
     <section class="top" aria-label="Today">
-      <div class="panel goal">
+      <div class="card tile goal">
         <h2>Daily goal</h2>
         <p class="big">
           {Math.min(streaks.today, goal)} <span class="of">of {goal} {pagesWord(goal)}</span>
         </p>
-        <div class="goal-bar" aria-hidden="true">
+        <div class="bar" aria-hidden="true">
           <span style:width="{Math.min(1, streaks.today / goal) * 100}%"></span>
         </div>
         <div class="stepper">
@@ -132,22 +232,34 @@
         </div>
       </div>
       <div
-        class="panel"
+        class="card tile"
         title="Days in a row you met your daily goal, in your local time. Today counts once you meet it; until midnight the streak isn’t broken."
       >
         <h2>Streak</h2>
         <p class="big">
           {streaks.current} <span class="of">{streaks.current === 1 ? 'day' : 'days'}</span>
         </p>
+        <ol class="week" aria-label="Goal met on {metThisWeek} of the last 7 days">
+          {#each week as day (day.day)}
+            <li
+              class:met={day.met}
+              class:today={day.today}
+              title="{longDay.format(dateOf(day.day))}: {day.met ? 'goal met' : 'goal not met'}"
+            >
+              <span class="dot" aria-hidden="true"></span>
+              <span class="letter" aria-hidden="true">{day.letter}</span>
+            </li>
+          {/each}
+        </ol>
         <p class="note">Best: {streaks.best} {streaks.best === 1 ? 'day' : 'days'}</p>
       </div>
       <div
-        class="panel"
+        class="card tile"
         title="Levels come from correct characters typed. Each level asks a little more than the last."
       >
         <h2>Level</h2>
         <p class="big">{level.level}</p>
-        <div class="goal-bar" aria-hidden="true">
+        <div class="bar" aria-hidden="true">
           <span style:width="{((totals.correct - level.from) / (level.to - level.from)) * 100}%"
           ></span>
         </div>
@@ -157,8 +269,8 @@
       </div>
     </section>
 
-    <section aria-labelledby="totals">
-      <h2 id="totals">Totals</h2>
+    <section class="card" aria-labelledby="totals">
+      <h2 id="totals" class="visually-hidden">Totals</h2>
       <dl class="totals">
         <div title="Correct characters ÷ 5, the standard word">
           <dt>Words typed</dt>
@@ -179,42 +291,108 @@
       </dl>
     </section>
 
-    <section aria-labelledby="speed">
-      <h2 id="speed">Speed, last 90 days</h2>
-      <p class="hint">
-        Words per minute each day, weighted by time typed, with the average of the 7 days up to each
-        day.
-      </p>
-      <LineChart
-        label="Words per minute each day for the last 90 days"
-        points={chartPoints(series.wpm)}
-        format={formatWpm}
-        averageLabel="7-day average"
-        {ticks}
-        step={10}
-      />
+    <section class="card" aria-labelledby="achievements">
+      <header>
+        <h2 id="achievements">Achievements</h2>
+        <p class="meta">{earnedCount} of {achievements.length} earned</p>
+      </header>
+      <ul class="badges">
+        {#each achievements as achievement (achievement.id)}
+          {@const at = earnedAt.get(achievement.id)}
+          {@const progress = at === undefined ? toward[achievement.id] : undefined}
+          {@const started = progress !== undefined && progress.done > 0}
+          <li class:locked={at === undefined} title={achievement.how}>
+            <Badge id={achievement.id} earned={at !== undefined} size={44} />
+            <p class="badge-title">{achievement.title}</p>
+            <p class="visually-hidden">{achievement.how}</p>
+            {#if at !== undefined}
+              <p class="badge-note">{fullDate.format(at)}</p>
+            {:else if progress && started}
+              <div class="bar small" aria-hidden="true">
+                <span style:width="{(progress.done / progress.of) * 100}%"></span>
+              </div>
+              <p class="badge-note">{towardText(achievement.id, progress.done)}</p>
+            {:else}
+              <p class="badge-note" aria-hidden="true">{achievement.how}</p>
+            {/if}
+          </li>
+        {/each}
+      </ul>
     </section>
 
-    <section aria-labelledby="accuracy">
-      <h2 id="accuracy">Accuracy, last 90 days</h2>
-      <p class="hint">Correct keystrokes ÷ all keystrokes each day; fixed mistakes still count.</p>
-      <LineChart
-        label="Accuracy each day for the last 90 days"
-        points={chartPoints(series.accuracy)}
-        format={percent}
-        averageLabel="7-day average"
-        {ticks}
-        step={0.02}
-      />
+    <section class="card" aria-labelledby="trend">
+      <header>
+        <h2 id="trend">Last 90 days</h2>
+      </header>
+      <div class="metrics" role="tablist" aria-label="Chart">
+        {#each metrics as item (item.id)}
+          <button
+            type="button"
+            role="tab"
+            id="tab-{item.id}"
+            aria-selected={metric === item.id}
+            aria-controls="trend-chart"
+            tabindex={metric === item.id ? 0 : -1}
+            onclick={() => {
+              metric = item.id;
+            }}
+            onkeydown={onMetricKey}
+          >
+            <span class="metric-name">{item.name}</span>
+            {#if item.trend}
+              <span class="metric-value">{item.trend.value}<small>{item.unit}</small></span>
+              <span class="metric-change" class:up={item.trend.up}>{item.trend.change}</span>
+            {:else}
+              <span class="metric-value">–</span>
+            {/if}
+          </button>
+        {/each}
+      </div>
+      <div id="trend-chart" role="tabpanel" aria-labelledby="tab-{metric}">
+        {#if metric === 'speed'}
+          <p class="hint">
+            Words per minute each day, weighted by time typed, with the average of the 7 days up to
+            each day.
+          </p>
+          <LineChart
+            label="Words per minute each day for the last 90 days"
+            points={chartPoints(series.wpm)}
+            format={formatWpm}
+            averageLabel="7-day average"
+            {ticks}
+            step={10}
+          />
+        {:else}
+          <p class="hint">
+            Correct keystrokes ÷ all keystrokes each day; fixed mistakes still count.
+          </p>
+          <LineChart
+            label="Accuracy each day for the last 90 days"
+            points={chartPoints(series.accuracy)}
+            format={percent}
+            averageLabel="7-day average"
+            {ticks}
+            step={0.02}
+          />
+        {/if}
+      </div>
     </section>
 
-    <section aria-labelledby="calendar">
-      <h2 id="calendar">Practice calendar</h2>
+    <section class="card" aria-labelledby="calendar">
+      <header>
+        <h2 id="calendar">Practice calendar</h2>
+        <p class="meta">
+          {practicedDays}
+          {practicedDays === 1 ? 'day' : 'days'} with typing in the past year
+        </p>
+      </header>
       <Calendar weeks={calendar} />
     </section>
 
-    <section aria-labelledby="bests">
-      <h2 id="bests">Personal bests</h2>
+    <section class="card" aria-labelledby="bests">
+      <header>
+        <h2 id="bests">Personal bests</h2>
+      </header>
       <p class="hint">
         Pages shorter than 200 characters, like a chapter’s last lines, aren’t counted.
       </p>
@@ -223,7 +401,7 @@
           <div>
             <dt>Fastest page</dt>
             <dd>
-              {formatWpm(bests.page.wpm)} wpm
+              {formatWpm(bests.page.wpm)}<small class="unit">wpm</small>
               <small>{fullDate.format(bests.page.finishedAt)}</small>
             </dd>
           </div>
@@ -241,7 +419,8 @@
           <div>
             <dt>Best {testName(seconds)}</dt>
             <dd>
-              {formatWpm(best.wpm)} wpm <small>{fullDate.format(best.finishedAt)}</small>
+              {formatWpm(best.wpm)}<small class="unit">wpm</small>
+              <small>{fullDate.format(best.finishedAt)}</small>
             </dd>
           </div>
         {/each}
@@ -264,8 +443,20 @@
       {/if}
     </section>
 
-    <section aria-labelledby="weak">
-      <h2 id="weak">Weak spots</h2>
+    <section class="card" aria-labelledby="weak">
+      <header>
+        <h2 id="weak">Weak spots</h2>
+        {#if weak && weak.words.length > 0}
+          <button
+            type="button"
+            class="primary"
+            title="A one-minute drill of the words you miss, from your own books"
+            onclick={ondrill}
+          >
+            Practice weak words
+          </button>
+        {/if}
+      </header>
       <p class="hint">From every page, test and drill. Point at a key for its numbers.</p>
       <KeyboardHeat {heat} />
       <div class="lists">
@@ -307,30 +498,10 @@
                 </button>
               {/each}
             </p>
-            <button type="button" class="primary" onclick={ondrill}>Practice weak words</button>
-            <p class="hint">A one-minute drill of the words you miss, from your own books.</p>
+            <p class="hint">Click a word to practice it on its own.</p>
           {/if}
         </div>
       </div>
-    </section>
-
-    <section aria-labelledby="achievements">
-      <h2 id="achievements">Achievements</h2>
-      <ul class="badges">
-        {#each achievements as achievement (achievement.id)}
-          {@const at = earnedAt.get(achievement.id)}
-          <li class:locked={at === undefined}>
-            <Badge id={achievement.id} earned={at !== undefined} />
-            <div>
-              <p class="badge-title">{achievement.title}</p>
-              <p class="note">
-                {achievement.how}
-                {#if at !== undefined}<br />Earned {fullDate.format(at)}{/if}
-              </p>
-            </div>
-          </li>
-        {/each}
-      </ul>
     </section>
   </div>
 {/if}
@@ -338,10 +509,33 @@
 <style>
   .stats {
     display: grid;
-    gap: var(--space-7);
+    gap: var(--space-4);
     max-width: 880px;
     margin: 0 auto;
     padding: var(--space-5) var(--space-6) var(--space-8);
+  }
+
+  .card {
+    padding: var(--space-5);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+
+  .card > header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-bottom: var(--space-3);
+  }
+
+  .card > header h2 {
+    margin: 0;
+  }
+
+  .card > header .primary {
+    align-self: center;
   }
 
   h2 {
@@ -356,6 +550,13 @@
     font-weight: 600;
   }
 
+  .meta {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
   .hint,
   .note {
     margin: 0 0 var(--space-3);
@@ -367,23 +568,28 @@
     margin: var(--space-1) 0 0;
   }
 
+  /* Today */
+
   .top {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: var(--space-4);
   }
 
-  .panel {
+  .tile {
+    display: flex;
+    flex-direction: column;
     padding: var(--space-4);
-    border-radius: var(--radius-lg);
-    background: var(--color-surface);
-    box-shadow: 0 0 0 1px var(--color-line);
   }
 
-  .panel h2 {
+  .tile h2 {
     font-size: var(--text-xs);
     font-weight: 600;
     color: var(--color-text-secondary);
+  }
+
+  .tile > :last-child {
+    margin-top: auto;
   }
 
   .big {
@@ -399,17 +605,18 @@
     color: var(--color-text-secondary);
   }
 
-  .goal-bar {
+  .bar {
     height: 4px;
-    margin-top: var(--space-2);
+    margin: var(--space-2) 0;
     border-radius: 2px;
     background: var(--color-surface-sunken);
     overflow: hidden;
   }
 
-  .goal-bar span {
+  .bar span {
     display: block;
     height: 100%;
+    border-radius: 2px;
     background: var(--color-accent);
   }
 
@@ -417,7 +624,6 @@
     display: flex;
     align-items: center;
     gap: var(--space-1);
-    margin-top: var(--space-2);
     font-size: var(--text-xs);
     color: var(--color-text-secondary);
   }
@@ -433,6 +639,50 @@
     color: var(--color-ink);
   }
 
+  .week {
+    display: flex;
+    justify-content: space-between;
+    padding: 0;
+    margin: var(--space-2) 0 var(--space-1);
+  }
+
+  .week li {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    list-style: none;
+  }
+
+  .dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--color-surface-sunken);
+    box-shadow: inset 0 0 0 1px var(--color-line);
+  }
+
+  .met .dot {
+    background: var(--color-accent);
+    box-shadow: none;
+  }
+
+  .today:not(.met) .dot {
+    box-shadow: inset 0 0 0 1.5px var(--color-accent);
+  }
+
+  .letter {
+    font-size: 10px;
+    line-height: 1;
+    color: var(--color-text-secondary);
+  }
+
+  .today .letter {
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+
+  /* Totals and bests */
+
   .totals,
   .bests {
     display: grid;
@@ -443,6 +693,7 @@
 
   .bests {
     grid-template-columns: repeat(3, 1fr);
+    gap: var(--space-5) var(--space-4);
   }
 
   dt {
@@ -464,9 +715,18 @@
     color: var(--color-text-secondary);
   }
 
+  dd small.unit,
+  .metric-value small {
+    display: inline;
+    margin-left: 0.3em;
+    font-size: var(--text-sm);
+    font-weight: 400;
+    color: var(--color-text-secondary);
+  }
+
   .books {
     width: 100%;
-    margin-top: var(--space-4);
+    margin-top: var(--space-5);
     border-collapse: collapse;
     font-size: var(--text-sm);
   }
@@ -489,6 +749,109 @@
   .books td:last-child {
     text-align: right;
   }
+
+  /* Achievements */
+
+  .badges {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: var(--space-4) var(--space-3);
+    padding: 0;
+    margin: 0;
+  }
+
+  .badges li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-2);
+    border-radius: var(--radius-md);
+    list-style: none;
+    text-align: center;
+  }
+
+  .locked :global(.badge) {
+    opacity: 0.7;
+  }
+
+  .badges .bar {
+    width: 72%;
+    margin: var(--space-1) 0 0;
+  }
+
+  .badge-title {
+    margin: var(--space-1) 0 0;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .badge-note {
+    margin: 0;
+    font-size: var(--text-xs);
+    line-height: 1.35;
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .locked .badge-title {
+    color: var(--color-text-secondary);
+  }
+
+  /* Speed and accuracy */
+
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+
+  .metrics button {
+    display: grid;
+    gap: 2px;
+    padding: var(--space-3) var(--space-4);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--color-line);
+    color: var(--color-ink);
+    font: inherit;
+    text-align: left;
+  }
+
+  .metrics button:hover {
+    background: var(--color-surface-sunken);
+  }
+
+  .metrics button[aria-selected='true'] {
+    background: var(--color-surface-sunken);
+    box-shadow: inset 0 0 0 2px var(--color-accent);
+  }
+
+  .metric-name {
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+  }
+
+  .metric-value {
+    font-size: var(--text-xl);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .metric-change {
+    font-size: var(--text-xs);
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .metric-change.up {
+    color: var(--color-accent);
+  }
+
+  /* Weak spots */
 
   .lists {
     display: grid;
@@ -524,7 +887,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
-    margin: 0 0 var(--space-4);
+    margin: 0 0 var(--space-3);
   }
 
   .word {
@@ -540,35 +903,6 @@
   .word:hover,
   .word:focus-visible {
     background: var(--color-accent-soft);
-  }
-
-  .lists .hint:last-child {
-    margin-top: var(--space-2);
-  }
-
-  .badges {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: var(--space-4) var(--space-5);
-    padding: 0;
-    margin: 0;
-  }
-
-  .badges li {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    list-style: none;
-  }
-
-  .badge-title {
-    margin: 0;
-    font-size: var(--text-sm);
-    font-weight: 600;
-  }
-
-  .locked .badge-title {
-    color: var(--color-text-secondary);
   }
 
   .primary {
@@ -589,11 +923,14 @@
     clip-path: inset(50%);
   }
 
-  @media (max-width: 720px) {
+  @media (max-width: 760px) {
     .top,
-    .lists,
-    .badges {
+    .lists {
       grid-template-columns: 1fr;
+    }
+
+    .badges {
+      grid-template-columns: repeat(3, 1fr);
     }
 
     .totals,

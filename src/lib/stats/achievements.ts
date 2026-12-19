@@ -60,3 +60,43 @@ export function earnedBy(progress: Progress): AchievementId[] {
   };
   return achievements.filter(({ id }) => checks[id]).map(({ id }) => id);
 }
+
+/** How far along a not-yet-earned achievement is, where that can be counted. */
+export interface Toward {
+  readonly done: number;
+  readonly of: number;
+}
+
+/** What progress toward the countable achievements is judged on. */
+export interface Standing {
+  readonly history: readonly Typed[];
+  /** The furthest any unfinished book on the shelf has been typed, 0 to 1. */
+  readonly furthestBook: number;
+  /** Days in a row with the goal met, up to today. */
+  readonly currentStreak: number;
+}
+
+/**
+ * Progress toward each achievement that has a count to show: streak days, pages, best speed, best
+ * accuracy, the furthest book. One-off firsts (a page, a chapter, a test, a drill) have none.
+ */
+export function towardEach(standing: Standing): Partial<Record<AchievementId, Toward>> {
+  const { history } = standing;
+  const pages = history.filter((typed) => typed.kind === 'page');
+  const full = (typed: Typed) => typed.characters >= shortestBest;
+  let fastest = 0;
+  let cleanest = 0;
+  for (const typed of history) {
+    if (!full(typed)) continue;
+    if (typed.kind !== 'drill') fastest = Math.max(fastest, typed.wpm);
+    if (typed.kind === 'page') cleanest = Math.max(cleanest, typed.accuracy);
+  }
+  return {
+    'first-book': { done: Math.min(1, standing.furthestBook), of: 1 },
+    'streak-7': { done: Math.min(7, standing.currentStreak), of: 7 },
+    'streak-30': { done: Math.min(30, standing.currentStreak), of: 30 },
+    'pages-100': { done: Math.min(100, pages.length), of: 100 },
+    'wpm-60': { done: Math.min(60, Math.floor(fastest)), of: 60 },
+    'clean-page': { done: Math.min(0.98, cleanest), of: 0.98 },
+  };
+}

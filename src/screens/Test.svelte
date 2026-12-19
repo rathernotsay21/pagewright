@@ -93,6 +93,7 @@
           format={formatWpm}
           {ticks}
           step={10}
+          valueName="wpm"
         />
       {/if}
     </section>
