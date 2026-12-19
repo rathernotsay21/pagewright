@@ -207,6 +207,27 @@
         </p>
       </header>
       <Calendar weeks={calendar} />
+      <div class="all-time">
+        <h3 id="totals">All time</h3>
+        <dl class="totals">
+          <div title="Correct characters ÷ 5, the standard word">
+            <dt>Words typed</dt>
+            <dd>{formatCount(totals.words)}</dd>
+          </div>
+          <div title="Book pages finished, including pages of books you’ve since reset">
+            <dt>Pages</dt>
+            <dd>{formatCount(totals.pages)}</dd>
+          </div>
+          <div title="Books on your shelf typed to the end">
+            <dt>Books finished</dt>
+            <dd>{finished}</dd>
+          </div>
+          <div title="Active typing time in pages, tests and drills; pauses aren’t counted">
+            <dt>Time practiced</dt>
+            <dd>{formatMinutes(totals.activeMs)}</dd>
+          </div>
+        </dl>
+      </div>
     </section>
 
     <section class="top" aria-label="Today">
@@ -302,28 +323,6 @@
           </button>
         {/if}
       </div>
-    </section>
-
-    <section class="card" aria-labelledby="totals">
-      <h2 id="totals" class="visually-hidden">Totals</h2>
-      <dl class="totals">
-        <div title="Correct characters ÷ 5, the standard word">
-          <dt>Words typed</dt>
-          <dd>{formatCount(totals.words)}</dd>
-        </div>
-        <div title="Book pages finished, including pages of books you’ve since reset">
-          <dt>Pages</dt>
-          <dd>{formatCount(totals.pages)}</dd>
-        </div>
-        <div title="Books on your shelf typed to the end">
-          <dt>Books finished</dt>
-          <dd>{finished}</dd>
-        </div>
-        <div title="Active typing time in pages, tests and drills; pauses aren’t counted">
-          <dt>Time practiced</dt>
-          <dd>{formatMinutes(totals.activeMs)}</dd>
-        </div>
-      </dl>
     </section>
 
     <section class="card" aria-labelledby="achievements">
@@ -680,6 +679,19 @@
     grid-template-columns: repeat(4, 1fr);
     gap: var(--space-4);
     margin: 0;
+  }
+
+  .all-time {
+    margin-top: var(--space-5);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-line);
+  }
+
+  .all-time h3 {
+    margin-bottom: var(--space-3);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--color-text-secondary);
   }
 
   .bests {
