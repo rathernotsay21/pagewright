@@ -4,6 +4,11 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### 0.6.14: Centered totals, plainer achievement wording (test build)
+
+- The totals under the practice calendar are centered, without the "All time" label.
+- Achievement descriptions are reworded to read more plainly, such as "Hit your daily goal seven days running" and "Complete a drill of the words you miss most."
+
 ### 0.6.13: Totals join the practice calendar (test build)
 
 - Words typed, Pages, Books finished and Time practiced now sit at the bottom of the practice calendar card, under "All time", instead of in a card of their own.

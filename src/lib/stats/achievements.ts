@@ -21,16 +21,20 @@ export interface Achievement {
 }
 
 export const achievements: readonly Achievement[] = [
-  { id: 'first-page', title: 'First page', how: 'Finish a page of a book.' },
-  { id: 'first-chapter', title: 'First chapter', how: 'Finish every page of a chapter.' },
-  { id: 'first-book', title: 'The End', how: 'Finish a whole book.' },
-  { id: 'streak-7', title: 'A week of pages', how: 'Meet your daily goal 7 days in a row.' },
-  { id: 'streak-30', title: 'A month of pages', how: 'Meet your daily goal 30 days in a row.' },
-  { id: 'pages-100', title: 'A hundred pages', how: 'Finish 100 pages.' },
-  { id: 'wpm-60', title: 'Sixty', how: 'Type a page or a test at 60 wpm or faster.' },
-  { id: 'clean-page', title: 'Clean page', how: 'Type a full page at 98% accuracy or better.' },
-  { id: 'first-test', title: 'Against the clock', how: 'Finish a typing test.' },
-  { id: 'first-drill', title: 'Weak words, stronger', how: 'Finish a weak-words drill.' },
+  { id: 'first-page', title: 'First page', how: 'Type your first page of a book.' },
+  { id: 'first-chapter', title: 'First chapter', how: 'Type every page of one chapter.' },
+  { id: 'first-book', title: 'The End', how: 'Type a whole book, cover to cover.' },
+  { id: 'streak-7', title: 'A week of pages', how: 'Hit your daily goal seven days running.' },
+  { id: 'streak-30', title: 'A month of pages', how: 'Hit your daily goal thirty days running.' },
+  { id: 'pages-100', title: 'A hundred pages', how: 'Type 100 pages of books.' },
+  { id: 'wpm-60', title: 'Sixty', how: 'Reach 60 wpm on a full page or a typing test.' },
+  { id: 'clean-page', title: 'Clean page', how: 'Type a full page with 98% accuracy or better.' },
+  { id: 'first-test', title: 'Against the clock', how: 'Complete a timed typing test.' },
+  {
+    id: 'first-drill',
+    title: 'Weak words, stronger',
+    how: 'Complete a drill of the words you miss most.',
+  },
 ];
 
 /** What the achievements are judged on. Chapters finished are reported as they happen. */
