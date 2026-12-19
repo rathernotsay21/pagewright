@@ -38,17 +38,13 @@ const stat = (page: Page, name: string) =>
     .filter({ has: page.locator('dt', { hasText: new RegExp(`^${name}$`) }) })
     .locator('dd');
 
-for (const theme of ['paper', 'sepia', 'ink'] as const) {
-  test(`the book page in ${theme}`, async ({ page }) => {
-    await openAlice(page, `&theme=${theme}&length=short`);
-    await expect(stat(page, 'Pages')).toHaveText(/^0 \/ \d+$/);
-    await page
-      .getByRole('button', { name: 'Show pages of CHAPTER I. Down the Rabbit-Hole' })
-      .click();
-    await expect(page.getByRole('button', { name: 'Page 1, current' })).toBeVisible();
-    await page.screenshot({ path: shot(`book-${theme}.png`) });
-  });
-}
+test('the book page', async ({ page }) => {
+  await openAlice(page, '&length=short');
+  await expect(stat(page, 'Pages')).toHaveText(/^0 \/ \d+$/);
+  await page.getByRole('button', { name: 'Show pages of CHAPTER I. Down the Rabbit-Hole' }).click();
+  await expect(page.getByRole('button', { name: 'Page 1, current' })).toBeVisible();
+  await page.screenshot({ path: shot('book.png') });
+});
 
 test('typing pages records progress, and the results compare with the book average', async ({
   page,
@@ -178,4 +174,34 @@ test('a page left part-way reopens at the same letter and shows in Recent', asyn
   await page.getByRole('button', { name: 'Back to book' }).click();
   await page.getByRole('button', { name: 'Show pages of CHAPTER I. Down the Rabbit-Hole' }).click();
   await expect(page.getByRole('button', { name: 'Page 1, current' })).toBeVisible();
+});
+
+test('each book keeps its own theme; other books and the sample use the default', async ({
+  page,
+}) => {
+  await openAlice(page, '&welcome=alice');
+  const html = page.locator('html');
+  const settings = page.getByRole('button', { name: 'Typing settings' });
+  await page.getByRole('button', { name: /^Start typing/ }).click();
+  await expect(html).toHaveAttribute('data-theme', 'ink');
+  await settings.click();
+  await page.getByRole('radio', { name: 'Terminal' }).click();
+  await expect(html).toHaveAttribute('data-theme', 'terminal');
+  await page.getByRole('button', { name: 'Back to book' }).click();
+  // Pages outside typing stay in Ink.
+  await expect(html).toHaveAttribute('data-theme', 'ink');
+
+  // The other book (the first-launch Alice) still types in the default.
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await page.getByRole('button', { name: /^Alice’s Adventures in Wonderland/ }).click();
+  await page.getByRole('button', { name: /^Start typing/ }).click();
+  await expect(html).toHaveAttribute('data-theme', 'ink');
+  await page.getByRole('button', { name: 'Back to book' }).click();
+
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await page.getByRole('button', { name: new RegExp(`^${title}`) }).click();
+  await page.getByRole('button', { name: /^(Start|Continue) typing/ }).click();
+  await expect(html).toHaveAttribute('data-theme', 'terminal');
+  await settings.click();
+  await expect(page.getByRole('combobox', { name: 'Font' })).toHaveValue('jetbrains-mono');
 });

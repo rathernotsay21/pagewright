@@ -5,6 +5,7 @@
   import Toolbar from './lib/app/Toolbar.svelte';
   import type { Command, Section } from './lib/app/commands';
   import {
+    defaultSettings,
     readingFonts,
     serializeSetting,
     stepReadingSize,
@@ -23,6 +24,7 @@
   import Typing from './screens/typing/Typing.svelte';
   import { Browse } from './lib/classics/browse.svelte';
   import { gutenbergCatalog } from './lib/classics/catalog';
+  import { starterFile, welcomeBook } from './lib/classics/starter';
   import { Importer } from './lib/import/importer';
   import FoldersDialog from './lib/library/FoldersDialog.svelte';
   import ImportPanel from './lib/library/ImportPanel.svelte';
@@ -153,6 +155,7 @@
     void shelf.refresh().then(async () => {
       const last = shelf.books.find((book) => book.openedAt !== null);
       if (last && !current) adopt(await shelf.load(last.id));
+      await addWelcomeBook();
       await checkAchievements();
       await scanFolders(untrack(() => settings.libraryFolders));
     });
@@ -199,6 +202,14 @@
       shelf.dismissOutcomes();
       await openBook(only.id);
     }
+  }
+
+  /** A first launch puts Alice on the empty shelf, once, so there's a book to open right away. */
+  async function addWelcomeBook() {
+    if (settings.welcomeBookAdded || !shelf.loaded) return;
+    await update('welcomeBookAdded', true);
+    if (shelf.books.length === 0)
+      await shelf.add([starterFile(welcomeBook, platform)], { quiet: true });
   }
 
   async function chooseBooks() {
@@ -598,14 +609,43 @@
     recent = loaded.ok ? loaded.value : [];
     if (!loaded.ok) notice = `Pagewright couldn’t list recent pages: ${loaded.error.message}`;
   }
-  const theme = $derived(settings.theme);
+  // A book being typed can have its own theme and font; the sample page, tests and drills use the
+  // main ones.
+  const bookLook = $derived(
+    view.kind === 'typing' && !view.sample && current
+      ? settings.bookLooks[String(current.book.id)]
+      : undefined,
+  );
+  const typingSettings = $derived(bookLook ? { ...settings, ...bookLook } : settings);
+
+  /** While a book is typed, a theme or font change is saved for that book alone. */
+  function updateTyping<K extends SettingKey>(key: K, value: Settings[K]) {
+    if (
+      (key === 'theme' || key === 'readingFont') &&
+      view.kind === 'typing' &&
+      !view.sample &&
+      current
+    ) {
+      const id = String(current.book.id);
+      const look = { theme: typingSettings.theme, readingFont: typingSettings.readingFont };
+      void update('bookLooks', { ...settings.bookLooks, [id]: { ...look, [key]: value } });
+      return;
+    }
+    void update(key, value);
+  }
+
+  // The chosen theme colors only the typing screens (pages, tests and drills).
+  // The library, book pages and stats always stay in the default, Ink.
+  const theme = $derived(
+    view.kind === 'typing' || view.kind === 'run' ? typingSettings.theme : defaultSettings.theme,
+  );
 
   $effect(() => {
     const root = document.documentElement;
     root.dataset['theme'] = theme;
     root.dataset['os'] = platform.os;
     root.style.setProperty('--reading-size', `${settings.readingSize}px`);
-    root.style.setProperty('--font-reading', readingFonts[settings.readingFont].family);
+    root.style.setProperty('--font-reading', readingFonts[typingSettings.readingFont].family);
   });
 
   $effect(() => {
@@ -769,9 +809,9 @@
             chapter={page.chapter}
             page={view.page}
             pages={pages.length}
-            {settings}
+            settings={typingSettings}
             {fullscreen}
-            onsetting={update}
+            onsetting={updateTyping}
             onpage={showPage}
             onrestart={() => {
               run('restart-page');

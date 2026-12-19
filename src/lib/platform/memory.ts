@@ -529,6 +529,8 @@ export function memoryOptionsFromLocation(
   const offline = params.get('web') === 'offline';
   // ?starter=hidden starts with the bundled classics hidden.
   if (params.get('starter') === 'hidden') settings['showStarterShelf'] = 'false';
+  // Previews start with an empty library; ?welcome=alice starts as a first launch does, with Alice added.
+  if (params.get('welcome') !== 'alice') settings['welcomeBookAdded'] = 'true';
   return {
     os,
     settings,

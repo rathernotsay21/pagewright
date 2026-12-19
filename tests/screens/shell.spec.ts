@@ -3,19 +3,33 @@ import { expect, test } from '@playwright/test';
 // Pictures for people to review (CI uploads them); the assertions are what pass or fail.
 const shot = (name: string) => `test-results/screens/${name}`;
 
-for (const theme of ['paper', 'sepia', 'ink', 'slate', 'terminal'] as const) {
-  for (const os of ['macos', 'linux'] as const) {
-    test(`library in ${theme} on ${os}`, async ({ page }) => {
-      await page.goto(`/?os=${os}&theme=${theme}`);
-      await expect(page.getByRole('radio', { name: 'Library' })).toHaveAttribute(
-        'aria-checked',
-        'true',
-      );
-      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-      await page.screenshot({ path: shot(`library-${theme}-${os}.png`) });
-    });
-  }
+for (const os of ['macos', 'linux'] as const) {
+  test(`library on ${os}`, async ({ page }) => {
+    await page.goto(`/?os=${os}`);
+    await expect(page.getByRole('radio', { name: 'Library' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'ink');
+    await page.screenshot({ path: shot(`library-${os}.png`) });
+  });
 }
+
+test('a typing theme colors only the typing screen; the rest stays in Ink', async ({ page }) => {
+  const html = page.locator('html');
+  await page.goto('/?os=linux&theme=terminal');
+  await expect(page.getByRole('radio', { name: 'Library' })).toBeVisible();
+  await expect(html).toHaveAttribute('data-theme', 'ink');
+  await page.getByRole('button', { name: 'Type a sample page' }).click();
+  await expect(page.getByRole('textbox', { name: 'Type the page' })).toBeFocused();
+  await expect(html).toHaveAttribute('data-theme', 'terminal');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Back to library' }).click();
+  await expect(page.getByRole('radio', { name: 'Library' })).toBeVisible();
+  await expect(html).toHaveAttribute('data-theme', 'ink');
+  await page.getByRole('radio', { name: 'Stats' }).click();
+  await expect(html).toHaveAttribute('data-theme', 'ink');
+});
 
 test('starts in Ink, whatever the system appearance', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });

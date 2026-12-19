@@ -1,3 +1,5 @@
+import type { BookFile, Platform } from '../platform/types';
+
 /**
  * The free classics bundled with Pagewright (src-tauri/classics). Each file's title and author are
  * set here because the files spell them for catalogs ("Carroll, Lewis"), not for a shelf.
@@ -29,8 +31,16 @@ const book = (file: string, title: string, author: string, id: number, art = tru
   ...(art ? { cover: `${file}-cover.jpg` } : {}),
 });
 
+/** The book a first launch puts on the empty shelf, so there's something to open right away. */
+export const welcomeBook = book(
+  'alice-in-wonderland',
+  'Alice’s Adventures in Wonderland',
+  'Lewis Carroll',
+  11,
+);
+
 export const starters: readonly Starter[] = [
-  book('alice-in-wonderland', 'Alice’s Adventures in Wonderland', 'Lewis Carroll', 11),
+  welcomeBook,
   book('peter-pan', 'Peter Pan', 'J. M. Barrie', 16),
   book('a-christmas-carol', 'A Christmas Carol', 'Charles Dickens', 46),
   book('sherlock-holmes', 'The Adventures of Sherlock Holmes', 'Arthur Conan Doyle', 1661),
@@ -104,6 +114,21 @@ export const starters: readonly Starter[] = [
 ];
 
 /** Where a book came from, for Book info: the site's name and a note on what was changed. */
+/** A starter as a file for the shelf, with its proper title, author and source. */
+export function starterFile(starter: Starter, platform: Pick<Platform, 'readStarter'>): BookFile {
+  return {
+    name: starter.file,
+    path: undefined,
+    about: {
+      title: starter.title,
+      author: starter.author,
+      sourceUrl: starter.sourceUrl,
+      ...(starter.cover ? {} : { plainCover: true }),
+    },
+    read: () => platform.readStarter(starter.file),
+  };
+}
+
 export function sourceOf(url: string): { readonly name: string; readonly note: string } {
   const host = (() => {
     try {

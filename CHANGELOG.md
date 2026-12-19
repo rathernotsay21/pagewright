@@ -8,6 +8,13 @@ Pagewright follows semantic versioning.
 
 - The screen tests run against a ready-built development copy of the app (`vite preview`) instead of the dev server, whose first-load compiling pushed some tests past their time limit in CI.
 
+### 0.6.10: Per-book themes, Alice on first launch, self-closing Added panel (test build)
+
+- Themes now color only the typing screen. The library, book pages, Recent, Free classics and Stats always stay in Ink.
+- Each book remembers its own theme and font: choose Terminal while typing one book and it stays Terminal, while other books keep the default. The sample page, typing tests and drills use the default theme and font.
+- A first launch puts Alice’s Adventures in Wonderland on the shelf, so there is a book to open right away. It happens once; a removed Alice doesn't come back.
+- After books are added, the "Added 1 book" panel closes on its own after 4 seconds; Done still closes it at once. It stays open while the pointer is over it, and waits for Done when some files couldn't be added, so the reasons can be read.
+
 ### 0.6.9: Shorter About box (test build)
 
 - About Pagewright shows only the version and a one-line description. The font and free-classics credits moved to CREDITS.md in the repository.

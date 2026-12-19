@@ -17,9 +17,34 @@
   );
 
   const books = (count: number) => (count === 1 ? '1 book' : `${String(count)} books`);
+
+  /** How long a finished import with nothing wrong stays on screen. */
+  const closeAfter = 4000;
+
+  // The pointer or keyboard focus on the panel holds it open, so it never
+  // vanishes while someone is reading it or reaching for Done.
+  let hovered = $state(false);
+  let focused = $state(false);
+
+  // A clean import closes itself. One with problems waits for Done, so the
+  // reasons can be read.
+  $effect(() => {
+    if (progress || outcomes.length === 0 || problems.length > 0 || hovered || focused) return;
+    const timer = setTimeout(ondismiss, closeAfter);
+    return () => {
+      clearTimeout(timer);
+    };
+  });
 </script>
 
-<section class="panel" aria-label="Adding books">
+<section
+  class="panel"
+  aria-label="Adding books"
+  onpointerenter={() => (hovered = true)}
+  onpointerleave={() => (hovered = false)}
+  onfocusin={() => (focused = true)}
+  onfocusout={() => (focused = false)}
+>
   {#if progress}
     <div class="running" role="status">
       <p>
