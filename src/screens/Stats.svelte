@@ -14,7 +14,6 @@
     dayOf,
     calendarOf,
     dailySeries,
-    levelOf,
     streaksOf,
     totalsOf,
     type Point,
@@ -44,7 +43,6 @@
   const days = $derived(byDay(history ?? []));
   const streaks = $derived(streaksOf(days, goal, now));
   const totals = $derived(totalsOf(history ?? []));
-  const level = $derived(levelOf(totals.correct));
   const series = $derived(dailySeries(days, now, 90));
   const calendar = $derived(calendarOf(days, now));
   const bests = $derived(bestsOf(history ?? []));
@@ -265,19 +263,44 @@
         </ol>
         <p class="note">Best: {streaks.best} {streaks.best === 1 ? 'day' : 'days'}</p>
       </div>
-      <div
-        class="card tile"
-        title="Levels come from correct characters typed. Each level asks a little more than the last."
-      >
-        <h2>Level</h2>
-        <p class="big">{level.level}</p>
-        <div class="bar" aria-hidden="true">
-          <span style:width="{((totals.correct - level.from) / (level.to - level.from)) * 100}%"
-          ></span>
-        </div>
-        <p class="note">
-          {formatCount(level.to - totals.correct)} characters to level {level.level + 1}
-        </p>
+      <div class="card tile words-tile">
+        <h2>Most-missed words</h2>
+        {#if !weak || weak.words.length === 0}
+          <p class="note">Words you miss will collect here, ready to practice.</p>
+        {:else}
+          <ul class="words">
+            {#each weak.words.slice(0, 6) as word (word.word)}
+              <li>
+                <button
+                  type="button"
+                  class="word"
+                  title="Missed {word.misses} {word.misses === 1
+                    ? 'time'
+                    : 'times'}. Click to practice it."
+                  onclick={() => {
+                    onpractice(word.word);
+                  }}
+                >
+                  {word.word}<span class="misses">
+                    <span class="visually-hidden">, missed </span>{word.misses}<span
+                      class="visually-hidden"
+                    >
+                      {word.misses === 1 ? 'time' : 'times'}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            {/each}
+          </ul>
+          <button
+            type="button"
+            class="primary"
+            title="A one-minute drill of the words you miss, from your own books. Or click a word to practice just that one."
+            onclick={ondrill}
+          >
+            Practice weak words
+          </button>
+        {/if}
       </div>
     </section>
 
@@ -337,10 +360,10 @@
         <h2 id="weak">Weak spots</h2>
         <p class="meta">From every page, test and drill. Point at a key for its numbers.</p>
       </header>
-      <div class="keys">
-        <KeyboardHeat {heat} />
-      </div>
-      <div class="lists">
+      <div class="weak-grid">
+        <div class="keys">
+          <KeyboardHeat {heat} />
+        </div>
         <div class="sub">
           <h3>Slowest letter pairs</h3>
           {#if pairs.length === 0}
@@ -359,41 +382,6 @@
                 </li>
               {/each}
             </ol>
-          {/if}
-        </div>
-        <div class="sub">
-          <h3>Most-missed words</h3>
-          {#if !weak || weak.words.length === 0}
-            <p class="hint">Words you miss will collect here.</p>
-          {:else}
-            <ul class="words">
-              {#each weak.words.slice(0, 12) as word (word.word)}
-                <li>
-                  <button
-                    type="button"
-                    class="word"
-                    title="Missed {word.misses} {word.misses === 1
-                      ? 'time'
-                      : 'times'}. Click to practice it."
-                    onclick={() => {
-                      onpractice(word.word);
-                    }}
-                  >
-                    {word.word}<span class="misses">
-                      <span class="visually-hidden">, missed </span>{word.misses}<span
-                        class="visually-hidden"
-                      >
-                        {word.misses === 1 ? 'time' : 'times'}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              {/each}
-            </ul>
-            <div class="drill">
-              <button type="button" class="primary" onclick={ondrill}>Practice weak words</button>
-              <p class="hint">A one-minute drill from your own books. Or click a word above.</p>
-            </div>
           {/if}
         </div>
       </div>
@@ -856,17 +844,16 @@
 
   /* Weak spots */
 
+  .weak-grid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: var(--space-5);
+  }
+
   .keys {
     display: flex;
     justify-content: center;
-    padding: var(--space-2) 0 var(--space-5);
-    font-size: var(--text-md);
-  }
-
-  .lists {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-4);
   }
 
   .sub {
@@ -924,9 +911,9 @@
   .words {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2);
+    gap: 6px;
     padding: 0;
-    margin: 0;
+    margin: var(--space-2) 0 var(--space-3);
   }
 
   .words li {
@@ -936,15 +923,15 @@
   .word {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+    gap: 6px;
+    padding: 2px 4px 2px var(--space-2);
     border: 0;
     border-radius: 999px;
-    background: var(--color-surface);
+    background: var(--color-surface-sunken);
     box-shadow: inset 0 0 0 1px var(--color-line);
     color: var(--color-ink);
     font: inherit;
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
   }
 
   .word:hover,
@@ -963,17 +950,8 @@
     color: var(--color-ink);
   }
 
-  .drill {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
-    margin-top: auto;
-    padding-top: var(--space-4);
-  }
-
-  .drill .hint {
-    margin: 0;
+  .words-tile .primary {
+    align-self: flex-start;
   }
 
   .primary {
@@ -996,7 +974,7 @@
 
   @media (max-width: 760px) {
     .top,
-    .lists {
+    .weak-grid {
       grid-template-columns: 1fr;
     }
 
