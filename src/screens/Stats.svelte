@@ -208,7 +208,7 @@
       </header>
       <Calendar weeks={calendar} />
       <div class="all-time">
-        <h3 id="totals">All time</h3>
+        <h3 id="totals" class="visually-hidden">All-time totals</h3>
         <dl class="totals">
           <div title="Correct characters ÷ 5, the standard word">
             <dt>Words typed</dt>
@@ -687,11 +687,8 @@
     border-top: 1px solid var(--color-line);
   }
 
-  .all-time h3 {
-    margin-bottom: var(--space-3);
-    font-size: var(--text-xs);
-    font-weight: 600;
-    color: var(--color-text-secondary);
+  .all-time dl > div {
+    text-align: center;
   }
 
   .bests {
