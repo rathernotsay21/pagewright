@@ -6,9 +6,11 @@ const book = (name: string) => `tests/fixtures/books/${name}`;
 
 /** Adds books through Ctrl+O, as a person would through the open dialog. */
 async function addBooks(page: Page, names: readonly string[]) {
-  // The shortcut works once the window has drawn.
-  await expect(page.getByRole('radio', { name: 'Library' })).toBeVisible();
+  // Listen first: Playwright turns on file-chooser catching in the background, and a key press
+  // straight after can beat it, leaving the dialog uncaught. The check below gives it time, and
+  // the shortcut works once the window has drawn.
   const chooser = page.waitForEvent('filechooser');
+  await expect(page.getByRole('radio', { name: 'Library' })).toBeVisible();
   await page.keyboard.press('Control+O');
   await (await chooser).setFiles(names.map(book));
 }
