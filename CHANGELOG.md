@@ -4,6 +4,14 @@ Pagewright follows semantic versioning.
 
 ## Unreleased
 
+### 0.6.11: A clearer Stats page (test build)
+
+- Achievements now sit near the top, above the speed chart, as a compact grid with a count of how many you've earned. Achievements you haven't earned yet show how close you are, such as "13 of 30 days" or "Best 97% of 98%".
+- Speed and accuracy share one chart with two tabs. Each tab shows your 7-day average and how much it has moved over the 90 days, so both numbers are visible without switching.
+- Pointing at a chart (or using the arrow keys on it) shows a line at that day with its numbers, instead of needing to land exactly on a dot.
+- The Streak card shows the last 7 days as dots, so you can see which days met your goal.
+- Each section sits in its own card. The practice calendar says how many days you typed in the past year, and "Practice weak words" moved to the top of the Weak spots card.
+
 ### Testing
 
 - The screen tests run against a ready-built development copy of the app (`vite preview`) instead of the dev server, whose first-load compiling pushed some tests past their time limit in CI.

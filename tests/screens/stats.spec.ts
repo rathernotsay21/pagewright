@@ -6,7 +6,7 @@ test('stats show months of practice', async ({ page }) => {
   await page.goto('/?os=linux&practice=demo');
   await expect(page.getByRole('radio', { name: 'Library' })).toBeVisible();
   await page.keyboard.press('Control+5');
-  await expect(page.getByRole('heading', { name: 'Speed, last 90 days' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Last 90 days' })).toBeVisible();
   // The sections scroll inside the window; a tall window shows them all at once.
   await page.setViewportSize({ width: 1100, height: 3000 });
   await page.screenshot({ path: shot('stats.png') });
@@ -83,6 +83,37 @@ test('the weak-words drill lasts a minute and builds on missed words', async ({ 
     .getByRole('button', { name: /Back to stats/ })
     .click();
   await expect(page.getByRole('heading', { name: 'Weak spots' })).toBeVisible();
+});
+
+test('achievements come before the chart, which switches between speed and accuracy', async ({
+  page,
+}) => {
+  await page.goto('/?os=linux&practice=demo');
+  await expect(page.getByRole('radio', { name: 'Library' })).toBeVisible();
+  await page.keyboard.press('Control+5');
+  const headings = await page.getByRole('heading', { level: 2 }).allInnerTexts();
+  expect(headings.indexOf('Achievements')).toBeLessThan(headings.indexOf('Last 90 days'));
+  const achievements = page.getByRole('region', { name: 'Achievements' });
+  await expect(achievements).toContainText(/\d+ of 10 earned/);
+  // Unearned ones count toward the goal.
+  await expect(achievements).toContainText(/\d+ of 30 days/);
+
+  const speed = page.getByRole('tab', { name: /Speed/ });
+  const accuracy = page.getByRole('tab', { name: /Accuracy/ });
+  await expect(speed).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('img', { name: /Words per minute each day/ })).toBeVisible();
+  await speed.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(accuracy).toHaveAttribute('aria-selected', 'true');
+  await expect(accuracy).toBeFocused();
+  const chart = page.getByRole('img', { name: /Accuracy each day/ });
+  await expect(chart).toBeVisible();
+
+  // Pointing at the chart reads out that day.
+  const box = await chart.boundingBox();
+  if (!box) throw new Error('no chart');
+  await page.mouse.move(box.x + box.width * 0.95, box.y + box.height / 2);
+  await expect(page.getByRole('status').filter({ hasText: '7-day average' })).toBeVisible();
 });
 
 test('the daily goal can be raised and lowered', async ({ page }) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { achievements, earnedBy } from './achievements';
+import { achievements, earnedBy, towardEach } from './achievements';
 import type { Typed } from './types';
 
 const typed = (extra: Partial<Typed>): Typed => ({
@@ -47,5 +47,36 @@ describe('achievements', () => {
   it('doesn’t count a short page end toward speed or accuracy', () => {
     const short = typed({ characters: 50, wpm: 90, accuracy: 1 });
     expect(earnedBy({ ...none, history: [short] })).toEqual(['first-page']);
+  });
+});
+
+describe('progress toward achievements', () => {
+  const start = { history: [], furthestBook: 0, currentStreak: 0 };
+
+  it('counts from nothing', () => {
+    const toward = towardEach(start);
+    expect(toward['pages-100']).toEqual({ done: 0, of: 100 });
+    expect(toward['streak-7']).toEqual({ done: 0, of: 7 });
+    expect(toward['first-page']).toBeUndefined();
+  });
+
+  it('counts pages, streak days, the furthest book and the bests', () => {
+    const toward = towardEach({
+      history: [
+        typed({ wpm: 52.7, accuracy: 0.964 }),
+        typed({ kind: 'test', wpm: 55 }),
+        // Drills and short page ends don't count toward speed or accuracy.
+        typed({ kind: 'drill', wpm: 90 }),
+        typed({ characters: 50, wpm: 80, accuracy: 1 }),
+      ],
+      furthestBook: 0.42,
+      currentStreak: 12,
+    });
+    expect(toward['pages-100']).toEqual({ done: 2, of: 100 });
+    expect(toward['streak-7']).toEqual({ done: 7, of: 7 });
+    expect(toward['streak-30']).toEqual({ done: 12, of: 30 });
+    expect(toward['first-book']).toEqual({ done: 0.42, of: 1 });
+    expect(toward['wpm-60']).toEqual({ done: 55, of: 60 });
+    expect(toward['clean-page']).toEqual({ done: 0.964, of: 0.98 });
   });
 });
