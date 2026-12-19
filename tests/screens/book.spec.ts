@@ -6,8 +6,9 @@ const title = "Alice's Adventures in Wonderland";
 /** Adds Alice through Ctrl+O and opens its book page. */
 async function openAlice(page: Page, query = '') {
   await page.goto(`/?os=linux${query}`);
-  await expect(page.getByRole('radio', { name: 'Library' })).toBeVisible();
+  // Listen before the check, so file-chooser catching is on before the key (see library.spec.ts).
   const chooser = page.waitForEvent('filechooser');
+  await expect(page.getByRole('radio', { name: 'Library' })).toBeVisible();
   await page.keyboard.press('Control+O');
   await (await chooser).setFiles('tests/fixtures/books/alice-gutenberg.txt');
   await page
