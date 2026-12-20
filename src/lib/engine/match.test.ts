@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPunctuation, isTypable, matches } from './match';
+import { couldBecome, isPunctuation, isTypable, matches, sameScript } from './match';
 
 const strict = { ignoreAccents: false, ignoreCase: false };
 
@@ -59,5 +59,45 @@ describe('isPunctuation', () => {
     expect(isPunctuation(',')).toBe(true);
     expect(isPunctuation('’')).toBe(true);
     expect(isPunctuation('a')).toBe(false);
+  });
+});
+
+describe('couldBecome', () => {
+  const strict = { ignoreAccents: false, ignoreCase: false };
+  it.each([
+    ['ệ', 'e', true],
+    ['ệ', 'ê', true],
+    ['ệ', 'ẹ', true],
+    ['ệ', 'ế', false],
+    ['ệ', 'a', false],
+    ['đ', 'd', true],
+    ['Đ', 'D', true],
+    ['ư', 'u', true],
+    ['한', 'ㅎ', true],
+    ['한', '하', true],
+    ['한', '호', false],
+    ['가', '갑', true],
+    ['갈', '갋', true],
+    ['é', '´', true],
+    ['e', 'é', false],
+  ])('%s from %s: %s', (expected, composing, result) => {
+    expect(couldBecome(expected, composing, strict)).toBe(result);
+  });
+
+  it('ignores case when asked', () => {
+    expect(couldBecome('Ệ', 'e', { ignoreAccents: false, ignoreCase: true })).toBe(true);
+  });
+});
+
+describe('sameScript', () => {
+  it.each([
+    ['a', 'ệ', true],
+    ['z', '中', false],
+    ['に', '日', false],
+    ['ㅎ', '한', true],
+    [',', '中', true],
+    ['б', 'b', false],
+  ])('%s and %s: %s', (a, b, result) => {
+    expect(sameScript(a, b)).toBe(result);
   });
 });

@@ -286,6 +286,22 @@ fn receive_files(app: &AppHandle, paths: Vec<PathBuf>) {
     }
 }
 
+/// Tauri's Linux webview turns off input-method preedit, so Vietnamese, Chinese, Japanese and
+/// Korean input methods keep the word being composed in a window of their own and the page hears
+/// nothing until it's committed (often at Space). With preedit on, the page gets each step of the
+/// word as it's composed and can light the letters as they're typed.
+#[cfg(target_os = "linux")]
+fn show_composing_text(app: &tauri::App) {
+    use webkit2gtk::{InputMethodContextExt, WebViewExt};
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.with_webview(|webview| {
+            if let Some(context) = webview.inner().input_method_context() {
+                context.set_enable_preedit(true);
+            }
+        });
+    }
+}
+
 pub fn run() {
     let builder = tauri::Builder::default()
         // First, so a second launch (Open With while running) hands its files to this window instead.
@@ -314,6 +330,8 @@ pub fn run() {
             let cwd = std::env::current_dir().unwrap_or_default();
             app.state::<Opened>()
                 .push(files::paths_from_args(std::env::args().skip(1), &cwd));
+            #[cfg(target_os = "linux")]
+            show_composing_text(app);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

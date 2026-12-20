@@ -47,3 +47,102 @@ const punctuation = /^\p{P}$/u;
 export function isPunctuation(char: string): boolean {
   return punctuation.test(char);
 }
+
+// Scripts an input method can type in. A preedit in one script over text in another (pinyin
+// over Chinese, kana over kanji) can't be judged letter by letter until it is converted.
+const scripts = [
+  /\p{Script=Latin}/u,
+  /\p{Script=Greek}/u,
+  /\p{Script=Cyrillic}/u,
+  /\p{Script=Hangul}/u,
+  /\p{Script=Hiragana}/u,
+  /\p{Script=Katakana}/u,
+  /\p{Script=Han}/u,
+  /\p{Script=Bopomofo}/u,
+  /\p{Script=Thai}/u,
+  /\p{Script=Arabic}/u,
+  /\p{Script=Hebrew}/u,
+  /\p{Script=Devanagari}/u,
+];
+
+function scriptOf(char: string): number {
+  return scripts.findIndex((script) => script.test(char));
+}
+
+const han = /\p{Script=Han}/u;
+
+/** Chinese characters (and Japanese kanji), which input methods pick from a list of guesses. */
+export function isHan(char: string): boolean {
+  return han.test(char);
+}
+
+/** False when the two letters are in different scripts; punctuation and digits fit any. */
+export function sameScript(a: string, b: string): boolean {
+  const x = scriptOf(a);
+  const y = scriptOf(b);
+  return x === -1 || y === -1 || x === y;
+}
+
+// Letters with a stroke don't decompose; Vietnamese Telex types "đ" as d, then d again.
+const strokes: Record<string, string> = { đ: 'd\u0335', Đ: 'D\u0335' };
+
+// Hangul double final consonants, as the two finals they're typed from.
+const doubleFinals: Record<string, string> = {
+  ᆪ: 'ᆨᆺ',
+  ᆬ: 'ᆫᆽ',
+  ᆭ: 'ᆫᇂ',
+  ᆰ: 'ᆯᆨ',
+  ᆱ: 'ᆯᆷ',
+  ᆲ: 'ᆯᆸ',
+  ᆳ: 'ᆯᆺ',
+  ᆴ: 'ᆯᇀ',
+  ᆵ: 'ᆯᇁ',
+  ᆶ: 'ᆯᇂ',
+  ᆹ: 'ᆸᆺ',
+};
+const hangulFinal = /[\u11A8-\u11C2]/u;
+
+/** Splits a letter into the pieces an input method builds it from: base letters with their marks. */
+function pieces(char: string, options: MatchOptions): { base: string; marks: string[] }[] {
+  let spelled = (strokes[char] ?? char).normalize('NFKD');
+  spelled = spelled.replace(/[\u11AA-\u11B9]/gu, (final) => doubleFinals[final] ?? final);
+  if (options.ignoreCase) spelled = spelled.toLocaleLowerCase();
+  const parts: { base: string; marks: string[] }[] = [];
+  for (const piece of spelled) {
+    const last = parts.at(-1);
+    if (last && /\p{M}/u.test(piece)) last.marks.push(piece);
+    else parts.push({ base: piece, marks: [] });
+  }
+  return parts;
+}
+
+/**
+ * True when a letter still being composed can turn into the book's letter: "e" or "ê" on its way
+ * to "ệ" (marks come in any order), "d" to "đ", "ㅎ" or "하" to "한", or a dead key's mark waiting
+ * for its letter. Korean input shows the next syllable's first consonant on this one for a moment
+ * ("갑" while typing "가방"), so a trailing final consonant counts as on its way too.
+ */
+export function couldBecome(expected: string, composing: string, options: MatchOptions): boolean {
+  if (/^[\p{Sk}\p{M}]$/u.test(composing)) return true;
+  const target = pieces(expected, options);
+  const sofar = pieces(composing, options);
+  const fits = sofar.every((part, i) => {
+    const goal = target[i];
+    if (goal?.base !== part.base) return false;
+    const left = [...goal.marks];
+    return part.marks.every((mark) => {
+      const at = left.indexOf(mark);
+      if (at === -1) return false;
+      left.splice(at, 1);
+      return true;
+    });
+  });
+  if (fits && sofar.length <= target.length) return true;
+  const last = sofar.at(-1);
+  if (!last || sofar.length < 2 || !hangulFinal.test(last.base)) return false;
+  const shorter = sofar
+    .slice(0, -1)
+    .map((part) => part.base + part.marks.join(''))
+    .join('');
+  return couldBecome(expected, shorter.normalize('NFC'), options);
+}

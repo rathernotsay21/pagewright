@@ -1,6 +1,6 @@
 [package]
 name = "pagewright"
-version = "0.6.15"
+version = "0.6.16"
 description = "Turn any DRM-free ebook into typing practice."
 edition = "2021"
 rust-version = "1.80"
@@ -20,6 +20,10 @@ tauri-plugin-http = { version = "2.7.0", default-features = false, features = ["
 tauri-plugin-single-instance = "2"
 tauri-plugin-window-state = "2"
 thiserror = "2.0.21"
+
+# The webview's own crate, at the version Tauri's webview layer uses, to turn its input-method preedit back on.
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = { version = "3", features = ["v2_38"] }
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
