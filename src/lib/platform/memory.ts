@@ -531,6 +531,9 @@ export function memoryOptionsFromLocation(
   if (params.get('starter') === 'hidden') settings['showStarterShelf'] = 'false';
   // Previews start with an empty library; ?welcome=alice starts as a first launch does, with Alice added.
   if (params.get('welcome') !== 'alice') settings['welcomeBookAdded'] = 'true';
+  // ?folders=/a,/b starts with these library folders, to preview the Library folders dialog.
+  const folders = params.get('folders');
+  if (folders !== null) settings['libraryFolders'] = JSON.stringify(folders.split(','));
   return {
     os,
     settings,

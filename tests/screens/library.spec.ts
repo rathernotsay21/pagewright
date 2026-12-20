@@ -276,3 +276,21 @@ test('right-clicking a book opens its own menu, not the browser’s', async ({ p
     "Removed “Alice's Adventures in Wonderland”.",
   );
 });
+
+test('the library folders dialog fits a long folder path', async ({ page }) => {
+  const folder = '/home/reader/Documents/Pagewright books/Classics and favourites/To type next';
+  await page.goto(`/?os=linux&folders=${encodeURIComponent(folder)}`);
+  await addBooks(page, ['alice-epub3.epub']);
+  await page.getByRole('button', { name: 'Folders' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Library folders' });
+  await expect(dialog.getByText(folder)).toBeVisible();
+  // Nothing spills past the dialog's edge: no sideways scrolling, Done and Stop watching in view.
+  const spill = await dialog.evaluate((element) => element.scrollWidth - element.clientWidth);
+  expect(spill).toBe(0);
+  const box = await dialog.boundingBox();
+  for (const name of ['Done', 'Stop watching']) {
+    const button = await dialog.getByRole('button', { name }).boundingBox();
+    expect(button && box && button.x + button.width <= box.x + box.width).toBe(true);
+  }
+  await page.screenshot({ path: shot('library-folders.png') });
+});
