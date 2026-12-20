@@ -2,6 +2,11 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.21 (2026-12-20)
+
+- Cover art no longer flashes. Free classics reads its covers once at launch, so the tab opens with them in place instead of showing made-up covers, then blank cards, then the art. A cover still on its way shows a plain card and fades in.
+- At launch the Library shows all at once, covers and Continue card included, instead of filling in and then jumping down.
+
 ## 0.6.16 (2026-12-20)
 
 - Typing with an input method (Vietnamese Telex or VNI, Korean, Chinese pinyin, Japanese) lights each letter as it's typed, instead of waiting for Space to commit the word. Letters still being composed are underlined; a wrong one shows at once; a Chinese input method's passing guesses aren't marked as mistakes; pinyin or kana that can't be matched to the page yet shows beside the caret.

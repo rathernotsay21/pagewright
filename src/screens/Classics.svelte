@@ -1,8 +1,9 @@
 <script lang="ts">
   import Search from '@lucide/svelte/icons/search';
   import type { Attachment } from 'svelte/attachments';
-  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+  import { SvelteSet } from 'svelte/reactivity';
   import type { Browse } from '../lib/classics/browse.svelte';
+  import type { StarterArt } from '../lib/classics/starter-art.svelte';
   import { languages, type CatalogBook, type SearchField } from '../lib/classics/catalog';
   import { starterFile, starters, type Starter } from '../lib/classics/starter';
   import Cover from '../lib/library/Cover.svelte';
@@ -13,13 +14,15 @@
     browse: Browse;
     shelf: Shelf;
     platform: Platform;
+    /** The starter shelf's cover art, read once per launch. */
+    art: StarterArt;
     /** Whether the classics that come with Pagewright are shown. */
     showStarter: boolean;
     onstarter: (show: boolean) => void;
     onopen: (id: number) => void;
   }
 
-  let { browse, shelf, platform, showStarter, onstarter, onopen }: Props = $props();
+  let { browse, shelf, platform, art, showStarter, onstarter, onopen }: Props = $props();
 
   /** Books already on the shelf, by the page they came from. */
   const onShelf = $derived(
@@ -43,25 +46,9 @@
     void add(starter.sourceUrl, starterFile(starter, platform));
   }
 
-  /** The starter shelf's cover art, as object URLs by cover file, read once the shelf shows. */
-  const starterCovers = new SvelteMap<string, string>();
-  let coversRead = false;
-
+  // Usually read already, at launch; this covers the tab opening first.
   $effect(() => {
-    if (!showStarter || coversRead) return;
-    coversRead = true;
-    for (const { cover } of starters) {
-      if (!cover) continue;
-      void platform.readStarter(cover).then((read) => {
-        if (!read.ok) return;
-        const bytes = new Uint8Array(read.value);
-        starterCovers.set(cover, URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })));
-      });
-    }
-  });
-
-  $effect(() => () => {
-    for (const url of starterCovers.values()) URL.revokeObjectURL(url);
+    if (showStarter) void art.read();
   });
 
   function download(book: CatalogBook) {
@@ -146,7 +133,8 @@
             <Cover
               title={starter.title}
               author={starter.author}
-              src={starter.cover ? starterCovers.get(starter.cover) : undefined}
+              src={(starter.cover && art.urls.get(starter.cover)) || undefined}
+              waiting={starter.cover !== undefined && !art.urls.has(starter.cover)}
             />
           </span>
           <span class="title">{starter.title}</span>
@@ -244,6 +232,7 @@
                   title={book.title}
                   author={book.author}
                   src={browse.covers.get(book.id) ?? undefined}
+                  waiting={!browse.covers.has(book.id)}
                 />
               </span>
               <span class="title">{book.title}</span>

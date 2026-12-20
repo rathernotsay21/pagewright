@@ -47,7 +47,13 @@
     }}
   >
     <span class="cover">
-      <Cover title={book.title} author={book.author} src={cover} progress={book.progress} />
+      <Cover
+        title={book.title}
+        author={book.author}
+        src={cover}
+        waiting={book.hasCover && !cover}
+        progress={book.progress}
+      />
     </span>
     <span class="title">{book.title}</span>
     {#if book.author}<span class="author">{book.author}</span>{/if}

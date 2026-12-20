@@ -1,5 +1,6 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { imageType } from '../library/covers';
+import { decoded } from '../library/decoded';
 import type { WebProblem } from '../platform/types';
 import type { Catalog, CatalogBook, CatalogSearch, SearchField } from './catalog';
 
@@ -114,7 +115,9 @@ export class Browse {
       return;
     }
     const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: imageType(bytes) });
-    this.covers.set(book.id, URL.createObjectURL(blob));
+    const url = URL.createObjectURL(blob);
+    await decoded(url);
+    this.covers.set(book.id, url);
   }
 
   download(book: CatalogBook) {
