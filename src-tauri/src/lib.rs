@@ -290,21 +290,13 @@ fn receive_files(app: &AppHandle, paths: Vec<PathBuf>) {
 /// Korean input methods keep the word being composed in a window of their own and the page hears
 /// nothing until it's committed (often at Space). With preedit on, the page gets each step of the
 /// word as it's composed and can light the letters as they're typed.
-///
-/// It also draws the page without the GPU. With GPU drawing on, shrinking the window's height
-/// leaves the top of the page a few frames behind, so a band under the title bar grows and
-/// shrinks over the toolbar. Text and a few small animations don't need the GPU.
 #[cfg(target_os = "linux")]
-fn set_up_webview(app: &tauri::App) {
-    use webkit2gtk::{HardwareAccelerationPolicy, InputMethodContextExt, SettingsExt, WebViewExt};
+fn show_composing_text(app: &tauri::App) {
+    use webkit2gtk::{InputMethodContextExt, WebViewExt};
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.with_webview(|webview| {
-            let webview = webview.inner();
-            if let Some(context) = webview.input_method_context() {
+            if let Some(context) = webview.inner().input_method_context() {
                 context.set_enable_preedit(true);
-            }
-            if let Some(settings) = WebViewExt::settings(&webview) {
-                settings.set_hardware_acceleration_policy(HardwareAccelerationPolicy::Never);
             }
         });
     }
@@ -339,7 +331,7 @@ pub fn run() {
             app.state::<Opened>()
                 .push(files::paths_from_args(std::env::args().skip(1), &cwd));
             #[cfg(target_os = "linux")]
-            set_up_webview(app);
+            show_composing_text(app);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
