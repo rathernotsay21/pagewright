@@ -102,28 +102,46 @@
   }
 
   .level-0 {
-    fill: var(--color-surface-sunken);
-    background: var(--color-surface-sunken);
+    fill: var(--color-heat-0, var(--color-surface-sunken));
+    background: var(--color-heat-0, var(--color-surface-sunken));
   }
 
   .level-1 {
-    fill: color-mix(in srgb, var(--color-accent) 30%, var(--color-surface-sunken));
-    background: color-mix(in srgb, var(--color-accent) 30%, var(--color-surface-sunken));
+    fill: var(
+      --color-heat-1,
+      color-mix(in srgb, var(--color-accent) 30%, var(--color-surface-sunken))
+    );
+    background: var(
+      --color-heat-1,
+      color-mix(in srgb, var(--color-accent) 30%, var(--color-surface-sunken))
+    );
   }
 
   .level-2 {
-    fill: color-mix(in srgb, var(--color-accent) 55%, var(--color-surface-sunken));
-    background: color-mix(in srgb, var(--color-accent) 55%, var(--color-surface-sunken));
+    fill: var(
+      --color-heat-2,
+      color-mix(in srgb, var(--color-accent) 55%, var(--color-surface-sunken))
+    );
+    background: var(
+      --color-heat-2,
+      color-mix(in srgb, var(--color-accent) 55%, var(--color-surface-sunken))
+    );
   }
 
   .level-3 {
-    fill: color-mix(in srgb, var(--color-accent) 78%, var(--color-surface-sunken));
-    background: color-mix(in srgb, var(--color-accent) 78%, var(--color-surface-sunken));
+    fill: var(
+      --color-heat-3,
+      color-mix(in srgb, var(--color-accent) 78%, var(--color-surface-sunken))
+    );
+    background: var(
+      --color-heat-3,
+      color-mix(in srgb, var(--color-accent) 78%, var(--color-surface-sunken))
+    );
   }
 
   .level-4 {
-    fill: var(--color-accent);
-    background: var(--color-accent);
+    fill: var(--color-heat-4, var(--color-accent));
+    background: var(--color-heat-4, var(--color-accent));
   }
 
   figcaption {

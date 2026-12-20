@@ -200,13 +200,13 @@ test('the themes under Caret switch themes and go back to the default', async ({
   await expect(page.getByRole('button', { name: 'Themes' })).toHaveCount(0);
   const choices = page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio');
   await expect(choices.locator('.name')).toHaveText([
-    'Ink (default)',
-    'Paper',
+    'Paper (default)',
+    'Ink',
     'Sepia',
     'Slate',
     'Terminal',
   ]);
-  await expect(page.getByRole('radio', { name: 'Ink (default)' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Ink', exact: true })).toBeChecked();
 
   const font = page.getByRole('combobox', { name: 'Font' });
   await page.getByRole('radio', { name: 'Terminal' }).click();
@@ -222,8 +222,8 @@ test('the themes under Caret switch themes and go back to the default', async ({
   // The arrow keys move through the swatches, wrapping round to the start,
   // and each theme picks its own font again.
   await page.getByRole('radio', { name: 'Terminal' }).press('ArrowRight');
-  await expect(html).toHaveAttribute('data-theme', 'ink');
-  await expect(page.getByRole('radio', { name: 'Ink (default)' })).toBeFocused();
+  await expect(html).toHaveAttribute('data-theme', 'paper');
+  await expect(page.getByRole('radio', { name: 'Paper (default)' })).toBeFocused();
   await expect(font).toHaveValue('instrument-sans');
   expect(await fontOf()).toBe(inkFont);
 

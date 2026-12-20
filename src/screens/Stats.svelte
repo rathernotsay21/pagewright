@@ -511,9 +511,11 @@
 
   .card {
     padding: var(--space-5);
-    border-radius: var(--radius-lg);
+    border-radius: 14px;
     background: var(--color-surface);
-    box-shadow: 0 0 0 1px var(--color-line);
+    box-shadow:
+      0 0 0 1px var(--color-line),
+      0 12px 28px -20px var(--color-shadow);
   }
 
   .card > header {
@@ -530,8 +532,10 @@
 
   h2 {
     margin: 0 0 var(--space-2);
-    font-size: var(--text-md);
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
     font-weight: 600;
+    letter-spacing: -0.01em;
   }
 
   h3 {
@@ -573,8 +577,11 @@
   }
 
   .tile h2 {
-    font-size: var(--text-xs);
+    font-family: inherit;
+    font-size: 11px;
     font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
     color: var(--color-text-secondary);
   }
 
@@ -584,9 +591,11 @@
 
   .big {
     margin: 0;
-    font-size: var(--text-2xl);
+    font-family: var(--font-display);
+    font-size: 32px;
     font-weight: 600;
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: lining-nums tabular-nums;
+    color: var(--color-ink);
   }
 
   .of {
@@ -596,9 +605,9 @@
   }
 
   .bar {
-    height: 4px;
+    height: 6px;
     margin: var(--space-2) 0;
-    border-radius: 2px;
+    border-radius: 3px;
     background: var(--color-surface-sunken);
     overflow: hidden;
   }
@@ -606,7 +615,7 @@
   .bar span {
     display: block;
     height: 100%;
-    border-radius: 2px;
+    border-radius: 3px;
     background: var(--color-accent);
   }
 
@@ -703,13 +712,15 @@
 
   dd {
     margin: 0;
+    font-family: var(--font-display);
     font-size: var(--text-xl);
     font-weight: 600;
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: lining-nums tabular-nums;
   }
 
   dd small {
     display: block;
+    font-family: var(--font-ui);
     font-size: var(--text-xs);
     font-weight: 400;
     color: var(--color-text-secondary);
@@ -826,8 +837,8 @@
   }
 
   .metrics button[aria-selected='true'] {
-    background: var(--color-surface-sunken);
-    box-shadow: inset 0 0 0 2px var(--color-accent);
+    background: var(--color-accent-soft);
+    box-shadow: inset 0 0 0 1.5px var(--color-accent);
   }
 
   .metric-name {
@@ -836,9 +847,10 @@
   }
 
   .metric-value {
+    font-family: var(--font-display);
     font-size: var(--text-xl);
     font-weight: 600;
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: lining-nums tabular-nums;
   }
 
   .metric-change {
@@ -869,8 +881,9 @@
     display: flex;
     flex-direction: column;
     padding: var(--space-4);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-sunken);
+    border-radius: var(--radius-lg);
+    background: var(--color-page);
+    box-shadow: inset 0 0 0 1px var(--color-line);
   }
 
   .sub h3 {
@@ -900,7 +913,7 @@
   .pair-bar {
     height: 6px;
     border-radius: 3px;
-    background: var(--color-surface);
+    background: var(--color-surface-sunken);
     overflow: hidden;
   }
 
@@ -908,7 +921,7 @@
     display: block;
     height: 100%;
     border-radius: 3px;
-    background: color-mix(in srgb, var(--color-error) 70%, var(--color-surface));
+    background: var(--color-heat-3, var(--color-accent));
   }
 
   .ms {
@@ -936,7 +949,7 @@
     padding: 2px 4px 2px var(--space-2);
     border: 0;
     border-radius: 999px;
-    background: var(--color-surface-sunken);
+    background: var(--color-page);
     box-shadow: inset 0 0 0 1px var(--color-line);
     color: var(--color-ink);
     font: inherit;
@@ -952,11 +965,12 @@
     min-width: 1.6em;
     padding: 0 var(--space-1);
     border-radius: 999px;
-    background: color-mix(in srgb, var(--color-error) 22%, var(--color-surface));
+    background: var(--color-accent-soft);
     font-size: var(--text-xs);
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     text-align: center;
-    color: var(--color-ink);
+    color: var(--color-accent);
   }
 
   .words-tile .primary {

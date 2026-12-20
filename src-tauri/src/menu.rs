@@ -16,6 +16,7 @@ const COMMANDS: &[&str] = &[
     "text-bigger",
     "text-smaller",
     "text-reset",
+    "toggle-dark-mode",
     "toggle-fullscreen",
     "previous-page",
     "next-page",
@@ -97,6 +98,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&item("next-page", "Next Page", Some("CmdOrCtrl+]"))?)
         .item(&item("restart-page", "Restart Page", Some("CmdOrCtrl+R"))?)
         .separator()
+        .item(&item("toggle-dark-mode", "Dark Mode", None)?)
         // The system's own item: it handles ⌃⌘F and switches its title to Exit Full Screen.
         .fullscreen()
         .build()?;

@@ -71,6 +71,7 @@
   }
 
   h2 {
+    font-family: var(--font-display);
     font-size: var(--text-lg);
     font-weight: 600;
   }

@@ -5,7 +5,6 @@
   import Toolbar from './lib/app/Toolbar.svelte';
   import type { Command, Section } from './lib/app/commands';
   import {
-    defaultSettings,
     readingFonts,
     serializeSetting,
     stepReadingSize,
@@ -635,10 +634,22 @@
   }
 
   // The chosen theme colors only the typing screens (pages, tests and drills).
-  // The library, book pages and stats always stay in the default, Ink.
+  // The library, book pages, classics, tests and stats wear Terracotta: on paper ('clay'), or
+  // dark ('clay-dark') with Dark mode on.
   const theme = $derived(
-    view.kind === 'typing' || view.kind === 'run' ? typingSettings.theme : defaultSettings.theme,
+    view.kind === 'typing' || view.kind === 'run'
+      ? typingSettings.theme
+      : settings.darkMode
+        ? 'clay-dark'
+        : 'clay',
   );
+
+  /** Dark mode turns the app Terracotta dark and the typing theme Ink; turning it off goes back to Paper. */
+  function toggleDarkMode() {
+    const dark = !settings.darkMode;
+    void update('darkMode', dark);
+    void update('theme', dark ? 'ink' : 'paper');
+  }
 
   $effect(() => {
     const root = document.documentElement;
@@ -744,6 +755,9 @@
       case 'text-reset':
         void update('readingSize', stepReadingSize(settings.readingSize, readingStep[command]));
         break;
+      case 'toggle-dark-mode':
+        toggleDarkMode();
+        break;
       case 'toggle-fullscreen':
         void platform.toggleFullscreen();
         break;
@@ -791,6 +805,7 @@
       os={platform.os}
       menuBar={platform.menuBar}
       {section}
+      darkMode={settings.darkMode}
       onsection={showSection}
       oncommand={run}
     />

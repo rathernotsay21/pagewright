@@ -201,7 +201,7 @@
   }
 
   .average-dot {
-    fill: var(--color-ink);
+    fill: var(--color-accent-strong, var(--color-ink));
     stroke: var(--color-surface);
     stroke-width: 2;
   }
@@ -265,13 +265,13 @@
   }
 
   .point {
-    fill: var(--color-accent);
-    opacity: 0.45;
+    fill: var(--color-heat-2, var(--color-accent));
+    opacity: 0.7;
   }
 
   .average {
     fill: none;
-    stroke: var(--color-ink);
+    stroke: var(--color-accent-strong, var(--color-ink));
     stroke-width: 2;
     stroke-linejoin: round;
   }
@@ -293,14 +293,14 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: var(--color-accent);
-    opacity: 0.6;
+    background: var(--color-heat-2, var(--color-accent));
+    opacity: 0.8;
   }
 
   .average-key {
     width: 14px;
     height: 2px;
     margin-left: var(--space-2);
-    background: var(--color-ink);
+    background: var(--color-accent-strong, var(--color-ink));
   }
 </style>

@@ -147,7 +147,8 @@
 
   h2 {
     margin: 0 0 var(--space-2);
-    font-size: var(--text-md);
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
     font-weight: 600;
   }
 

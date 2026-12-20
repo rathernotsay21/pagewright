@@ -25,23 +25,26 @@ const readable = [
   'error-colorblind',
 ] as const;
 
-describe.each(['paper', 'sepia', 'ink', 'slate', 'terminal'])('the %s theme', (theme) => {
-  const colors = themeColors(theme);
+describe.each(['clay', 'clay-dark', 'paper', 'sepia', 'ink', 'slate', 'terminal'])(
+  'the %s theme',
+  (theme) => {
+    const colors = themeColors(theme);
 
-  it('declares every readable color', () => {
-    for (const name of readable) expect(colors.get(name), name).toMatch(/^#/);
-  });
+    it('declares every readable color', () => {
+      for (const name of readable) expect(colors.get(name), name).toMatch(/^#/);
+    });
 
-  it.each(readable)('keeps %s at WCAG AA (4.5:1) on the page and on surfaces', (name) => {
-    const color = colors.get(name) ?? '';
-    for (const background of ['page', 'surface']) {
-      expect(contrast(color, colors.get(background) ?? '')).toBeGreaterThanOrEqual(4.5);
-    }
-  });
+    it.each(readable)('keeps %s at WCAG AA (4.5:1) on the page and on surfaces', (name) => {
+      const color = colors.get(name) ?? '';
+      for (const background of ['page', 'surface']) {
+        expect(contrast(color, colors.get(background) ?? '')).toBeGreaterThanOrEqual(4.5);
+      }
+    });
 
-  it('keeps text on the accent readable', () => {
-    expect(
-      contrast(colors.get('on-accent') ?? '', colors.get('accent') ?? ''),
-    ).toBeGreaterThanOrEqual(4.5);
-  });
-});
+    it('keeps text on the accent readable', () => {
+      expect(
+        contrast(colors.get('on-accent') ?? '', colors.get('accent') ?? ''),
+      ).toBeGreaterThanOrEqual(4.5);
+    });
+  },
+);
