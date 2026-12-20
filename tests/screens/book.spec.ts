@@ -184,19 +184,19 @@ test('each book keeps its own theme; other books and the sample use the default'
   const html = page.locator('html');
   const settings = page.getByRole('button', { name: 'Typing settings' });
   await page.getByRole('button', { name: /^Start typing/ }).click();
-  await expect(html).toHaveAttribute('data-theme', 'ink');
+  await expect(html).toHaveAttribute('data-theme', 'paper');
   await settings.click();
   await page.getByRole('radio', { name: 'Terminal' }).click();
   await expect(html).toHaveAttribute('data-theme', 'terminal');
   await page.getByRole('button', { name: 'Back to book' }).click();
-  // Pages outside typing stay in Ink.
-  await expect(html).toHaveAttribute('data-theme', 'ink');
+  // Pages outside typing stay in Terracotta on paper.
+  await expect(html).toHaveAttribute('data-theme', 'clay');
 
   // The other book (the first-launch Alice) still types in the default.
   await page.getByRole('button', { name: 'Library', exact: true }).click();
   await page.getByRole('button', { name: /^Alice’s Adventures in Wonderland/ }).click();
   await page.getByRole('button', { name: /^Start typing/ }).click();
-  await expect(html).toHaveAttribute('data-theme', 'ink');
+  await expect(html).toHaveAttribute('data-theme', 'paper');
   await page.getByRole('button', { name: 'Back to book' }).click();
 
   await page.getByRole('button', { name: 'Library', exact: true }).click();

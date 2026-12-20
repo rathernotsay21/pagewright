@@ -10,31 +10,56 @@ for (const os of ['macos', 'linux'] as const) {
       'aria-checked',
       'true',
     );
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'ink');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'clay');
     await page.screenshot({ path: shot(`library-${os}.png`) });
   });
 }
 
-test('a typing theme colors only the typing screen; the rest stays in Ink', async ({ page }) => {
+test('a typing theme colors only the typing screen; the rest stays in Terracotta', async ({
+  page,
+}) => {
   const html = page.locator('html');
   await page.goto('/?os=linux&theme=terminal');
   await expect(page.getByRole('radio', { name: 'Library' })).toBeVisible();
-  await expect(html).toHaveAttribute('data-theme', 'ink');
+  await expect(html).toHaveAttribute('data-theme', 'clay');
   await page.getByRole('button', { name: 'Type a sample page' }).click();
   await expect(page.getByRole('textbox', { name: 'Type the page' })).toBeFocused();
   await expect(html).toHaveAttribute('data-theme', 'terminal');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Back to library' }).click();
   await expect(page.getByRole('radio', { name: 'Library' })).toBeVisible();
-  await expect(html).toHaveAttribute('data-theme', 'ink');
+  await expect(html).toHaveAttribute('data-theme', 'clay');
   await page.getByRole('radio', { name: 'Stats' }).click();
-  await expect(html).toHaveAttribute('data-theme', 'ink');
+  await expect(html).toHaveAttribute('data-theme', 'clay');
 });
 
-test('starts in Ink, whatever the system appearance', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'light' });
+test('starts in Terracotta on paper, whatever the system appearance', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/?os=linux');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'ink');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'clay');
+});
+
+test('Dark mode in the menu turns the app Terracotta dark and typing Ink, and back', async ({
+  page,
+}) => {
+  const html = page.locator('html');
+  await page.goto('/?os=linux');
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const dark = page.getByRole('menuitemcheckbox', { name: 'Dark mode' });
+  await expect(dark).toHaveAttribute('aria-checked', 'false');
+  await dark.click();
+  await expect(html).toHaveAttribute('data-theme', 'clay-dark');
+  await page.screenshot({ path: shot('library-dark.png') });
+  await page.getByRole('button', { name: 'Type a sample page' }).click();
+  await expect(html).toHaveAttribute('data-theme', 'ink');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Back to library' }).click();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(dark).toHaveAttribute('aria-checked', 'true');
+  await dark.click();
+  await expect(html).toHaveAttribute('data-theme', 'clay');
+  await page.getByRole('button', { name: 'Type a sample page' }).click();
+  await expect(html).toHaveAttribute('data-theme', 'paper');
 });
 
 test('switches sections from the toolbar, the keyboard and the arrow keys', async ({ page }) => {

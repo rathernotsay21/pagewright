@@ -75,9 +75,9 @@ describe('reading size', () => {
 });
 
 describe('theme', () => {
-  it('defaults to Ink, and reads the old "system" choice as Ink', () => {
-    expect(parseSettings({}).theme).toBe('ink');
-    expect(parseSettings({ theme: JSON.stringify('system') }).theme).toBe('ink');
+  it('defaults to Paper, and reads the old "system" choice as Paper', () => {
+    expect(parseSettings({}).theme).toBe('paper');
+    expect(parseSettings({ theme: JSON.stringify('system') }).theme).toBe('paper');
     expect(parseSettings({ theme: JSON.stringify('terminal') }).theme).toBe('terminal');
   });
 

@@ -11,10 +11,16 @@
   /** The worst key sets the top of the scale, so differences show even when all are good. */
   const worst = $derived(Math.max(0.05, ...[...heat.values()].map((key) => key.missRate ?? 0)));
 
-  function shade(key: KeyHeat | undefined): string | undefined {
+  /** How far along the heat ramp a key sits, 0 to 100. */
+  function share(key: KeyHeat | undefined): number | undefined {
     if (key?.missRate === undefined) return undefined;
-    const share = Math.round((key.missRate / worst) * 85);
-    return `color-mix(in srgb, var(--color-error) ${String(share)}%, var(--color-surface))`;
+    return Math.round((key.missRate / worst) * 100);
+  }
+
+  function shade(key: KeyHeat | undefined): string | undefined {
+    const amount = share(key);
+    if (amount === undefined) return undefined;
+    return `color-mix(in srgb, var(--color-heat-4, var(--color-error)) ${String(amount)}%, var(--color-surface))`;
   }
 
   function describe(name: string, key: KeyHeat | undefined): string {
@@ -36,6 +42,7 @@
           class="key"
           class:space={name === 'space'}
           class:unknown={key?.missRate === undefined}
+          class:hot={(share(key) ?? 0) >= 70}
           style:background={shade(key)}
           title={describe(name, key)}
         >
@@ -75,6 +82,12 @@
     text-transform: uppercase;
   }
 
+  .key.hot {
+    box-shadow: none;
+    color: var(--color-heat-text, var(--color-ink));
+    font-weight: 600;
+  }
+
   .key.unknown {
     background: var(--color-surface-sunken);
     color: var(--color-text-secondary);
@@ -101,7 +114,7 @@
     background: linear-gradient(
       to right,
       var(--color-surface),
-      color-mix(in srgb, var(--color-error) 85%, var(--color-surface))
+      var(--color-heat-4, var(--color-error))
     );
     box-shadow: inset 0 0 0 1px var(--color-line);
   }

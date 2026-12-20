@@ -59,10 +59,10 @@ describe('describeShortcut', () => {
     expect(fullscreen && describeShortcut(fullscreen, 'macos')).toBe('⌃⌘F');
   });
 
-  it('gives every command except About and Add library folder a shortcut on both systems', () => {
+  it('gives every command except About, Add library folder and Dark mode a shortcut on both systems', () => {
     for (const os of ['macos', 'linux'] as const) {
       const missing = commands.filter((command) => shortcutFor(command, os) === undefined);
-      expect(missing).toEqual(['add-library-folder', 'show-about']);
+      expect(missing).toEqual(['add-library-folder', 'toggle-dark-mode', 'show-about']);
     }
   });
 });

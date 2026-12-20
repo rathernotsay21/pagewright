@@ -378,6 +378,7 @@
   }
 
   h1 {
+    font-family: var(--font-display);
     font-size: var(--text-2xl);
     font-weight: 600;
     line-height: 1.2;
@@ -499,6 +500,7 @@
 
   h2 {
     margin-bottom: var(--space-2);
+    font-family: var(--font-display);
     font-size: var(--text-lg);
     font-weight: 600;
   }

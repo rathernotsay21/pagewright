@@ -4,6 +4,8 @@
 :root {
   --font-ui: 'Instrument Sans', system-ui, sans-serif;
   --font-reading: var(--font-ui);
+  /* Headings, figures and the name: the book face. */
+  --font-display: 'Literata', Georgia, serif;
 
   --text-xs: 12px;
   --text-sm: 13px;
@@ -29,6 +31,8 @@
   --radius-lg: 10px;
 
   --toolbar-height: 52px;
+  /* The section toolbar above the library, classics, tests and stats. */
+  --app-toolbar-height: 72px;
   /* Room for the macOS window buttons, which sit inside the toolbar. */
   --toolbar-inset-start: 0px;
 
@@ -36,6 +40,8 @@
   --duration-quick: 120ms;
   --duration-panel: 180ms;
   --duration-caret: 90ms;
+  --duration-glide: 420ms;
+  --ease-glide: cubic-bezier(0.32, 0.72, 0, 1);
 
   --focus-ring-width: 2px;
 }
@@ -59,6 +65,57 @@
   --color-error: #b23a2b;
   --color-error-colorblind: #1f5fae;
   --color-shadow: rgb(46 38 26 / 14%);
+}
+
+/* Terracotta on paper: the library, book pages, classics, tests and stats (not a typing theme). */
+:root[data-theme='clay'] {
+  color-scheme: light;
+  --color-page: #f6f0e8;
+  --color-surface: #fffaf4;
+  --color-surface-sunken: #ebe2d6;
+  --color-line: #e0d5c7;
+  --color-ink: #2a1f19;
+  --color-text-secondary: #6a5a4e;
+  --color-text-untyped: #6f5f53;
+  --color-accent: #9a4527;
+  --color-accent-strong: #7d3519;
+  --color-accent-soft: #f6e3d7;
+  --color-on-accent: #fffaf4;
+  --color-error: #a3262a;
+  --color-error-colorblind: #1f5fae;
+  --color-shadow: rgb(60 35 20 / 14%);
+  /* Five steps from paper to deep clay, for the practice calendar and other heat maps. */
+  --color-heat-0: #ebe2d6;
+  --color-heat-1: #efc7ae;
+  --color-heat-2: #dc9670;
+  --color-heat-3: #bd6640;
+  --color-heat-4: #8c3a1c;
+  --color-heat-text: #fffaf4;
+}
+
+/* Terracotta dark: the same screens with Dark mode on. */
+:root[data-theme='clay-dark'] {
+  color-scheme: dark;
+  --color-page: #1f1a17;
+  --color-surface: #29221e;
+  --color-surface-sunken: #17130f;
+  --color-line: #3a302a;
+  --color-ink: #f0e6dc;
+  --color-text-secondary: #bcaea2;
+  --color-text-untyped: #ab9c8f;
+  --color-accent: #e08f6f;
+  --color-accent-strong: #f2ab8c;
+  --color-accent-soft: #45291e;
+  --color-on-accent: #1f1a17;
+  --color-error: #f48a7c;
+  --color-error-colorblind: #7fb2f0;
+  --color-shadow: rgb(0 0 0 / 45%);
+  --color-heat-0: #332a24;
+  --color-heat-1: #5c3727;
+  --color-heat-2: #8f4d31;
+  --color-heat-3: #c46c47;
+  --color-heat-4: #eb9873;
+  --color-heat-text: #1f1a17;
 }
 
 :root[data-theme='sepia'] {
@@ -133,13 +190,15 @@
 
 @media (prefers-contrast: more) {
   :root[data-theme='paper'],
-  :root[data-theme='sepia'] {
+  :root[data-theme='sepia'],
+  :root[data-theme='clay'] {
     --color-text-secondary: var(--color-ink);
     --color-text-untyped: #4a443c;
     --color-line: #8f877b;
   }
 
-  :root[data-theme='ink'] {
+  :root[data-theme='ink'],
+  :root[data-theme='clay-dark'] {
     --color-text-secondary: var(--color-ink);
     --color-text-untyped: #c9c2b6;
     --color-line: #77716a;
@@ -163,5 +222,6 @@
     --duration-quick: 0ms;
     --duration-panel: 0ms;
     --duration-caret: 0ms;
+    --duration-glide: 0ms;
   }
 }

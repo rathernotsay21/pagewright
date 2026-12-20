@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Check from '@lucide/svelte/icons/check';
   import MenuIcon from '@lucide/svelte/icons/menu';
   import IconButton from '../ui/IconButton.svelte';
   import { commandLabels, type Command } from './commands';
@@ -7,10 +8,12 @@
 
   interface Props {
     os: OS;
+    /** Whether Dark mode is on, shown as a check beside it. */
+    darkMode: boolean;
     onselect: (command: Command) => void;
   }
 
-  let { os, onselect }: Props = $props();
+  let { os, darkMode, onselect }: Props = $props();
   let open = $state(false);
   let menu: HTMLElement | undefined = $state();
   let root: HTMLElement | undefined = $state();
@@ -20,13 +23,15 @@
   const groups: readonly (readonly Command[])[] = [
     ['import-books', 'add-library-folder', 'find'],
     ['show-library', 'show-recent', 'show-classics', 'show-test', 'show-stats'],
-    ['toggle-fullscreen'],
+    ['toggle-dark-mode', 'toggle-fullscreen'],
     ['show-shortcuts', 'show-about'],
     ['quit'],
   ];
 
   function items(): HTMLElement[] {
-    return menu ? [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')] : [];
+    return menu
+      ? [...menu.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"]')]
+      : [];
   }
 
   function choose(command: Command) {
@@ -84,17 +89,32 @@
         {#if groupIndex > 0}<div class="separator" role="separator"></div>{/if}
         {#each group as command (command)}
           {@const shortcut = shortcutFor(command, os)}
-          <button
-            type="button"
-            role="menuitem"
-            tabindex="-1"
-            onclick={() => {
-              choose(command);
-            }}
-          >
-            <span>{commandLabels[command]}</span>
-            {#if shortcut}<kbd>{describeShortcut(shortcut, os)}</kbd>{/if}
-          </button>
+          {#if command === 'toggle-dark-mode'}
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={darkMode}
+              tabindex="-1"
+              onclick={() => {
+                choose(command);
+              }}
+            >
+              <span>{commandLabels[command]}</span>
+              {#if darkMode}<Check size={16} strokeWidth={2} aria-hidden="true" />{/if}
+            </button>
+          {:else}
+            <button
+              type="button"
+              role="menuitem"
+              tabindex="-1"
+              onclick={() => {
+                choose(command);
+              }}
+            >
+              <span>{commandLabels[command]}</span>
+              {#if shortcut}<kbd>{describeShortcut(shortcut, os)}</kbd>{/if}
+            </button>
+          {/if}
         {/each}
       {/each}
     </div>
