@@ -29,15 +29,19 @@ Right-click a book (or press the menu key or Shift+F10 on it) to continue or sta
 
 **Typing test** times you for 30 seconds, 1, 2 or 5 minutes on a random passage from your books. On any results card, click a missed word to practice it.
 
-## Install a test build
+## Install
 
-Test builds come from the Release workflow on GitHub (Actions › Release › the latest run › Artifacts).
+Download the installer for your computer from the latest release (the repository's Releases page). Each release's notes have the same steps.
 
-**Pop!\_OS 24.04 or later:** download `pagewright-linux-deb`, unzip it and double-click the `.deb` file. The COSMIC Store offers to install it. If it doesn't, run `sudo apt install ./Pagewright_*.deb` in a terminal from the download folder.
+**Mac (macOS 13 or later):** open `Pagewright_<version>_universal.dmg` and drag Pagewright to Applications. Builds aren't signed by Apple yet, so the first time: open Pagewright once, click Done, then go to System Settings › Privacy & Security and click Open Anyway.
 
-**Mac (macOS 13 or later):** download `pagewright-macos-dmg`, unzip it, open the DMG and drag Pagewright to Applications. Test builds aren't signed by Apple yet, so the first time: open Pagewright once, then go to System Settings › Privacy & Security and click Open Anyway.
+**Debian, Ubuntu and Pop!\_OS:** double-click `Pagewright_<version>_amd64.deb` to install it with your software store, or run `sudo apt install ./Pagewright_*.deb` in a terminal from the download folder.
 
-A newer test build installs over an older one; your settings and library are kept.
+**Fedora:** double-click `Pagewright-<version>-1.x86_64.rpm` to install it with Software, or run `sudo dnf install ./Pagewright-*.rpm` in a terminal from the download folder.
+
+A newer version installs over an older one; your settings and library are kept.
+
+Releases are made by pushing a version tag (`git tag v<version> && git push origin v<version>`, matching the version in package.json). The Release workflow builds all three installers and publishes the release. Running the workflow by hand only builds them, as workflow artifacts.
 
 ## Build from source
 
@@ -52,7 +56,7 @@ Then:
 ```sh
 npm ci
 npm run tauri dev       # run the app
-npm run tauri build     # make a .deb (Linux) or .app and .dmg (Mac)
+npm run tauri build     # make a .deb and .rpm (Linux) or .app and .dmg (Mac)
 npm run dev             # browser preview; add ?os=linux&theme=ink to the address to switch
 ```
 

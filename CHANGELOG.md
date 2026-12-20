@@ -2,7 +2,14 @@
 
 Pagewright follows semantic versioning.
 
-## Unreleased
+## 0.6.15 (2026-12-20)
+
+The first release with installers attached on GitHub, for every change in the test builds below.
+
+- New: a Fedora installer (`.rpm`), alongside the Mac `.dmg` and the Debian, Ubuntu and Pop!\_OS `.deb`.
+- The Library folders dialog keeps long folder paths inside its edges.
+
+## Earlier test builds
 
 ### 0.6.14: Centered totals, plainer achievement wording (test build)
 

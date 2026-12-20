@@ -1,5 +1,6 @@
-# Builds the Pop!_OS .deb and the universal macOS DMG for version tags (v*) and manual runs.
-# Phase 1: unsigned test builds, kept as workflow artifacts. Signing and public releases come in Phase 7.
+# Builds the Linux .deb and .rpm and the universal macOS DMG for version tags (v*) and manual runs.
+# Manual runs keep the installers as workflow artifacts. A version tag also publishes them as a GitHub
+# release in this repository. Signing and public downloads come in Phase 7.
 name: Release
 
 on:
@@ -34,11 +35,16 @@ jobs:
       - run: npm ci
       - uses: tauri-apps/tauri-action@v1
         with:
-          args: --bundles deb
+          args: --bundles deb,rpm
       - uses: actions/upload-artifact@v7
         with:
           name: pagewright-linux-deb
           path: src-tauri/target/release/bundle/deb/*.deb
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pagewright-linux-rpm
+          path: src-tauri/target/release/bundle/rpm/*.rpm
           if-no-files-found: error
 
   macos:
@@ -65,3 +71,62 @@ jobs:
           name: pagewright-macos-dmg
           path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
           if-no-files-found: error
+
+  # Installs each Linux package on clean Debian and Fedora and checks the app opens.
+  install-check:
+    needs: linux
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: 'debian:12', kind: deb }
+          - { image: 'debian:13', kind: deb }
+          - { image: 'ubuntu:24.04', kind: deb }
+          - { image: 'fedora:41', kind: rpm }
+          - { image: 'fedora:43', kind: rpm }
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: pagewright-linux-${{ matrix.kind }}
+          path: package
+      - id: name
+        run: echo "value=$(echo '${{ matrix.image }}' | tr ':' '-')" >> "$GITHUB_OUTPUT"
+      - run: scripts/install-check.sh ${{ matrix.kind }} package ${{ steps.name.outputs.value }}
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: install-check-${{ steps.name.outputs.value }}
+          path: screens
+          if-no-files-found: ignore
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, macos, install-check]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the tag matches the app version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "Tag $GITHUB_REF_NAME doesn't match package.json version $version" >&2
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v8
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sed -e "s/VERSION/$VERSION/g" -e "s|OWNER_REPO|$GITHUB_REPOSITORY|" -e "s/TAG/$GITHUB_REF_NAME/" \
+            .github/release-notes.md > notes.md
+          gh release create "$GITHUB_REF_NAME" installers/* \
+            --title "Pagewright $VERSION" --notes-file notes.md --verify-tag
