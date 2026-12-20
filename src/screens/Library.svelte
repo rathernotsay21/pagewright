@@ -125,6 +125,7 @@
             title={continuing.book.title}
             author={continuing.book.author}
             src={shelf.covers.get(continuing.book.id)}
+            waiting={continuing.book.hasCover && !shelf.covers.has(continuing.book.id)}
           />
         </button>
         <div class="where">

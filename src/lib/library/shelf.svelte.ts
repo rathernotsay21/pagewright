@@ -2,6 +2,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import type { BookFile, Platform } from '../platform/types';
 import { addFile, type AddOutcome, type Reader } from './add';
 import { imageType } from './covers';
+import { decoded, pause } from './decoded';
 import type { BookSummary, Draft, PageTyped, StoredBook } from './types';
 
 export interface ImportProgress {
@@ -25,6 +26,9 @@ export interface Loaded {
 
 /** How long Undo stays on screen after a book is removed. */
 export const undoMs = 8000;
+
+/** Longest the shelf waits for its covers before it first shows, in ms. */
+const firstShowWait = 600;
 
 /** The library's books and everything that changes them: adding, removing, folder scans. */
 export class Shelf {
@@ -61,12 +65,16 @@ export class Shelf {
       return;
     }
     this.books = listed.value;
-    this.loaded = true;
-    await Promise.all(
+    const covers = Promise.all(
       listed.value
         .filter((book) => book.hasCover && !this.covers.has(book.id))
         .map((book) => this.#loadCover(book.id)),
     );
+    // The first time, hold the shelf back a moment so it shows with its covers in place
+    // rather than filling them in one by one. A slow disk only holds it so long.
+    if (!this.loaded) await Promise.race([covers, pause(firstShowWait)]);
+    this.loaded = true;
+    await covers;
   }
 
   async #loadCover(id: number): Promise<void> {
@@ -75,7 +83,9 @@ export class Shelf {
     const blob = new Blob([cover.value as Uint8Array<ArrayBuffer>], {
       type: imageType(cover.value),
     });
-    this.covers.set(id, URL.createObjectURL(blob));
+    const url = URL.createObjectURL(blob);
+    await decoded(url);
+    this.covers.set(id, url);
   }
 
   /**

@@ -16,6 +16,8 @@
   import type { Platform } from './lib/platform/types';
   import Book from './screens/Book.svelte';
   import Classics from './screens/Classics.svelte';
+  import { StarterArt } from './lib/classics/starter-art.svelte';
+  import { pause } from './lib/library/decoded';
   import Library from './screens/Library.svelte';
   import Recent from './screens/Recent.svelte';
   import Stats from './screens/Stats.svelte';
@@ -59,6 +61,8 @@
   let settings = $state(initialSettings);
   // svelte-ignore state_referenced_locally
   let notice = $state(storageProblem);
+  /** Longest the library waits at launch for the last book to load, in ms. */
+  const launchWait = 800;
   let section: Section = $state('library');
   /**
    * What fills the window: the sections, the current book's page, or a page being typed
@@ -148,12 +152,25 @@
   const shelf = new Shelf(platform, (name, bytes) => importer.read(name, bytes));
   // svelte-ignore state_referenced_locally
   const browse = new Browse(gutenbergCatalog(platform));
+  // svelte-ignore state_referenced_locally
+  const starterArt = new StarterArt(platform);
+  /**
+   * The launch book is picked: until then the library holds back, so its Continue card
+   * doesn't arrive late and push the shelf down.
+   */
+  let launched = $state(false);
 
   // List the shelf and pick up the last book, then add new books from library folders.
   $effect(() => {
     void shelf.refresh().then(async () => {
       const last = shelf.books.find((book) => book.openedAt !== null);
-      if (last && !current) adopt(await shelf.load(last.id));
+      // A very long book only holds the library back so long.
+      const picked = last && !current ? shelf.load(last.id).then(adopt) : undefined;
+      await Promise.race([picked, pause(launchWait)]);
+      launched = true;
+      await picked;
+      // Read the Free classics covers now, while nothing else is going on.
+      void starterArt.read();
       await addWelcomeBook();
       await checkAchievements();
       await scanFolders(untrack(() => settings.libraryFolders));
@@ -884,6 +901,8 @@
         }}
         onlink={(url: string) => void openLink(url)}
       />
+    {:else if section === 'library' && !launched}
+      <!-- A moment at launch while the last book is picked; the page stays plain. -->
     {:else if section === 'library'}
       {@const summary = current && shelf.books.find((book) => book.id === current?.book.id)}
       <Library
@@ -916,6 +935,7 @@
         {browse}
         {shelf}
         {platform}
+        art={starterArt}
         showStarter={settings.showStarterShelf}
         onstarter={(show: boolean) => void update('showStarterShelf', show)}
         onopen={(id: number) => void openBook(id)}

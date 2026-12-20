@@ -2308,7 +2308,7 @@ dependencies = [
 
 [[package]]
 name = "pagewright"
-version = "0.6.20"
+version = "0.6.21"
 dependencies = [
  "rusqlite",
  "serde",
