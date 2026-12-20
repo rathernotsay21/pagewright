@@ -75,6 +75,11 @@ export interface Platform {
   /** Commands chosen from the native menu. Returns a function that stops listening. */
   onMenuCommand(handler: (command: Command) => void): Promise<() => void>;
   toggleFullscreen(): Promise<void>;
+  /**
+   * Paints the window and webview behind the page in this color, so a resize that outruns the
+   * page's redraw shows the page color instead of a dark band under the title bar.
+   */
+  setBackground(color: string): Promise<void>;
   onFullscreenChange(handler: (fullscreen: boolean) => void): Promise<() => void>;
   quit(): Promise<void>;
 

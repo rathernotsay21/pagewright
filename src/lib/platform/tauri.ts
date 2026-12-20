@@ -153,6 +153,13 @@ export async function createTauriPlatform(): Promise<Platform> {
     toggleFullscreen: async () => {
       await window.setFullscreen(!(await window.isFullscreen()));
     },
+    setBackground: async (color) => {
+      // Best effort: a refused call leaves the old color, which only shows mid-resize.
+      await Promise.allSettled([
+        window.setBackgroundColor(color),
+        getCurrentWebview().setBackgroundColor(color),
+      ]);
+    },
     onFullscreenChange: (handler) =>
       window.onResized(() => {
         void window.isFullscreen().then(handler);
