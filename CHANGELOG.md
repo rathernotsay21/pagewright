@@ -2,6 +2,12 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.16 (2026-12-20)
+
+- Typing with an input method (Vietnamese Telex or VNI, Korean, Chinese pinyin, Japanese) lights each letter as it's typed, instead of waiting for Space to commit the word. Letters still being composed are underlined; a wrong one shows at once; a Chinese input method's passing guesses aren't marked as mistakes; pinyin or kana that can't be matched to the page yet shows beside the caret.
+- Linux: the input method's composing text now reaches the page (Tauri's webview had turned it off).
+- Speed and key timings count from the first key of a composed word, not from when it was committed.
+
 ## 0.6.15 (2026-12-20)
 
 The first release with installers attached on GitHub, for every change in the test builds below.

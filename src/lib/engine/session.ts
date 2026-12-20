@@ -1,4 +1,4 @@
-import { matches, type MatchOptions } from './match';
+import { couldBecome, isHan, matches, sameScript, type MatchOptions } from './match';
 import { breakChar, type PageChar } from './page';
 
 export type ErrorMode = 'free' | 'fix-words' | 'stop';
@@ -18,6 +18,27 @@ export type InputResult =
   /** Fix-words mode refuses Space while the current word has a mistake. */
   | { readonly kind: 'refused'; readonly word: number }
   | { readonly kind: 'ignored' };
+
+/**
+ * `partial`: on its way to the book's letter ("e" for "ệ"). `open`: a Chinese input method's
+ * current guess at the characters, which the person hasn't chosen yet, so it isn't a mistake.
+ */
+export type CompositionMark = 'right' | 'partial' | 'open' | 'wrong';
+
+/**
+ * How text an input method is still composing would land on the page. `marks` has one entry per
+ * composed character judged against the book; `rest` is what couldn't be judged yet (pinyin over
+ * Chinese, kana over kanji), to show beside the caret until it's converted.
+ */
+export interface CompositionPreview {
+  readonly marks: readonly {
+    readonly index: number;
+    readonly mark: CompositionMark;
+  }[];
+  /** Where the caret would be. */
+  readonly end: number;
+  readonly rest: string;
+}
 
 export interface KeyTotals {
   attempts: number;
@@ -118,16 +139,63 @@ export class TypingSession {
     return this.#startedAt !== undefined;
   }
 
-  /** Feeds committed text: one key, or several characters from an input method. */
-  type(text: string, now: number): InputResult {
+  /**
+   * Feeds committed text: one key, or several characters from an input method. `keyTimes` gives,
+   * per character, when it appeared while being composed, so key timings stay true for text an
+   * input method commits a word at a time.
+   */
+  type(text: string, now: number, keyTimes: readonly (number | undefined)[] = []): InputResult {
     if (this.finished) return { kind: 'ignored' };
     const changed: number[] = [];
+    let k = 0;
     for (const typed of text.normalize('NFC')) {
       if (this.#cursor >= this.chars.length) break;
-      const refused = this.#typeOne(typed, now, changed);
+      const at = Math.min(keyTimes[k] ?? now, now);
+      k += 1;
+      const refused = this.#typeOne(typed, now, changed, at);
       if (refused !== undefined) return changed.length ? this.#typed(changed) : refused;
     }
     return this.#typed(changed);
+  }
+
+  /** Text being composed counts as typing for the clock, though nothing is judged until committed. */
+  touch(now: number) {
+    if (!this.finished) this.#tick(now);
+  }
+
+  /** Where text still being composed would land, judged without changing anything. */
+  preview(text: string): CompositionPreview {
+    const marks: { index: number; mark: CompositionMark }[] = [];
+    const typed = Array.from(text.normalize('NFC'));
+    let index = this.#cursor;
+    let k = 0;
+    for (; k < typed.length; k++) {
+      while (this.chars[index]?.kind === 'skip') index += 1;
+      const char = typed[k] ?? '';
+      const expected = this.chars[index];
+      if (expected === undefined) break;
+      if (expected.kind === 'letter' && !sameScript(char, expected.char)) break;
+      const mark =
+        expected.kind === 'break'
+          ? char === (this.#options.breakKey === 'return' ? breakChar : ' ')
+            ? 'right'
+            : 'wrong'
+          : this.#matches(expected.char, char)
+            ? 'right'
+            : expected.kind === 'letter' && couldBecome(expected.char, char, this.#options)
+              ? 'partial'
+              : expected.kind === 'letter' && isHan(expected.char)
+                ? 'open'
+                : 'wrong';
+      marks.push({ index, mark });
+      if (mark === 'wrong' && this.#options.errorMode === 'stop') {
+        k = typed.length;
+        break;
+      }
+      index += 1;
+    }
+    while (this.chars[index]?.kind === 'skip') index += 1;
+    return { marks, end: Math.min(index, this.chars.length), rest: typed.slice(k).join('') };
   }
 
   /** Delete: removes one character. */
@@ -264,7 +332,7 @@ export class TypingSession {
     return { kind: 'typed', changed, finished: this.finished };
   }
 
-  #typeOne(typed: string, now: number, changed: number[]): InputResult | undefined {
+  #typeOne(typed: string, now: number, changed: number[], keyAt: number): InputResult | undefined {
     const index = this.#cursor;
     const expected = this.chars[index];
     if (expected === undefined) return { kind: 'ignored' };
@@ -285,7 +353,7 @@ export class TypingSession {
     }
 
     this.#tick(now);
-    this.#count(index, right, now);
+    this.#count(index, right, keyAt);
 
     if (!right && this.#options.errorMode === 'stop') {
       this.states[index] = 'wrong';
@@ -327,7 +395,7 @@ export class TypingSession {
 
     const gap = this.#lastKeystrokeAt === undefined ? undefined : now - this.#lastKeystrokeAt;
     this.#lastKeystrokeAt = now;
-    const timed = gap !== undefined && gap <= timingLimitMs ? gap : undefined;
+    const timed = gap !== undefined && gap >= 0 && gap <= timingLimitMs ? gap : undefined;
     const key = keyName(this.chars[index]?.char ?? '');
     record(this.keys, key, right, timed);
     const previous = this.chars[index - 1];

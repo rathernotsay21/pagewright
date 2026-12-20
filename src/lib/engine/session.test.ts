@@ -331,3 +331,117 @@ describe('snapshots', () => {
     expect(other.started).toBe(false);
   });
 });
+
+describe('text still being composed', () => {
+  const marks = (s: TypingSession, text: string) =>
+    s
+      .preview(text)
+      .marks.map(({ mark }) => mark[0])
+      .join('');
+
+  it('judges Vietnamese Telex letter by letter on its way to the word', () => {
+    const s = session('được rồi');
+    // d d u o w c j: each step as the input method shows it.
+    expect(marks(s, 'd')).toBe('p');
+    expect(marks(s, 'đ')).toBe('r');
+    expect(marks(s, 'đu')).toBe('rp');
+    expect(marks(s, 'đuo')).toBe('rpp');
+    expect(marks(s, 'đươ')).toBe('rrp');
+    expect(marks(s, 'đươc')).toBe('rrpr');
+    expect(marks(s, 'được')).toBe('rrrr');
+    expect(s.preview('được').end).toBe(4);
+    expect(marks(s, 'đx')).toBe('rw');
+    // Nothing changed: preview only looks.
+    expect(view(s)).toBe('pppppppp');
+    expect(s.cursor).toBe(0);
+  });
+
+  it('starts from the cursor and steps over skipped characters', () => {
+    const s = session('Ồ, vậy à');
+    s.type('Ồ', 0);
+    expect(s.preview(',').marks).toEqual([{ index: 1, mark: 'right' }]);
+    s.type(',', 100);
+    expect(s.preview(' vâ')).toEqual({
+      marks: [
+        { index: 2, mark: 'right' },
+        { index: 3, mark: 'right' },
+        { index: 4, mark: 'partial' },
+      ],
+      end: 5,
+      rest: '',
+    });
+  });
+
+  it('follows Korean syllables, including a consonant that will move on', () => {
+    const s = session('가방 한');
+    expect(marks(s, 'ㄱ')).toBe('p');
+    expect(marks(s, '가')).toBe('r');
+    // ㅂ sits on 가 until the vowel after it moves it to the next syllable.
+    expect(marks(s, '갑')).toBe('p');
+    expect(marks(s, '갓')).toBe('p');
+    expect(marks(s, '거')).toBe('w');
+    s.type('가', 0);
+    expect(marks(s, '방')).toBe('r');
+    const t = session('갈비');
+    expect(marks(t, '갋')).toBe('p');
+  });
+
+  it('leaves pinyin and kana over Chinese and kanji to the input method until converted', () => {
+    const chinese = session('中国人');
+    expect(chinese.preview('zhong guo')).toEqual({ marks: [], end: 0, rest: 'zhong guo' });
+    expect(chinese.preview('中国')).toEqual({
+      marks: [
+        { index: 0, mark: 'right' },
+        { index: 1, mark: 'right' },
+      ],
+      end: 2,
+      rest: '',
+    });
+    const japanese = session('にほんご');
+    expect(japanese.preview('にh')).toEqual({
+      marks: [{ index: 0, mark: 'right' }],
+      end: 1,
+      rest: 'h',
+    });
+    expect(session('日本').preview('にほん').rest).toBe('にほん');
+  });
+
+  it('doesn’t call a Chinese input method’s passing guess a mistake', () => {
+    // libpinyin shows its best guess while pinyin is typed: "z" shows 在, "zho" shows 中哦.
+    expect(marks(session('中文'), '在')).toBe('o');
+    expect(marks(session('中文'), '中哦')).toBe('ro');
+  });
+
+  it('waits on a dead key’s mark', () => {
+    expect(marks(session('café'), 'caf´')).toBe('rrrp');
+  });
+
+  it('stops at the first mistake in stop mode', () => {
+    expect(session('abc', { errorMode: 'stop' }).preview('xbc')).toEqual({
+      marks: [{ index: 0, mark: 'wrong' }],
+      end: 0,
+      rest: '',
+    });
+  });
+
+  it('keeps the clock running while composing, without judging anything', () => {
+    const s = session('Việt');
+    s.touch(0);
+    s.touch(4000);
+    expect(s.paused(8000)).toBe(false);
+    s.type('Việt', 8500);
+    expect(s.activeMs(8500)).toBe(8500);
+    expect(s.numbers(8500).keystrokes).toBe(4);
+  });
+
+  it('times each committed letter from when it appeared while composing', () => {
+    const s = session('ab việt');
+    s.type('a', 0);
+    s.type('b', 100);
+    s.type(' ', 200);
+    s.type('việt', 2000, [400, 600, 900, 1400]);
+    expect(s.keys.get('v')?.timedMs).toBe(200);
+    expect(s.pairs.get('iệ')?.timedMs).toBe(300);
+    expect(s.pairs.get('ệt')?.timedMs).toBe(500);
+  });
+});

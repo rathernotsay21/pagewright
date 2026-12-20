@@ -2308,7 +2308,7 @@ dependencies = [
 
 [[package]]
 name = "pagewright"
-version = "0.6.15"
+version = "0.6.16"
 dependencies = [
  "rusqlite",
  "serde",
@@ -2320,6 +2320,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-window-state",
  "thiserror 2.0.21",
+ "webkit2gtk",
 ]
 
 [[package]]

@@ -36,6 +36,13 @@
   let idle = $state(false);
   let refused: number | undefined = $state();
   let spans: HTMLElement[] = [];
+  /** What an input method is composing that can't be laid on the page yet (pinyin, kana). */
+  let composingRest = $state('');
+  let composing = false;
+  /** Page characters showing composed-but-uncommitted text. */
+  let previewed: number[] = [];
+  /** When each composed character first appeared, so key timings stay true once it's committed. */
+  let composedAt: number[] = [];
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
   // The page renders once per session; each keystroke touches only the spans it changed.
@@ -55,10 +62,10 @@
     span.textContent = char.kind === 'break' ? '' : showTyped ? typed : char.char;
   }
 
-  function placeCaret() {
+  function placeCaret(at = session.cursor) {
     if (!page) return;
-    const atEnd = session.cursor >= session.chars.length;
-    const span = spans[Math.min(session.cursor, spans.length - 1)];
+    const atEnd = at >= session.chars.length;
+    const span = spans[Math.min(at, spans.length - 1)];
     if (!span) return;
     spans.forEach((s) => {
       s.classList.remove('current');
@@ -96,14 +103,18 @@
       setTimeout(() => (refused = undefined), 200);
     }
     placeCaret();
-    idle = false;
-    clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => (idle = true), 500);
+    wake();
     onresult(result);
   }
 
+  function wake() {
+    idle = false;
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => (idle = true), 500);
+  }
+
   function onbeforeinput(event: InputEvent) {
-    const action = interpretInput(event.inputType, event.data, event.isComposing);
+    const action = interpretInput(event.inputType, event.data, event.isComposing || composing);
     if (action.kind === 'compose') return;
     event.preventDefault();
     act(action);
@@ -117,13 +128,53 @@
     else if (action.kind === 'delete-word') handle(session.deleteWord(now));
   }
 
+  function oncompositionstart() {
+    composing = true;
+    composedAt = [];
+  }
+
+  // Vietnamese, Korean, Chinese and Japanese input methods hold a word or syllable until it's
+  // committed (often by Space). Meanwhile the page shows it, judged letter by letter, so every
+  // key gets an answer at once; nothing counts until it's committed.
+  function oncompositionupdate(event: CompositionEvent) {
+    if (!accepting) return;
+    const now = performance.now();
+    session.touch(now);
+    clearPreview();
+    const preview = session.preview(event.data);
+    for (const [k, { index, mark }] of preview.marks.entries()) {
+      const span = spans[index];
+      if (span) span.dataset['p'] = mark;
+      previewed.push(index);
+      composedAt[k] ??= now;
+    }
+    composedAt.length = preview.marks.length;
+    composingRest = preview.rest;
+    placeCaret(preview.end);
+    wake();
+  }
+
+  function clearPreview() {
+    for (const index of previewed) delete spans[index]?.dataset['p'];
+    previewed = [];
+    composingRest = '';
+  }
+
   function oncompositionend(event: CompositionEvent) {
+    composing = false;
+    clearPreview();
     if (field) field.value = '';
-    if (accepting && event.data) handle(session.type(event.data, performance.now()));
+    if (accepting && event.data) handle(session.type(event.data, performance.now(), composedAt));
+    else placeCaret();
+    composedAt = [];
   }
 
   function onkeydown(event: KeyboardEvent) {
-    const key = interpretKey(event.key, event, event.isComposing);
+    // Keys an input method takes edit its own text, not the page. They're named "Process"
+    // (Chromium) or "Unidentified" (WebKitGTK), the first one before composing starts.
+    const imeKey =
+      composing || event.isComposing || event.key === 'Process' || event.key === 'Unidentified';
+    const key = interpretKey(event.key, event, imeKey);
     if (key) {
       event.preventDefault();
       act(key);
@@ -132,7 +183,7 @@
       onescape();
     } else if (event.key === 'Tab') {
       event.preventDefault();
-    } else if (event.repeat && event.key !== 'Backspace' && !event.isComposing) {
+    } else if (event.repeat && event.key !== 'Backspace' && !imeKey) {
       // A held key would otherwise pour mistakes onto the page.
       event.preventDefault();
     }
@@ -212,6 +263,15 @@
     style:--h="{caret.height}px"
     aria-hidden="true"
   ></div>
+  {#if composingRest}
+    <span
+      class="composing"
+      style:transform="translate({caret.x}px, {caret.y + caret.height}px)"
+      aria-hidden="true"
+    >
+      {composingRest}
+    </span>
+  {/if}
   <textarea
     bind:this={field}
     class="field"
@@ -221,6 +281,8 @@
     autocapitalize="off"
     spellcheck="false"
     {onbeforeinput}
+    {oncompositionstart}
+    {oncompositionupdate}
     {oncompositionend}
     {onkeydown}></textarea>
 </div>
@@ -273,6 +335,50 @@
     text-decoration: underline;
     text-decoration-thickness: 2px;
     text-underline-offset: 0.18em;
+  }
+
+  /* Composed but not yet committed: underlined, as input methods mark it. */
+  .c:global([data-p='right']),
+  .c:global([data-p='partial']) {
+    color: var(--color-ink);
+    text-decoration: underline;
+    text-decoration-color: var(--color-text-untyped);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+  }
+
+  .c:global([data-p='open']) {
+    text-decoration: underline;
+    text-decoration-color: var(--color-text-untyped);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+  }
+
+  .c:global([data-p='wrong']) {
+    color: var(--mistake-color);
+    text-decoration: underline;
+    text-decoration-color: currentColor;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.18em;
+  }
+
+  .composing {
+    position: absolute;
+    top: 0;
+    left: 0;
+    margin-top: 0.2em;
+    padding: 0.05em 0.35em;
+    border-radius: 0.3em;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-size: 0.8em;
+    white-space: pre;
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+    pointer-events: none;
+    box-shadow:
+      0 0 0 1px var(--color-line),
+      0 2px 6px var(--color-shadow);
   }
 
   .break.current::after,
