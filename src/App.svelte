@@ -657,6 +657,9 @@
     root.dataset['os'] = platform.os;
     root.style.setProperty('--reading-size', `${settings.readingSize}px`);
     root.style.setProperty('--font-reading', readingFonts[typingSettings.readingFont].family);
+    // The native window behind the page takes the theme's page color too (see setBackground).
+    const page = getComputedStyle(root).getPropertyValue('--color-page').trim();
+    if (page !== '') void platform.setBackground(page);
   });
 
   $effect(() => {

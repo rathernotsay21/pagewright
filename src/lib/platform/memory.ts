@@ -144,6 +144,7 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
       if (document.fullscreenElement) await document.exitFullscreen();
       else await document.documentElement.requestFullscreen();
     },
+    setBackground: () => Promise.resolve(),
     onFullscreenChange: (handler) => {
       const onchange = () => {
         handler(document.fullscreenElement !== null);

@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Pagewright",
-  "version": "0.6.17",
+  "version": "0.6.18",
   "identifier": "io.github.rathernotsay21.pagewright",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -17,6 +17,7 @@
         "height": 800,
         "minWidth": 900,
         "minHeight": 600,
+        "backgroundColor": "#f6f0e8",
         "center": true
       }
     ],
