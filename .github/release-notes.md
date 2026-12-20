@@ -23,6 +23,6 @@ Download `Pagewright-VERSION-1.x86_64.rpm` and double-click it to install it wit
 sudo dnf install ./Pagewright-VERSION-1.x86_64.rpm
 ```
 
-Works on Fedora 40 or later.
+Works on Fedora 41 or later.
 
 A newer version installs over an older one; your settings and library are kept. What changed: see [CHANGELOG.md](https://github.com/OWNER_REPO/blob/TAG/CHANGELOG.md).
