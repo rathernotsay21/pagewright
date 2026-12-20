@@ -63,6 +63,9 @@
 
   .body {
     display: grid;
+    /* One column held to the dialog's width: without minmax, a long unbroken line (a folder path)
+       stretches the column past the edge and the dialog scrolls sideways. */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
     padding: var(--space-5);
   }

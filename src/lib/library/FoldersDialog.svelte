@@ -50,7 +50,11 @@
 
   ul {
     display: grid;
+    /* Rows stay the list's width, so a long path is cut short with … instead of widening them. */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
+    margin: 0;
+    padding: 0;
     list-style: none;
   }
 
@@ -82,6 +86,7 @@
   }
 
   .quiet {
+    flex: none;
     background: transparent;
     color: var(--color-text-secondary);
   }
