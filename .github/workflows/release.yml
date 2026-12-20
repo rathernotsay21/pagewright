@@ -118,8 +118,10 @@ jobs:
             exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
+      # Only the installers, not the install-check screenshots.
       - uses: actions/download-artifact@v8
         with:
+          pattern: pagewright-*
           path: installers
           merge-multiple: true
       - name: Publish the release
