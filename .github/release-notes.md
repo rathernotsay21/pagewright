@@ -1,0 +1,28 @@
+Typing practice from your own books. Download the installer for your computer below.
+
+## Mac (macOS 13 or later, Apple silicon and Intel)
+
+1. Download `Pagewright_VERSION_universal.dmg`, open it and drag Pagewright to Applications.
+2. This build isn't signed by Apple yet, so the first time you open Pagewright, macOS says it can't verify it. Click **Done**, then open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to Pagewright. You only need to do this once.
+
+## Debian, Ubuntu and Pop!\_OS (64-bit Intel/AMD)
+
+Download `Pagewright_VERSION_amd64.deb` and double-click it to install it with your software store, or run this in a terminal from the download folder:
+
+```sh
+sudo apt install ./Pagewright_VERSION_amd64.deb
+```
+
+Works on Debian 12 or later, Ubuntu 22.04 or later and Pop!\_OS 22.04 or later.
+
+## Fedora (64-bit Intel/AMD)
+
+Download `Pagewright-VERSION-1.x86_64.rpm` and double-click it to install it with Software, or run this in a terminal from the download folder:
+
+```sh
+sudo dnf install ./Pagewright-VERSION-1.x86_64.rpm
+```
+
+Works on Fedora 40 or later.
+
+A newer version installs over an older one; your settings and library are kept. What changed: see [CHANGELOG.md](https://github.com/OWNER_REPO/blob/TAG/CHANGELOG.md).
