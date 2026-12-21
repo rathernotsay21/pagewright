@@ -2,6 +2,11 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.22 (2026-12-21)
+
+- Removing a book now really removes it: the next time Pagewright starts, the book's text, cover and half-typed pages are deleted from its data file and overwritten, not just hidden. Pages you typed from it still count in your stats, and adding the same file again brings the book back with its progress.
+- Linux: the release check now also installs Pagewright on Ubuntu 22.04, which the release notes list.
+
 ## 0.6.21 (2026-12-20)
 
 - Cover art no longer flashes. Free classics reads its covers once at launch, so the tab opens with them in place instead of showing made-up covers, then blank cards, then the art. A cover still on its way shows a plain card and fades in.

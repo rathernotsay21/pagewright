@@ -14,6 +14,7 @@ const MIGRATIONS: &[&str] = &[
     "CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL) STRICT;",
     // Books keep their text by chapter: paragraphs joined by a blank line, the form pages index into.
     // A removed book keeps its row (removed_at) so Undo can bring it back and folders don't re-add it.
+    // At the next launch, once Undo is gone, its text, cover and drafts are cleared (books::clear_removed).
     "CREATE TABLE books (
         id INTEGER PRIMARY KEY,
         hash TEXT NOT NULL UNIQUE,
@@ -223,7 +224,15 @@ impl Store {
 fn prepare(mut connection: Connection) -> Result<Connection, StorageError> {
     connection.pragma_update(None, "journal_mode", "WAL")?;
     connection.pragma_update(None, "foreign_keys", true)?;
+    // Deleted text is overwritten, not just unlinked, so a removed book can't be read back
+    // out of the file.
+    connection.pragma_update(None, "secure_delete", true)?;
     migrate(&mut connection)?;
+    if crate::books::clear_removed(&mut connection)? {
+        // The overwrite sits in the write-ahead log until a checkpoint, and the old pages stay in
+        // the main file until then. Copy it over now rather than at some later checkpoint.
+        connection.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
+    }
     Ok(connection)
 }
 

@@ -1,6 +1,6 @@
 //! Books on the shelf: saved once per file (by hash), listed, opened, removed with Undo.
 
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use crate::storage::{StorageError, Store};
@@ -85,6 +85,50 @@ pub struct StoredBook {
     pub chapters: Vec<StoredChapter>,
 }
 
+fn insert_chapters(
+    connection: &Connection,
+    id: i64,
+    chapters: &[NewChapter],
+) -> Result<(), StorageError> {
+    let mut insert = connection.prepare(
+        "INSERT INTO chapters (book_id, position, title, skipped, text) VALUES (?1, ?2, ?3, ?4, ?5)",
+    )?;
+    for (position, chapter) in chapters.iter().enumerate() {
+        let position = i64::try_from(position).unwrap_or(i64::MAX);
+        insert.execute(params![
+            id,
+            position,
+            chapter.title,
+            chapter.skipped,
+            chapter.text
+        ])?;
+    }
+    Ok(())
+}
+
+/// Clears what removed books still hold: their text, cover, description and half-typed pages.
+/// Runs at launch, when Undo is no longer offered. The row stays, with title, author and hash,
+/// so the pages typed from it still count in stats and its id is never handed to another book.
+/// Returns whether anything was cleared.
+pub(crate) fn clear_removed(connection: &mut Connection) -> Result<bool, StorageError> {
+    let transaction = connection.transaction()?;
+    let chapters = transaction.execute(
+        "DELETE FROM chapters WHERE book_id IN (SELECT id FROM books WHERE removed_at IS NOT NULL)",
+        [],
+    )?;
+    let drafts = transaction.execute(
+        "DELETE FROM page_drafts WHERE book_id IN (SELECT id FROM books WHERE removed_at IS NOT NULL)",
+        [],
+    )?;
+    let covers = transaction.execute(
+        "UPDATE books SET cover = NULL, cover_type = NULL, description = ''
+         WHERE removed_at IS NOT NULL AND (cover IS NOT NULL OR description <> '')",
+        [],
+    )?;
+    transaction.commit()?;
+    Ok(chapters + drafts + covers > 0)
+}
+
 impl Store {
     /// Saves a book, or returns the one already saved from the same file (restoring it if removed).
     pub fn add_book(&self, book: &NewBook, now: i64) -> Result<Added, StorageError> {
@@ -103,6 +147,20 @@ impl Store {
                     source_url = COALESCE(?3, source_url) WHERE id = ?1",
                 params![id, book.source_path, book.source_url],
             )?;
+            // A book removed in an earlier session had its text cleared: this copy brings it
+            // back, and its typing history (kept by id) lines up again because the file is the same.
+            let cleared: bool = transaction.query_row(
+                "SELECT NOT EXISTS (SELECT 1 FROM chapters WHERE book_id = ?1)",
+                [id],
+                |row| row.get(0),
+            )?;
+            if cleared {
+                transaction.execute(
+                    "UPDATE books SET description = ?2, cover = ?3, cover_type = ?4 WHERE id = ?1",
+                    params![id, book.description, book.cover, book.cover_type],
+                )?;
+                insert_chapters(&transaction, id, &book.chapters)?;
+            }
             transaction.commit()?;
             return Ok(Added { id, existing: true });
         }
@@ -126,21 +184,7 @@ impl Store {
             ],
         )?;
         let id = transaction.last_insert_rowid();
-        {
-            let mut insert = transaction.prepare(
-                "INSERT INTO chapters (book_id, position, title, skipped, text) VALUES (?1, ?2, ?3, ?4, ?5)",
-            )?;
-            for (position, chapter) in book.chapters.iter().enumerate() {
-                let position = i64::try_from(position).unwrap_or(i64::MAX);
-                insert.execute(params![
-                    id,
-                    position,
-                    chapter.title,
-                    chapter.skipped,
-                    chapter.text
-                ])?;
-            }
-        }
+        insert_chapters(&transaction, id, &book.chapters)?;
         transaction.commit()?;
         Ok(Added {
             id,
@@ -362,6 +406,93 @@ mod tests {
         store.set_book_removed(1, Some(160)).unwrap();
         assert!(store.add_book(&book("h1", None), 170).unwrap().existing);
         assert_eq!(store.list_books().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_removed_book_is_cleared_at_the_next_launch_and_comes_back_whole() {
+        let store = Store::in_memory();
+        store.add_book(&book("h1", Some("/a.epub")), 100).unwrap();
+        {
+            let connection = store.connection().unwrap();
+            connection
+                .execute(
+                    "INSERT INTO pages_typed (book_id, chapter, start, end, finished_at, active_ms,
+                        characters, correct, keystrokes, mistakes, wpm, raw_wpm, accuracy)
+                     VALUES (1, 1, 0, 9, 120, 1000, 9, 9, 9, 0, 50, 50, 1)",
+                    [],
+                )
+                .unwrap();
+            connection
+                .execute(
+                    "INSERT INTO page_drafts (book_id, chapter, start, end, updated_at, typed,
+                        active_ms, wpm, accuracy, state)
+                     VALUES (1, 1, 10, 20, 130, 3, 500, 40, 1, '{}')",
+                    [],
+                )
+                .unwrap();
+        }
+        store.set_book_removed(1, Some(150)).unwrap();
+        // What the next launch does, once Undo is gone.
+        assert!(clear_removed(&mut store.connection().unwrap()).unwrap());
+        let count = |sql: &str| -> i64 {
+            store
+                .connection()
+                .unwrap()
+                .query_row(sql, [], |row| row.get(0))
+                .unwrap()
+        };
+        assert_eq!(count("SELECT COUNT(*) FROM chapters"), 0);
+        assert_eq!(count("SELECT COUNT(*) FROM page_drafts"), 0);
+        assert_eq!(store.book_cover(1).unwrap(), None);
+        // Its typed pages still count in stats, and folders still skip its file.
+        assert_eq!(count("SELECT COUNT(*) FROM pages_typed"), 1);
+        assert_eq!(store.known_paths().unwrap(), vec!["/a.epub".to_string()]);
+
+        // Adding the same file again restores the text and cover under the same id.
+        let added = store.add_book(&book("h1", None), 200).unwrap();
+        assert_eq!(
+            added,
+            Added {
+                id: 1,
+                existing: true
+            }
+        );
+        let loaded = store.load_book(1).unwrap().unwrap();
+        assert_eq!(loaded.chapters.len(), 2);
+        assert_eq!(store.book_cover(1).unwrap(), Some(vec![1, 2, 3]));
+        assert_eq!(count("SELECT COUNT(*) FROM pages_typed"), 1);
+    }
+
+    #[test]
+    fn clearing_leaves_books_on_the_shelf_alone() {
+        let store = Store::in_memory();
+        store.add_book(&book("h1", None), 100).unwrap();
+        assert!(!clear_removed(&mut store.connection().unwrap()).unwrap());
+        assert_eq!(store.load_book(1).unwrap().unwrap().chapters.len(), 2);
+        assert_eq!(store.book_cover(1).unwrap(), Some(vec![1, 2, 3]));
+    }
+
+    #[test]
+    fn a_removed_books_text_is_gone_from_the_data_file_once_the_app_starts() {
+        let folder =
+            std::env::temp_dir().join(format!("pagewright-clear-test-{}", std::process::id()));
+        let path = folder.join("library.sqlite3");
+        let marker = "Second to the right, and straight on till morning. ";
+        let mut removed = book("h1", None);
+        removed.chapters[1].text = marker.repeat(400);
+        {
+            let store = Store::open(&path);
+            store.add_book(&removed, 100).unwrap();
+            store.set_book_removed(1, Some(150)).unwrap();
+        }
+        // The next launch: the app keeps its connection open, so nothing else checkpoints.
+        let _running = Store::open(&path);
+        for file in ["library.sqlite3", "library.sqlite3-wal"] {
+            let bytes = std::fs::read(folder.join(file)).unwrap_or_default();
+            let text = String::from_utf8_lossy(&bytes);
+            assert!(!text.contains("straight on till morning"), "{file}");
+        }
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
