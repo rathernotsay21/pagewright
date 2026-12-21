@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import AboutDialog from './lib/app/AboutDialog.svelte';
   import { LibraryData } from './lib/app/data.svelte';
   import ResetStatsDialog from './lib/app/ResetStatsDialog.svelte';
@@ -10,7 +10,7 @@
   import { checkDue, Updates } from './lib/app/updates.svelte';
   import Toast from './lib/ui/Toast.svelte';
   import Toolbar from './lib/app/Toolbar.svelte';
-  import type { Command, Section } from './lib/app/commands';
+  import { sectionLabels, type Command, type Section } from './lib/app/commands';
   import {
     readingFonts,
     serializeSetting,
@@ -905,6 +905,10 @@
     <p class="notice" role="status">{notice ?? shelf.problem}</p>
   {/if}
   <main>
+    {#if view.kind === 'sections'}
+      <!-- The tabs show which screen this is; the heading names it for screen readers. -->
+      <h1 class="visually-hidden">{sectionLabels[section]}</h1>
+    {/if}
     {#if view.kind === 'typing'}
       {const page = $derived(pages[view.page - 1])}
       {#if page}
@@ -968,7 +972,12 @@
         onskip={(chapter: number, skipped: boolean) => void skipChapter(chapter, skipped)}
         onreset={() => void resetProgress()}
         onback={() => {
+          const id = current?.book.id;
           showSection('library');
+          // Back on the shelf, focus returns to the book's cover, where it was before.
+          void tick().then(() => {
+            document.querySelector<HTMLElement>(`[data-book="${String(id)}"]`)?.focus();
+          });
         }}
         onlink={(url: string) => void openLink(url)}
       />

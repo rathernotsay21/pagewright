@@ -2,6 +2,13 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.26 (2026-12-21)
+
+- Accessibility. Every screen has a heading for screen readers, opening a book moves focus to its title, and Back returns it to the book's cover. Closing Settings or another dialog opened from the menu returns focus to the menu button.
+- Stats reads better aloud: achievements say whether they're earned, personal bests read as "61 wpm", and the keyboard of weak spots names the keys you miss most, which before only showed when pointing at a key.
+- With the system's Increase contrast setting on, the top bar no longer fades while you type, so your speed stays readable.
+- Screen tests now check every screen, in each theme and in dark mode, against the WCAG 2.2 AA rules axe can test.
+
 ## 0.6.25 (2026-12-21)
 
 - Automatic updates. The Library asks once whether Pagewright may check for new versions; it's off until you say yes. With it on, Pagewright asks GitHub once a day, and nothing else is sent.

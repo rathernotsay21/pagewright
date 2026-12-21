@@ -80,7 +80,7 @@
       <div class="stepper" role="group" aria-labelledby="text-size">
         <button
           type="button"
-          aria-label="Smaller text"
+          aria-label="A−, smaller text"
           disabled={settings.readingSize <= readingSizes.min}
           onclick={() => {
             onchange('readingSize', stepReadingSize(settings.readingSize, 'smaller'));
@@ -91,7 +91,7 @@
         <output aria-live="polite">{settings.readingSize}</output>
         <button
           type="button"
-          aria-label="Bigger text"
+          aria-label="A+, bigger text"
           disabled={settings.readingSize >= readingSizes.max}
           onclick={() => {
             onchange('readingSize', stepReadingSize(settings.readingSize, 'bigger'));
@@ -172,7 +172,7 @@
   {#if advanced}
     <div id="advanced-settings" class="advanced">
       <section aria-labelledby="display">
-        <h3 id="display">Display</h3>
+        <h2 id="display">Display</h2>
         <Toggle
           label="Smooth caret"
           checked={settings.smoothCaret}
@@ -214,7 +214,7 @@
       </section>
 
       <section aria-labelledby="rules">
-        <h3 id="rules">Rules</h3>
+        <h2 id="rules">Rules</h2>
         {#if started}<p class="note">Changes here start with the next page.</p>{/if}
         <div class="row">
           <span>Mistakes</span>
@@ -303,7 +303,7 @@
     gap: var(--space-3);
   }
 
-  h3 {
+  h2 {
     font-size: var(--text-xs);
     font-weight: 600;
     letter-spacing: 0.06em;

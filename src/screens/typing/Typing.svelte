@@ -241,6 +241,7 @@
     ? 'var(--color-error-colorblind)'
     : 'var(--color-error)'}
 >
+  <h1 class="visually-hidden">{book}</h1>
   <div class={['chrome', { dim, hidden: dim && fullscreen }]}>
     <TypingBar
       {book}
@@ -330,6 +331,15 @@
 
   .chrome:focus-within {
     opacity: 1;
+  }
+
+  /* With the system's Increase contrast on, the bar stays readable while typing. */
+  @media (prefers-contrast: more) {
+    .chrome.dim,
+    .chrome.hidden,
+    .pages.dim {
+      opacity: 1;
+    }
   }
 
   .scroller {

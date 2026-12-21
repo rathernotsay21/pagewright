@@ -339,13 +339,16 @@
             <p class="badge-title">{achievement.title}</p>
             <p class="visually-hidden">{achievement.how}</p>
             {#if at !== undefined}
-              <p class="badge-note">{fullDate.format(at)}</p>
+              <p class="badge-note">
+                <span class="visually-hidden">Earned </span>{fullDate.format(at)}
+              </p>
             {:else if progress && started}
               <div class="bar small" aria-hidden="true">
                 <span style:width="{(progress.done / progress.of) * 100}%"></span>
               </div>
               <p class="badge-note">{towardText(achievement.id, progress.done)}</p>
             {:else}
+              <p class="visually-hidden">Not earned yet</p>
               <p class="badge-note" aria-hidden="true">{achievement.how}</p>
             {/if}
           </li>
@@ -455,7 +458,7 @@
           <div>
             <dt>Fastest page</dt>
             <dd>
-              {formatWpm(bests.page.wpm)}<small class="unit">wpm</small>
+              {formatWpm(bests.page.wpm)} <small class="unit">wpm</small>
               <small>{fullDate.format(bests.page.finishedAt)}</small>
             </dd>
           </div>
@@ -473,7 +476,7 @@
           <div>
             <dt>Best {testName(seconds)}</dt>
             <dd>
-              {formatWpm(best.wpm)}<small class="unit">wpm</small>
+              {formatWpm(best.wpm)} <small class="unit">wpm</small>
               <small>{fullDate.format(best.finishedAt)}</small>
             </dd>
           </div>
@@ -734,6 +737,11 @@
     color: var(--color-text-secondary);
   }
 
+  /* A space before the unit keeps "61 wpm" one phrase for screen readers. */
+  dd small.unit {
+    margin-left: 0.05em;
+  }
+
   .books {
     width: 100%;
     margin-top: var(--space-5);
@@ -984,14 +992,6 @@
     color: var(--color-on-accent);
     font-size: var(--text-sm);
     font-weight: 600;
-  }
-
-  .visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 
   @media (max-width: 760px) {

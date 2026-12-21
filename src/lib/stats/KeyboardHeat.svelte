@@ -23,6 +23,22 @@
     return `color-mix(in srgb, var(--color-heat-4, var(--color-error)) ${String(amount)}%, var(--color-surface))`;
   }
 
+  /** The keys missed most, in words, for screen readers and keyboards, which can't point at keys. */
+  const summary = $derived.by(() => {
+    const top = [...heat.entries()]
+      .filter(
+        (entry): entry is [string, KeyHeat & { missRate: number }] =>
+          entry[1].missRate !== undefined && entry[1].missRate > 0,
+      )
+      .sort((a, b) => b[1].missRate - a[1].missRate)
+      .slice(0, 5)
+      .map(
+        ([name, key]) =>
+          `${name === 'space' ? 'Space' : name.toUpperCase()} ${(key.missRate * 100).toFixed(1)}%`,
+      );
+    return top.length > 0 ? `. Missed most: ${top.join(', ')}` : '';
+  });
+
   function describe(name: string, key: KeyHeat | undefined): string {
     const label = name === 'space' ? 'Space' : name;
     if (!key || key.missRate === undefined) {
@@ -33,7 +49,11 @@
   }
 </script>
 
-<div class="keyboard" role="img" aria-label="Keyboard shaded by how often each key is missed">
+<div
+  class="keyboard"
+  role="img"
+  aria-label="Keyboard shaded by how often each key is missed{summary}"
+>
   {#each keyboardRows as row, index (index)}
     <div class="row" style:padding-left="{[0, 0.75, 1.1, 1.6, 4][index] ?? 0}em">
       {#each row as name (name)}
