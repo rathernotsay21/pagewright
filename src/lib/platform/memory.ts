@@ -10,6 +10,7 @@ import type {
 } from '../library/types';
 import type { KeyTotals } from '../engine/session';
 import { imageType } from '../library/covers';
+import { demoShelf } from '../library/demo';
 import { demoPractice } from '../stats/demo';
 import type { Earned, Tally, Typed, WeakSpots } from '../stats/types';
 import type { BackupSummary, BookFile, OS, Outcome, Platform } from './types';
@@ -72,6 +73,8 @@ export interface MemoryPlatformOptions {
   readonly web?: 'online' | 'offline';
   /** A newer version for the update check to find. */
   readonly update?: string;
+  /** Books already on the shelf, in the order they were added. */
+  readonly books?: readonly NewBook[];
 }
 
 /** What the preview asked of the web, for screen tests to check (development only). */
@@ -145,7 +148,7 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
   let clock = 0;
   // Real times, so Recent can group by day, but always increasing so the shelf's order is certain.
   const now = () => (clock = Math.max(clock + 1, Date.now()));
-  return {
+  const platform: Platform = {
     os: options.os,
     version: 'preview',
     // A Mac preview looks like the Mac app, but a browser has no menu bar to catch shortcuts.
@@ -569,6 +572,8 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
       return done;
     },
   };
+  for (const book of options.books ?? []) void platform.addBook(book);
+  return platform;
 }
 
 /**
@@ -592,8 +597,17 @@ export function memoryOptionsFromLocation(
   if (theme !== null) settings['theme'] = JSON.stringify(theme);
   const length = params.get('length');
   if (length !== null) settings['pageLength'] = JSON.stringify(length);
-  // ?practice=demo fills in months of typing, to preview the statistics screen.
-  const practice = params.get('practice') === 'demo' ? demoPractice(Date.now()) : undefined;
+  // ?practice=demo fills in months of typing, to preview the statistics screen;
+  // ?practice=years fills in three years, for speed tests.
+  const filled = params.get('practice');
+  const practice =
+    filled === 'demo'
+      ? demoPractice(Date.now())
+      : filled === 'years'
+        ? demoPractice(Date.now(), 3 * 365)
+        : undefined;
+  // ?shelf=300 starts with that many books, for speed tests.
+  const shelf = Number(params.get('shelf') ?? 0);
   // ?web=offline shows the free classics screen as it is without a connection.
   const offline = params.get('web') === 'offline';
   // ?starter=hidden starts with the bundled classics hidden.
@@ -616,5 +630,6 @@ export function memoryOptionsFromLocation(
     ...(practice ? { practice } : {}),
     ...(offline ? { web: 'offline' as const } : {}),
     ...(update !== null ? { update } : {}),
+    ...(shelf > 0 ? { books: demoShelf(shelf) } : {}),
   };
 }

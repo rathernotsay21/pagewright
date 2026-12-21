@@ -3,8 +3,13 @@ import { defineConfig } from '@playwright/test';
 const chromium = process.env['PLAYWRIGHT_CHROMIUM_PATH'];
 
 export default defineConfig({
-  testDir: 'tests/screens',
   fullyParallel: true,
+  projects: [
+    { name: 'screens', testDir: 'tests/screens' },
+    // Timed after the screens and one at a time, so no other test competes for the machine.
+    // `--project speed --no-deps` runs them alone.
+    { name: 'speed', testDir: 'tests/speed', fullyParallel: false, dependencies: ['screens'] },
+  ],
   reporter: process.env['CI'] ? 'github' : 'list',
   use: {
     baseURL: 'http://localhost:1420',

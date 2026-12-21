@@ -1,14 +1,8 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import AboutDialog from './lib/app/AboutDialog.svelte';
+  import AppDialogs from './lib/app/AppDialogs.svelte';
   import { LibraryData } from './lib/app/data.svelte';
-  import ResetStatsDialog from './lib/app/ResetStatsDialog.svelte';
-  import RestoreDialog from './lib/app/RestoreDialog.svelte';
-  import SettingsDialog from './lib/app/SettingsDialog.svelte';
-  import ShortcutsDialog from './lib/app/ShortcutsDialog.svelte';
-  import UpdateDialog from './lib/app/UpdateDialog.svelte';
   import { checkDue, Updates } from './lib/app/updates.svelte';
-  import Toast from './lib/ui/Toast.svelte';
   import Toolbar from './lib/app/Toolbar.svelte';
   import { sectionLabels, type Command, type Section } from './lib/app/commands';
   import {
@@ -24,6 +18,9 @@
   import Book from './screens/Book.svelte';
   import Classics from './screens/Classics.svelte';
   import { StarterArt } from './lib/classics/starter-art.svelte';
+  import { CurrentBook } from './lib/app/current.svelte';
+  import { randomPassage, testRun, weakWordsRun, wordRun } from './lib/app/runs';
+  import type { DialogName, Run, View } from './lib/app/view';
   import { pause } from './lib/library/decoded';
   import Library from './screens/Library.svelte';
   import Recent from './screens/Recent.svelte';
@@ -34,27 +31,18 @@
   import { gutenbergCatalog } from './lib/classics/catalog';
   import { starterFile, welcomeBook } from './lib/classics/starter';
   import { Importer } from './lib/import/importer';
-  import FoldersDialog from './lib/library/FoldersDialog.svelte';
   import ImportPanel from './lib/library/ImportPanel.svelte';
-  import {
-    averageOf,
-    bookProgress,
-    nextUntyped,
-    pagesDone,
-    typedSpans,
-  } from './lib/library/progress';
+  import { averageOf } from './lib/library/progress';
   import { readingPages, samePlace } from './lib/library/reading';
-  import { Shelf, type Loaded } from './lib/library/shelf.svelte';
-  import type { Draft, DraftSaved, PageTyped, RecentPage, StoredBook } from './lib/library/types';
+  import { Shelf } from './lib/library/shelf.svelte';
+  import type { RecentPage } from './lib/library/types';
   import type { Numbers, SessionSnapshot } from './lib/engine/session';
-  import type { BookFile, ChosenBackup } from './lib/platform/types';
-  import { samplePages as sampleText } from './lib/sample';
-  import { earnedBy, type AchievementId } from './lib/stats/achievements';
+  import type { BookFile } from './lib/platform/types';
+  import type { AchievementId } from './lib/stats/achievements';
   import AchievementToast from './lib/stats/AchievementToast.svelte';
-  import { byDay, streaksOf } from './lib/stats/history';
-  import { charactersFor, passageFrom } from './lib/stats/passage';
-  import type { Earned, Tally, Typed, WeakSpots } from './lib/stats/types';
-  import { oneWordDrill, slowestPairs, weakWordsDrill, wordsIn } from './lib/stats/weak';
+  import { charactersFor } from './lib/stats/passage';
+  import { StatsRecord } from './lib/stats/record.svelte';
+  import type { Tally } from './lib/stats/types';
 
   interface Props {
     platform: Platform;
@@ -71,88 +59,29 @@
   /** Longest the library waits at launch for the last book to load, in ms. */
   const launchWait = 800;
   let section: Section = $state('library');
-  /**
-   * What fills the window: the sections, the current book's page, or a page being typed
-   * (`attempt` restarts it; `sample` types the built-in sample instead of the book).
-   */
-  type View =
-    | { kind: 'sections' }
-    | { kind: 'book' }
-    | { kind: 'typing'; page: number; attempt: number; sample: boolean }
-    | { kind: 'run'; run: Run; attempt: number };
-
-  /** A timed test, or a drill: typed like a page, but saved with statistics only. */
-  interface Run {
-    readonly kind: 'test' | 'drill';
-    /** Its length; 0 for a drill that ends with its text. */
-    readonly seconds: number;
-    readonly bookId: number | null;
-    readonly title: string;
-    readonly chapter: string;
-    readonly paragraphs: readonly string[];
-    /** Where its back button goes. */
-    readonly back: View;
-    readonly backLabel: string;
-  }
   let view = $state<View>({ kind: 'sections' });
 
-  interface Current {
-    readonly book: StoredBook;
-    /** Pages finished since the last reset. */
-    readonly typed: readonly PageTyped[];
-    readonly resume: { readonly chapter: number; readonly offset: number };
-  }
-
   /** The book last opened: shown on its page, typed, and offered in the Continue strip. */
-  let current: Current | undefined = $state.raw();
-  const pageLength = $derived(settings.pageLength);
-  // Pages change with the book and the page length, not with every page typed.
-  const currentBook = $derived(current?.book);
-  const bookPages = $derived(
-    currentBook ? readingPages({ kind: 'book', book: currentBook }, pageLength) : [],
+  // svelte-ignore state_referenced_locally
+  const reading = new CurrentBook(
+    platform,
+    () => settings.pageLength,
+    (problem) => (notice = problem),
   );
+  const current = $derived(reading.book);
+  const bookPages = $derived(reading.pages);
   const samplePages = readingPages({ kind: 'sample' }, 'standard');
   const typingSample = $derived(view.kind === 'typing' && view.sample);
   const pages = $derived(typingSample ? samplePages : bookPages);
-  const spans = $derived(current ? typedSpans(current.book.chapters, current.typed) : []);
-  const fraction = $derived(current ? bookProgress(current.book.chapters, spans).fraction : 0);
-  const resumePage = $derived(
-    current
-      ? samePlace(bookPages, {
-          chapterIndex: current.resume.chapter,
-          start: current.resume.offset,
-        })
-      : 1,
-  );
-  const continuePage = $derived(
-    current ? nextUntyped(pagesDone(current.book.chapters, spans, bookPages), resumePage) : 1,
-  );
   let recent: RecentPage[] | undefined = $state.raw();
-  /**
-   * Pages of the current book typed part-way, by range. Plain, not reactive: it changes with
-   * every keystroke, and only a page's first showing and the book page read it.
-   */
-  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- deliberately not reactive, see above.
-  let drafts = new Map<string, Draft>();
-  /** The drafts as the book page last saw them. */
-  let draftList: readonly Draft[] = $state.raw([]);
-  const rangeKey = (range: { chapter: number; start: number; end: number }) =>
-    `${String(range.chapter)}:${String(range.start)}:${String(range.end)}`;
-  /** Saves go one at a time, in order; a save waiting its turn is replaced by a newer one. */
-  let writes: Promise<unknown> = Promise.resolve();
-  let waitingDraft: DraftSaved | undefined;
-  /** Statistics, loaded when the Stats or Typing test section opens. */
-  let history: Typed[] | undefined = $state.raw();
-  let weak: WeakSpots | undefined = $state.raw();
-  let earned: Earned[] = $state.raw([]);
+  /** Statistics, read when the Stats or Typing test section opens. */
+  // svelte-ignore state_referenced_locally
+  const record = new StatsRecord(platform, (problem) => (notice = problem));
   /** Achievements to announce, and the screen they were earned on. */
   let toasts: AchievementId[] = $state.raw([]);
   let toastView: View | undefined = $state.raw();
   let fullscreen = $state(false);
-  let dialog: 'none' | 'about' | 'shortcuts' | 'folders' | 'settings' | 'reset-stats' =
-    $state('none');
-  /** Library folders opened from Settings go back to Settings when closed. */
-  let foldersFromSettings = false;
+  let dialog: DialogName = $state('none');
   let dropping = $state(false);
   let query = $state('');
   let searchField: HTMLInputElement | undefined = $state();
@@ -187,7 +116,12 @@
     void shelf.refresh().then(async () => {
       const last = shelf.books.find((book) => book.openedAt !== null);
       // A very long book only holds the library back so long.
-      const picked = last && !current ? shelf.load(last.id).then(adopt) : undefined;
+      const picked =
+        last && !current
+          ? shelf.load(last.id).then((loaded) => {
+              reading.adopt(loaded);
+            })
+          : undefined;
       await Promise.race([picked, pause(launchWait)]);
       launched = true;
       await picked;
@@ -227,20 +161,9 @@
     void update('checkForUpdates', on);
   }
 
-  const updateState = $derived(updates.state);
   // A new version is offered on the Library, Recent, Free classics and Stats, never while typing,
   // and not over another note.
   const offeredOn: readonly Section[] = ['library', 'recent', 'classics', 'stats'];
-  const offered = $derived(
-    updateState.kind === 'available' &&
-      updateState.update.version !== settings.dismissedUpdate &&
-      view.kind === 'sections' &&
-      offeredOn.includes(section) &&
-      !toasts[0] &&
-      !shelf.removed
-      ? updateState.update
-      : undefined,
-  );
 
   $effect(() => {
     const stop = platform.onFilesDropped({
@@ -313,27 +236,22 @@
     if (refused.length > 0) await update('refusedFiles', [...settings.refusedFiles, ...refused]);
   }
 
-  function currentOf(loaded: Loaded): Current {
-    drafts = new Map(loaded.drafts.map((draft) => [rangeKey(draft), draft]));
-    draftList = loaded.drafts;
-    return {
-      book: loaded.book,
-      typed: loaded.typed,
-      resume: { chapter: loaded.book.resumeChapter, offset: loaded.book.resumeOffset },
-    };
-  }
-
-  /** Makes a book loaded at launch the current one, unless another was opened meanwhile. */
-  function adopt(loaded: Loaded | undefined) {
-    if (loaded && !current) current = currentOf(loaded);
+  /** Focuses a book's card once the shelf has drawn it; a big shelf draws over a few frames. */
+  function focusCard(id: number, frames = 60) {
+    const card = document.querySelector<HTMLElement>(`[data-book="${String(id)}"]`);
+    if (card) card.focus();
+    else if (frames > 0)
+      requestAnimationFrame(() => {
+        focusCard(id, frames - 1);
+      });
   }
 
   /** Opens a book's page, or with `typing`, its next page to type. */
   async function openBook(id: number, typing = false) {
     const loaded = await shelf.open(id);
     if (!loaded) return;
-    current = currentOf(loaded);
-    if (typing) typePage(continuePage);
+    reading.open(loaded);
+    if (typing) typePage(reading.continuePage);
     else showBook();
   }
 
@@ -344,70 +262,16 @@
   /** Types a page of the current book and remembers it as the place to pick up from. */
   function typePage(page: number) {
     view = { kind: 'typing', page, attempt: 0, sample: false };
-    remember(page);
-  }
-
-  function remember(page: number) {
-    const at = bookPages[page - 1];
-    if (!current || !at) return;
-    current = { ...current, resume: { chapter: at.chapterIndex, offset: at.start } };
-    void platform.setResume(current.book.id, at.chapterIndex, at.start);
+    reading.remember(page);
   }
 
   /** Saves a finished page; the next page becomes the place to pick up from. */
   async function finishPage(numbers: Numbers, characters: number, tally: Tally) {
-    if (!current || view.kind !== 'typing' || view.sample) return;
-    const page = bookPages[view.page - 1];
-    if (!page) return;
-    const next = bookPages[view.page] ?? page;
-    const typed: PageTyped[] = [
-      ...current.typed,
-      {
-        chapter: page.chapterIndex,
-        start: page.start,
-        end: page.end,
-        finishedAt: Date.now(),
-        activeMs: numbers.activeMs,
-        wpm: numbers.wpm,
-        accuracy: numbers.accuracy,
-        mistakes: numbers.mistakes,
-      },
-    ];
-    const { chapters } = current.book;
-    const spansAfter = typedSpans(chapters, typed);
-    const progress = bookProgress(chapters, spansAfter).fraction;
-    const chapterFinished = pagesDone(
-      chapters,
-      spansAfter,
-      bookPages.filter((other) => other.chapterIndex === page.chapterIndex),
-    ).every(Boolean);
-    current = { ...current, typed, resume: { chapter: next.chapterIndex, offset: next.start } };
-    drafts.delete(rangeKey({ chapter: page.chapterIndex, start: page.start, end: page.end }));
-    const finished = {
-      bookId: current.book.id,
-      chapter: page.chapterIndex,
-      start: page.start,
-      end: page.end,
-      activeMs: Math.round(numbers.activeMs),
-      characters,
-      correct: numbers.correctChars,
-      keystrokes: numbers.keystrokes,
-      mistakes: numbers.mistakes,
-      wpm: numbers.wpm,
-      rawWpm: numbers.rawWpm,
-      accuracy: numbers.accuracy,
-      progress,
-      resumeChapter: next.chapterIndex,
-      resumeOffset: next.start,
-    };
-    // After any save of this page still waiting, so the finished page clears its draft.
-    const saving = writes.then(() => platform.finishPage(finished));
-    writes = saving;
-    const saved = await saving;
-    if (!saved.ok) notice = `Pagewright couldn’t save that page: ${saved.error.message}`;
-    await platform.addTally(tally);
+    if (view.kind !== 'typing' || view.sample) return;
+    const finished = await reading.finish(view.page, numbers, characters, tally);
+    if (!finished) return;
     await shelf.refresh();
-    await checkAchievements(chapterFinished);
+    await checkAchievements(finished.chapterFinished);
   }
 
   /** Saves a finished test or drill. */
@@ -432,153 +296,38 @@
 
   /** Records achievements newly earned and announces each one once. */
   async function checkAchievements(chapterFinished = false) {
-    const [typed, had] = await Promise.all([platform.history(), platform.achievements()]);
-    if (!typed.ok || !had.ok) return;
-    const known = new Set(had.value.map((entry) => entry.id));
-    const streaks = streaksOf(byDay(typed.value), settings.dailyGoal, Date.now());
-    const fresh = earnedBy({
-      history: typed.value,
+    const announced = await record.newlyEarned({
       booksFinished: shelf.books.filter((book) => book.progress >= 1).length,
-      bestStreak: streaks.best,
+      goal: settings.dailyGoal,
       chapterFinished,
-    }).filter((id) => !known.has(id));
-    const announced: AchievementId[] = [];
-    for (const id of fresh) {
-      const added = await platform.earn(id);
-      if (added.ok && added.value) announced.push(id);
-    }
+    });
     if (announced.length === 0) return;
     toasts = [...toasts, ...announced];
     toastView = view;
-    if (view.kind === 'sections') void loadStats();
-  }
-
-  async function loadStats() {
-    const [typed, spots, had] = await Promise.all([
-      platform.history(),
-      platform.weakSpots(),
-      platform.achievements(),
-    ]);
-    history = typed.ok ? typed.value : [];
-    weak = spots.ok ? spots.value : undefined;
-    earned = had.ok ? had.value : [];
-    if (!typed.ok) notice = `Pagewright couldn’t read your statistics: ${typed.error.message}`;
-  }
-
-  /** A passage from a random book on the shelf, or the sample when there are none. */
-  async function randomPassage(characters: number) {
-    const candidates = shelf.books.filter((book) => book.characters > 0);
-    for (let tries = 0; tries < 3 && candidates.length > 0; tries++) {
-      const book = candidates[Math.floor(Math.random() * candidates.length)];
-      if (!book) break;
-      const loaded = await platform.loadBook(book.id);
-      if (!loaded.ok || !loaded.value) continue;
-      const passage = passageFrom(loaded.value.chapters, characters, Math.random);
-      if (passage) {
-        return {
-          bookId: book.id,
-          title: book.title,
-          chapter: loaded.value.chapters[passage.chapter]?.title ?? '',
-          paragraphs: passage.paragraphs,
-        };
-      }
-    }
-    const sample = sampleText.flatMap((page) => page.paragraphs).slice(1);
-    const paragraphs: string[] = [];
-    while (paragraphs.join(' ').length < characters) paragraphs.push(...sample);
-    return {
-      bookId: null,
-      title: sampleText[0]?.book ?? 'Sample',
-      chapter: '',
-      paragraphs,
-    };
+    if (view.kind === 'sections') void record.read();
   }
 
   async function startTest() {
     const seconds = settings.testLength;
-    const passage = await randomPassage(charactersFor(seconds));
-    view = {
-      kind: 'run',
-      run: {
-        kind: 'test',
-        seconds,
-        ...passage,
-        back: { kind: 'sections' },
-        backLabel: 'Back to typing test',
-      },
-      attempt: 0,
-    };
+    const passage = await randomPassage(platform, shelf.books, charactersFor(seconds));
+    view = { kind: 'run', run: testRun(seconds, passage), attempt: 0 };
   }
 
   /** A minute of the words missed most, mixed with book words holding the slowest pairs. */
   async function startDrill() {
-    const spots = weak ?? (await platform.weakSpots());
-    const found = 'ok' in spots ? (spots.ok ? spots.value : undefined) : spots;
-    if (!found) return;
-    const passage = await randomPassage(4000);
-    const lines = weakWordsDrill(
-      found.words,
-      slowestPairs(found),
-      wordsIn(passage.paragraphs.join(' ')),
-      Math.random,
-    );
-    if (lines.length === 0) {
+    const weak = await record.weakSpots();
+    if (!weak) return;
+    const run = weakWordsRun(weak, await randomPassage(platform, shelf.books, 4000), Math.random);
+    if (!run) {
       notice = 'Type a few pages first: the drill is built from the words you miss.';
       return;
     }
-    view = {
-      kind: 'run',
-      run: {
-        kind: 'drill',
-        seconds: 60,
-        bookId: null,
-        title: 'Weak words',
-        chapter: '',
-        paragraphs: lines,
-        back: { kind: 'sections' },
-        backLabel: 'Back to stats',
-      },
-      attempt: 0,
-    };
+    view = { kind: 'run', run, attempt: 0 };
   }
 
   /** A short drill of one missed word; afterwards, on to where the reader was going. */
   function practiceWord(word: string) {
-    const from = view;
-    let back: View = from;
-    let backLabel = 'Back to stats';
-    if (from.kind === 'typing') {
-      const nextPage = from.page < pages.length ? from.page + 1 : undefined;
-      back =
-        from.sample || !current
-          ? { kind: 'sections' }
-          : nextPage !== undefined
-            ? { kind: 'typing', page: nextPage, attempt: 0, sample: false }
-            : { kind: 'book' };
-      backLabel =
-        back.kind === 'typing'
-          ? 'On to the next page'
-          : back.kind === 'book'
-            ? 'Back to book'
-            : 'Back to library';
-    } else if (from.kind === 'run') {
-      back = from.run.back;
-      backLabel = from.run.backLabel;
-    }
-    view = {
-      kind: 'run',
-      run: {
-        kind: 'drill',
-        seconds: 0,
-        bookId: null,
-        title: `Practice “${word}”`,
-        chapter: '',
-        paragraphs: oneWordDrill(word),
-        back,
-        backLabel,
-      },
-      attempt: 0,
-    };
+    view = { kind: 'run', run: wordRun(word, view, pages.length, !!current), attempt: 0 };
   }
 
   function leaveRun() {
@@ -598,44 +347,8 @@
 
   /** Keeps a page part-way typed, so it reopens at the same letter. */
   function saveDraft(snapshot: SessionSnapshot, numbers: Numbers) {
-    if (!current || view.kind !== 'typing' || view.sample) return;
-    const page = bookPages[view.page - 1];
-    if (!page) return;
-    const range = { chapter: page.chapterIndex, start: page.start, end: page.end };
-    const state = JSON.stringify(snapshot);
-    const typed = snapshot.cursor;
-    drafts.set(rangeKey(range), { ...range, updatedAt: Date.now(), typed, state });
-    const waiting = waitingDraft !== undefined;
-    waitingDraft = {
-      bookId: current.book.id,
-      ...range,
-      typed,
-      activeMs: Math.round(numbers.activeMs),
-      wpm: numbers.wpm,
-      accuracy: numbers.accuracy,
-      state,
-    };
-    if (waiting) return;
-    writes = writes.then(async () => {
-      const next = waitingDraft;
-      waitingDraft = undefined;
-      if (!next) return;
-      const saved = await platform.saveDraft(next);
-      if (!saved.ok) notice = `Pagewright couldn’t save your typing: ${saved.error.message}`;
-    });
-  }
-
-  /** The saved state of a page typed part-way, if there is one and it still reads. */
-  function draftOf(page: { chapterIndex: number; start: number; end: number }) {
-    const draft = drafts.get(
-      rangeKey({ chapter: page.chapterIndex, start: page.start, end: page.end }),
-    );
-    if (!draft) return undefined;
-    try {
-      return JSON.parse(draft.state) as SessionSnapshot;
-    } catch {
-      return undefined;
-    }
+    if (view.kind !== 'typing' || view.sample) return;
+    reading.saveDraft(view.page, snapshot, numbers);
   }
 
   /** Restarting a page forgets what was typed on it. */
@@ -646,39 +359,18 @@
     }
     if (view.kind !== 'typing') return;
     const page = pages[view.page - 1];
-    if (!view.sample && current && page) {
-      const range = { chapter: page.chapterIndex, start: page.start, end: page.end };
-      if (drafts.delete(rangeKey(range))) {
-        const id = current.book.id;
-        writes = writes.then(() => platform.clearDraft(id, range.chapter, range.start, range.end));
-      }
-    }
+    if (!view.sample && page) reading.forgetDraft(page);
     view = { ...view, attempt: view.attempt + 1 };
   }
 
   async function skipChapter(chapter: number, skipped: boolean) {
-    if (!current) return;
-    const chapters = current.book.chapters.map((other, index) =>
-      index === chapter ? { ...other, skipped } : other,
-    );
-    const progress = bookProgress(chapters, typedSpans(chapters, current.typed)).fraction;
-    current = { ...current, book: { ...current.book, chapters } };
-    const saved = await platform.setChapterSkipped(current.book.id, chapter, skipped, progress);
-    if (!saved.ok) notice = `Pagewright couldn’t change that chapter: ${saved.error.message}`;
+    await reading.skipChapter(chapter, skipped);
     void shelf.refresh();
   }
 
-  async function resetProgress(id = current?.book.id) {
+  async function resetProgress(id = current?.id) {
     if (id === undefined) return;
-    if (current?.book.id === id) {
-      current = { ...current, typed: [], resume: { chapter: 0, offset: 0 } };
-      drafts = new Map();
-      draftList = [];
-    }
-    const resetting = writes.then(() => platform.resetProgress(id));
-    writes = resetting;
-    const saved = await resetting;
-    if (!saved.ok) notice = `Pagewright couldn’t reset the book: ${saved.error.message}`;
+    await reading.reset(id);
     void shelf.refresh();
   }
 
@@ -691,7 +383,7 @@
   // main ones.
   const bookLook = $derived(
     view.kind === 'typing' && !view.sample && current
-      ? settings.bookLooks[String(current.book.id)]
+      ? settings.bookLooks[String(current.id)]
       : undefined,
   );
   const typingSettings = $derived(bookLook ? { ...settings, ...bookLook } : settings);
@@ -704,7 +396,7 @@
       !view.sample &&
       current
     ) {
-      const id = String(current.book.id);
+      const id = String(current.id);
       const look = { theme: typingSettings.theme, readingFont: typingSettings.readingFont };
       void update('bookLooks', { ...settings.bookLooks, [id]: { ...look, [key]: value } });
       return;
@@ -724,11 +416,6 @@
   );
 
   /** Dark mode turns the app Terracotta dark and the typing theme Ink; turning it off goes back to Paper. */
-  async function backUp() {
-    const at = await data.backUp();
-    if (at !== undefined) await update('lastBackupAt', at);
-  }
-
   function toggleDarkMode() {
     const dark = !settings.darkMode;
     void update('darkMode', dark);
@@ -767,14 +454,14 @@
   function showPage(page: number) {
     if (view.kind !== 'typing' || page < 1 || page > pages.length) return;
     view = { ...view, page, attempt: 0 };
-    if (!view.sample) remember(page);
+    if (!view.sample) reading.remember(page);
   }
 
   function showSection(next: Section) {
     section = next;
     view = { kind: 'sections' };
     if (next === 'recent') void loadRecent();
-    if (next === 'stats' || next === 'test') void loadStats();
+    if (next === 'stats' || next === 'test') void record.read();
   }
 
   function leaveTyping() {
@@ -783,7 +470,7 @@
   }
 
   function showBook() {
-    draftList = [...drafts.values()];
+    reading.showDrafts();
     view = { kind: 'book' };
   }
 
@@ -912,10 +599,10 @@
     {#if view.kind === 'typing'}
       {const page = $derived(pages[view.page - 1])}
       {#if page}
-        {#key `${String(view.page)}-${String(view.attempt)}-${pageLength}-${String(view.sample)}`}
+        {#key `${String(view.page)}-${String(view.attempt)}-${settings.pageLength}-${String(view.sample)}`}
           <Typing
             source={page}
-            book={view.sample ? 'Sample' : (current?.book.title ?? '')}
+            book={view.sample ? 'Sample' : (current?.title ?? '')}
             chapter={page.chapter}
             page={view.page}
             pages={pages.length}
@@ -928,10 +615,10 @@
             }}
             onexit={leaveTyping}
             exitTo={view.sample ? 'library' : 'book'}
-            average={view.sample || !current ? undefined : averageOf(current.typed)}
+            average={view.sample || !current ? undefined : averageOf(reading.typed)}
             oncomplete={(numbers: Numbers, characters: number, tally: Tally) =>
               void finishPage(numbers, characters, tally)}
-            saved={view.sample ? undefined : draftOf(page)}
+            saved={view.sample ? undefined : reading.draftOf(page)}
             onprogress={saveDraft}
             onpractice={practiceWord}
           />
@@ -962,21 +649,21 @@
       {/key}
     {:else if view.kind === 'book' && current}
       <Book
-        book={current.book}
-        cover={shelf.covers.get(current.book.id)}
+        book={current}
+        cover={shelf.covers.get(current.id)}
         pages={bookPages}
-        typed={current.typed}
-        drafts={draftList}
-        current={resumePage}
+        typed={reading.typed}
+        drafts={reading.drafts}
+        current={reading.resumePage}
         onpage={typePage}
         onskip={(chapter: number, skipped: boolean) => void skipChapter(chapter, skipped)}
         onreset={() => void resetProgress()}
         onback={() => {
-          const id = current?.book.id;
+          const { id } = current;
           showSection('library');
           // Back on the shelf, focus returns to the book's cover, where it was before.
           void tick().then(() => {
-            document.querySelector<HTMLElement>(`[data-book="${String(id)}"]`)?.focus();
+            focusCard(id);
           });
         }}
         onlink={(url: string) => void openLink(url)}
@@ -984,9 +671,7 @@
     {:else if section === 'library' && !launched}
       <!-- A moment at launch while the last book is picked; the page stays plain. -->
     {:else if section === 'library'}
-      {const summary = $derived(
-        current && shelf.books.find((book) => book.id === current?.book.id),
-      )}
+      {const summary = $derived(current && shelf.books.find((book) => book.id === current.id))}
       <Library
         {shelf}
         bind:query
@@ -994,14 +679,14 @@
         continuing={summary && current && bookPages.length > 0
           ? {
               book: summary,
-              chapter: bookPages[continuePage - 1]?.chapter ?? '',
-              page: continuePage,
+              chapter: bookPages[reading.continuePage - 1]?.chapter ?? '',
+              page: reading.continuePage,
               pages: bookPages.length,
-              progress: fraction,
+              progress: reading.fraction,
             }
           : undefined}
         oncontinue={() => {
-          if (current) typePage(continuePage);
+          if (current) typePage(reading.continuePage);
         }}
         onimport={() => void chooseBooks()}
         onfolders={() => (dialog = 'folders')}
@@ -1026,7 +711,7 @@
       />
     {:else if section === 'test'}
       <Test
-        tests={history?.filter((typed) => typed.kind === 'test')}
+        tests={record.history?.filter((typed) => typed.kind === 'test')}
         length={settings.testLength}
         source={shelf.books.some((book) => book.characters > 0) ? 'books' : 'sample'}
         onlength={(length: TestLength) => void update('testLength', length)}
@@ -1034,9 +719,9 @@
       />
     {:else}
       <Stats
-        {history}
-        {weak}
-        {earned}
+        history={record.history}
+        weak={record.weak}
+        earned={record.earned}
         books={shelf.books}
         goal={settings.dailyGoal}
         ongoal={(goal: number) => void update('dailyGoal', goal)}
@@ -1074,112 +759,20 @@
   </div>
 {/if}
 
-<SettingsDialog
-  open={dialog === 'settings'}
-  version={platform.version}
-  folders={settings.libraryFolders.length}
-  showStarter={settings.showStarterShelf}
-  darkMode={settings.darkMode}
-  lastBackupAt={settings.lastBackupAt}
-  canReveal={platform.canReveal}
-  keptLibrary={data.keptLibrary}
-  busy={data.busy}
-  onclose={() => {
-    // Closing as another dialog opens in its place leaves that one open.
-    if (dialog === 'settings') dialog = 'none';
-  }}
-  onfolders={() => {
-    foldersFromSettings = true;
-    dialog = 'folders';
-  }}
-  onstarter={(show: boolean) => void update('showStarterShelf', show)}
-  ondarkmode={toggleDarkMode}
-  onbackup={() => void backUp()}
-  onrestore={() => {
-    void data.choose().then(() => {
-      if (data.chosen) dialog = 'none';
-    });
-  }}
-  onreveal={() => void data.revealDataFolder()}
-  onswitchback={() => void data.switchBack()}
-  onresetstats={() => (dialog = 'reset-stats')}
-  checkForUpdates={settings.checkForUpdates}
-  update={updateState}
-  oncheckforupdates={chooseUpdates}
-  oncheck={() => void updates.check()}
-  oninstall={() => {
-    dialog = 'none';
-    updates.asking = true;
-  }}
-/>
-
-<UpdateDialog
-  update={updates.asking && updateState.kind === 'available' ? updateState.update : undefined}
-  os={platform.os}
-  oninstall={() => void updates.install()}
-  onclose={() => (updates.asking = false)}
-/>
-
-<RestoreDialog
-  backup={data.chosen}
+<AppDialogs
+  bind:dialog
+  {platform}
+  {settings}
+  {data}
+  {updates}
   books={shelf.books.length}
-  onrestore={(backup: ChosenBackup) => void data.restore(backup)}
-  onclose={() => (data.chosen = undefined)}
+  offering={view.kind === 'sections' && offeredOn.includes(section) && !toasts[0] && !shelf.removed}
+  onsetting={(key, value) => void update(key, value)}
+  ondarkmode={toggleDarkMode}
+  onaddfolder={() => void addFolder()}
+  onchooseupdates={chooseUpdates}
+  onstatsreset={() => void record.read()}
 />
-
-<ResetStatsDialog
-  open={dialog === 'reset-stats'}
-  onreset={() => {
-    void data.resetStats().then((reset) => {
-      if (reset) void loadStats();
-    });
-  }}
-  onbackup={() => void backUp()}
-  onclose={() => {
-    if (dialog === 'reset-stats') dialog = 'settings';
-  }}
-/>
-
-{#if updateState.kind === 'downloading'}
-  <Toast
-    message={`Downloading ${updateState.update.version}…${updateState.percent === null ? '' : ` ${String(updateState.percent)}%`}`}
-    progress={updateState.percent}
-  />
-{:else if updateState.kind === 'installing'}
-  <Toast message={`Installing ${updateState.update.version}…`} progress={100} />
-{:else if data.note}
-  <Toast message={data.note.message} action={data.note.action} />
-{:else if offered}
-  {const version = $derived(offered.version)}
-  <Toast
-    message={`${version} is out.`}
-    action={{ label: 'Install…', run: () => (updates.asking = true) }}
-    onclose={() => void update('dismissedUpdate', version)}
-  />
-{/if}
-
-<FoldersDialog
-  open={dialog === 'folders'}
-  folders={settings.libraryFolders}
-  canChoose={platform.canChooseFolders}
-  onadd={() => void addFolder()}
-  onremove={(folder) =>
-    void update(
-      'libraryFolders',
-      settings.libraryFolders.filter((other) => other !== folder),
-    )}
-  onclose={() => {
-    if (dialog === 'folders') dialog = foldersFromSettings ? 'settings' : 'none';
-    foldersFromSettings = false;
-  }}
-/>
-
-<AboutDialog
-  version={platform.version}
-  open={dialog === 'about'}
-  onclose={() => (dialog = 'none')}
-/>
-<ShortcutsDialog os={platform.os} open={dialog === 'shortcuts'} onclose={() => (dialog = 'none')} />
 
 <style>
   .app {

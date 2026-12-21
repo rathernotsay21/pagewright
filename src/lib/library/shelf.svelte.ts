@@ -30,6 +30,15 @@ export const undoMs = 8000;
 /** Longest the shelf waits for its covers before it first shows, in ms. */
 const firstShowWait = 600;
 
+/**
+ * About as many books as a big window shows before scrolling. Their covers are read first and
+ * their cards drawn first, so a library of hundreds shows as quickly as a small one.
+ */
+export const firstScreen = 48;
+
+/** How many covers past the first screen are read at once, behind it. */
+const coversTogether = 4;
+
 /** The library's books and everything that changes them: adding, removing, folder scans. */
 export class Shelf {
   books: BookSummary[] = $state.raw([]);
@@ -42,6 +51,9 @@ export class Shelf {
   removed: Removed | undefined = $state.raw();
   /** Object URLs of cover images, by book id. */
   readonly covers = new SvelteMap<number, string>();
+  /** Covers being read now, so a refresh meanwhile doesn't read them twice. */
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping; nothing shows it
+  readonly #reading = new Set<number>();
 
   readonly #platform: Platform;
   readonly #read: Reader;
@@ -65,16 +77,33 @@ export class Shelf {
       return;
     }
     this.books = listed.value;
-    const covers = Promise.all(
-      listed.value
-        .filter((book) => book.hasCover && !this.covers.has(book.id))
-        .map((book) => this.#loadCover(book.id)),
+    const missing = listed.value.filter(
+      (book) => book.hasCover && !this.covers.has(book.id) && !this.#reading.has(book.id),
     );
+    // The first screen's covers come at once; the rest follow behind, a few at a time.
+    const first = this.#readCovers(missing.slice(0, firstScreen), firstScreen);
+    void first.then(() => this.#readCovers(missing.slice(firstScreen), coversTogether));
     // The first time, hold the shelf back a moment so it shows with its covers in place
     // rather than filling them in one by one. A slow disk only holds it so long.
-    if (!this.loaded) await Promise.race([covers, pause(firstShowWait)]);
+    if (!this.loaded) await Promise.race([first, pause(firstShowWait)]);
     this.loaded = true;
-    await covers;
+    await first;
+  }
+
+  /** Reads the books' covers, `together` at a time. */
+  async #readCovers(books: readonly BookSummary[], together: number): Promise<void> {
+    for (const book of books) this.#reading.add(book.id);
+    const queue = [...books];
+    const reader = async () => {
+      for (let book = queue.shift(); book; book = queue.shift()) {
+        try {
+          await this.#loadCover(book.id);
+        } finally {
+          this.#reading.delete(book.id);
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(together, queue.length) }, reader));
   }
 
   async #loadCover(id: number): Promise<void> {

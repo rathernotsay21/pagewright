@@ -7,7 +7,7 @@
   import Cover from '../lib/library/Cover.svelte';
   import { matchesSearch } from '../lib/library/covers';
   import { percentOf } from '../lib/library/progress';
-  import type { Shelf } from '../lib/library/shelf.svelte';
+  import { firstScreen, type Shelf } from '../lib/library/shelf.svelte';
   import type { BookSummary } from '../lib/library/types';
   import Dialog from '../lib/ui/Dialog.svelte';
   import EmptyState from '../lib/ui/EmptyState.svelte';
@@ -68,6 +68,26 @@
   }
 
   const shown = $derived(shelf.books.filter((book) => matchesSearch(book, query)));
+  /**
+   * How many cards are drawn: a big library draws its first screen at once, then the rest a
+   * screen at a time after each paint, so hundreds of books show as quickly as a few.
+   */
+  let drawn = $state(firstScreen);
+  const cards = $derived(drawn >= shown.length ? shown : shown.slice(0, drawn));
+  $effect(() => {
+    if (drawn >= shown.length) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // A timeout from inside a frame runs once that frame is painted.
+    const frame = requestAnimationFrame(() => {
+      timer = setTimeout(() => {
+        drawn += firstScreen;
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  });
   const count = $derived(
     shelf.books.length === 1 ? '1 book' : `${String(shelf.books.length)} books`,
   );
@@ -170,7 +190,7 @@
       <p class="no-match">No books match “{query.trim()}”.</p>
     {:else}
       <ul class="shelf" aria-label="Books">
-        {#each shown as book (book.id)}
+        {#each cards as book (book.id)}
           <BookCard
             {book}
             cover={shelf.covers.get(book.id)}
