@@ -62,7 +62,7 @@
         <h2>{day.name}</h2>
         <ol>
           {#each day.pages as page (page.bookId)}
-            {@const percent = progress.get(page.bookId) ?? 0}
+            {const percent = $derived(progress.get(page.bookId) ?? 0)}
             <li>
               <button
                 type="button"
@@ -82,7 +82,7 @@
                 </span>
                 <span class="num"><b>{formatAccuracy(page.accuracy)}</b></span>
                 <span class="num time">{formatDuration(page.activeMs)}</span>
-                <span class="status" class:going={percent < 100}>
+                <span class={['status', { going: percent < 100 }]}>
                   {percent >= 100 ? 'Finished' : `${String(percent)}% typed`}
                 </span>
               </button>

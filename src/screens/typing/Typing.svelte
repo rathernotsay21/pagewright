@@ -241,7 +241,7 @@
     ? 'var(--color-error-colorblind)'
     : 'var(--color-error)'}
 >
-  <div class="chrome" class:dim class:hidden={dim && fullscreen}>
+  <div class={['chrome', { dim, hidden: dim && fullscreen }]}>
     <TypingBar
       {book}
       {chapter}
@@ -281,7 +281,7 @@
       />
       {#if limitMs === undefined}{@render results()}{/if}
       {#if limitMs === undefined && pages > 1}
-        <nav class="pages" class:dim aria-label="Pages">
+        <nav class={['pages', { dim }]} aria-label="Pages">
           <IconButton
             label="Previous page"
             disabled={page <= 1}

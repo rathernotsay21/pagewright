@@ -104,7 +104,7 @@
 </script>
 
 {#snippet action(sourceUrl: string, title: string, onadd: () => void)}
-  {@const id = onShelf.get(sourceUrl)}
+  {const id = $derived(onShelf.get(sourceUrl))}
   {#if id !== undefined}
     <button
       type="button"

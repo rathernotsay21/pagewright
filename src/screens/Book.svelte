@@ -163,7 +163,7 @@
         <span>{percent}%</span>
       </div>
       {#if book.description}
-        <p class="description" class:described bind:this={description}>{book.description}</p>
+        <p class={['description', { described }]} bind:this={description}>{book.description}</p>
         {#if clamped}
           <button type="button" class="link" onclick={() => (described = !described)}>
             {described ? 'Less' : 'More'}
@@ -201,10 +201,10 @@
     <h2 id="chapters-heading">Chapters</h2>
     <ol class="chapters">
       {#each book.chapters as chapter, index (index)}
-        {@const numbers = chapterPages[index] ?? []}
-        {@const typedHere = numbers.filter((page) => done[page - 1]).length}
-        {@const expanded = open.has(index)}
-        <li class="chapter" class:skipped={chapter.skipped}>
+        {const numbers = $derived(chapterPages[index] ?? [])}
+        {const typedHere = $derived(numbers.filter((page) => done[page - 1]).length)}
+        {const expanded = $derived(open.has(index))}
+        <li class={['chapter', { skipped: chapter.skipped }]}>
           <div class="row">
             <button
               type="button"
@@ -256,12 +256,13 @@
           {#if expanded && !chapter.skipped}
             <ol class="grid" aria-label={`Pages of ${chapter.title}`}>
               {#each numbers as page (page)}
-                {@const state = page === resume ? 'current' : done[page - 1] ? 'done' : 'new'}
+                {const state = $derived(
+                  page === resume ? 'current' : done[page - 1] ? 'done' : 'new',
+                )}
                 <li>
                   <button
                     type="button"
-                    class={state}
-                    class:started={started.has(page) && !done[page - 1]}
+                    class={[state, { started: started.has(page) && !done[page - 1] }]}
                     aria-label={`Page ${String(page)}${state === 'done' ? ', typed' : state === 'current' ? ', current' : ''}${started.has(page) && !done[page - 1] ? ', started' : ''}`}
                     aria-current={state === 'current' ? 'page' : undefined}
                     onclick={() => {
@@ -310,7 +311,7 @@
       <dd>{book.language}</dd>
     {/if}
     {#if book.sourceUrl && source}
-      {@const url = book.sourceUrl}
+      {const url = $derived(book.sourceUrl)}
       <dt>Source</dt>
       <dd>
         <button

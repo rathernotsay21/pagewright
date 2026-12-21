@@ -2,6 +2,10 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.23 (2026-12-21)
+
+- Under the hood: Svelte 5.63, with the parts of the interface it now calls outdated rewritten. Nothing should look or work differently.
+
 ## 0.6.22 (2026-12-21)
 
 - Removing a book now really removes it: the next time Pagewright starts, the book's text, cover and half-typed pages are deleted from its data file and overwritten, not just hidden. Pages you typed from it still count in your stats, and adding the same file again brings the book back with its progress.

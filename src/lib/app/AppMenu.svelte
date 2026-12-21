@@ -88,7 +88,7 @@
       {#each groups as group, groupIndex (groupIndex)}
         {#if groupIndex > 0}<div class="separator" role="separator"></div>{/if}
         {#each group as command (command)}
-          {@const shortcut = shortcutFor(command, os)}
+          {const shortcut = $derived(shortcutFor(command, os))}
           {#if command === 'toggle-dark-mode'}
             <button
               type="button"

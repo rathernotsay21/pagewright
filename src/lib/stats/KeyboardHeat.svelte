@@ -37,12 +37,16 @@
   {#each keyboardRows as row, index (index)}
     <div class="row" style:padding-left="{[0, 0.75, 1.1, 1.6, 4][index] ?? 0}em">
       {#each row as name (name)}
-        {@const key = heat.get(name)}
+        {const key = $derived(heat.get(name))}
         <span
-          class="key"
-          class:space={name === 'space'}
-          class:unknown={key?.missRate === undefined}
-          class:hot={(share(key) ?? 0) >= 70}
+          class={[
+            'key',
+            {
+              space: name === 'space',
+              unknown: key?.missRate === undefined,
+              hot: (share(key) ?? 0) >= 70,
+            },
+          ]}
           style:background={shade(key)}
           title={describe(name, key)}
         >

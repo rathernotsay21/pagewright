@@ -12,8 +12,7 @@
 
 <!-- Each badge is a medallion with its own emblem, drawn for Pagewright. Unearned ones are grey. -->
 <svg
-  class="badge"
-  class:earned
+  class={['badge', { earned }]}
   width={size}
   height={size}
   viewBox="0 0 64 64"

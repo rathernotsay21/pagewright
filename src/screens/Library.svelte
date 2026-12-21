@@ -107,7 +107,7 @@
       </button>
     </div>
     {#if continuing && !query.trim()}
-      {@const percent = percentOf(continuing.progress)}
+      {const percent = $derived(percentOf(continuing.progress))}
       <section class="continue" aria-label="Continue reading">
         <button
           type="button"
@@ -166,7 +166,7 @@
 {/if}
 
 {#if menu}
-  {@const { book } = menu}
+  {const { book } = $derived(menu)}
   {#key menu.opened}
     <BookMenu
       {book}
@@ -207,7 +207,7 @@
 </Dialog>
 
 {#if shelf.removed}
-  {@const removed = shelf.removed}
+  {const removed = $derived(shelf.removed)}
   <div class="toast" role="status">
     <span>Removed “{removed.title}”.</span>
     <button type="button" onclick={() => void shelf.undo()}>Undo</button>

@@ -36,8 +36,7 @@
     <img
       {src}
       alt=""
-      class:drawn
-      class:ready
+      class={{ drawn, ready }}
       {@attach checkReady}
       onload={() => {
         drawn = true;

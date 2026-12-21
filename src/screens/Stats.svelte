@@ -273,8 +273,7 @@
         <ol class="week" aria-label="Goal met on {metThisWeek} of the last 7 days">
           {#each week as day (day.day)}
             <li
-              class:met={day.met}
-              class:today={day.today}
+              class={{ met: day.met, today: day.today }}
               title="{longDay.format(dateOf(day.day))}: {day.met ? 'goal met' : 'goal not met'}"
             >
               <span class="dot" aria-hidden="true"></span>
@@ -332,10 +331,10 @@
       </header>
       <ul class="badges">
         {#each achievements as achievement (achievement.id)}
-          {@const at = earnedAt.get(achievement.id)}
-          {@const progress = at === undefined ? toward[achievement.id] : undefined}
-          {@const started = progress !== undefined && progress.done > 0}
-          <li class:locked={at === undefined} title={achievement.how}>
+          {const at = $derived(earnedAt.get(achievement.id))}
+          {const progress = $derived(at === undefined ? toward[achievement.id] : undefined)}
+          {const started = $derived(progress !== undefined && progress.done > 0)}
+          <li class={{ locked: at === undefined }} title={achievement.how}>
             <Badge id={achievement.id} earned={at !== undefined} size={44} />
             <p class="badge-title">{achievement.title}</p>
             <p class="visually-hidden">{achievement.how}</p>
@@ -407,7 +406,7 @@
             <span class="metric-name">{item.name}</span>
             {#if item.trend}
               <span class="metric-value">{item.trend.value}<small>{item.unit}</small></span>
-              <span class="metric-change" class:up={item.trend.up}>{item.trend.change}</span>
+              <span class={['metric-change', { up: item.trend.up }]}>{item.trend.change}</span>
             {:else}
               <span class="metric-value">–</span>
             {/if}

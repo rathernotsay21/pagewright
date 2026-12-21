@@ -234,7 +234,9 @@
     <p>
       {#each block.tokens as token, t (t)}
         {#if token.kind === 'word'}
-          <span class="word" class:refused={refused === session.chars[token.indices[0] ?? 0]?.word}>
+          <span
+            class={['word', { refused: refused === session.chars[token.indices[0] ?? 0]?.word }]}
+          >
             {#each token.indices as i (i)}<span class="c" data-i={i} data-s={session.states[i]}>
                 {session.chars[i]?.char}
               </span>{/each}
@@ -255,9 +257,7 @@
   {/each}
 
   <div
-    class="caret {caretStyle}"
-    class:smooth={smoothCaret}
-    class:idle
+    class={['caret', caretStyle, { smooth: smoothCaret, idle }]}
     style:transform="translate({caret.x}px, {caret.y}px)"
     style:--w="{caret.width}px"
     style:--h="{caret.height}px"
