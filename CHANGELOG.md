@@ -2,6 +2,12 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.27 (2026-12-21)
+
+- A big library opens quickly. With 300 books, the Library used to wait for every cover before it showed (about 1.3 s on Linux); now it waits only for the first screen's covers and reads the rest behind them (about 0.65 s). Switching back to the Library is quicker too.
+- Speed targets for launch, switching sections, opening books, turning pages and typing, with the numbers measured, are in docs/speed.md. Speed tests now fail when a target slips.
+- Under the hood: the Stats screen and the app's main file are split into smaller parts. Nothing should look or work differently.
+
 ## 0.6.26 (2026-12-21)
 
 - Accessibility. Every screen has a heading for screen readers, opening a book moves focus to its title, and Back returns it to the book's cover. Closing Settings or another dialog opened from the menu returns focus to the menu button.

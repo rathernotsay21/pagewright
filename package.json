@@ -2,7 +2,7 @@
   "name": "pagewright",
   "private": true,
   "license": "MIT",
-  "version": "0.6.26",
+  "version": "0.6.27",
   "type": "module",
   "description": "Turn any DRM-free ebook into typing practice.",
   "scripts": {
