@@ -7,6 +7,24 @@ Pagewright follows semantic versioning.
 - Cover art no longer flashes. Free classics reads its covers once at launch, so the tab opens with them in place instead of showing made-up covers, then blank cards, then the art. A cover still on its way shows a plain card and fades in.
 - At launch the Library shows all at once, covers and Continue card included, instead of filling in and then jumping down.
 
+## 0.6.20 (2026-12-20)
+
+- Linux: the mouse wheel scrolls again. 0.6.19's drawing change now takes effect at launch, which keeps the resize fix without stopping the wheel.
+
+## 0.6.19 (2026-12-20)
+
+- Linux: making the window shorter no longer leaves a band sliding under the title bar. The page is drawn without the GPU, so every frame stays in step.
+
+## 0.6.18 (2026-12-20)
+
+- Linux: while the window is resized, the strip the system shows before the page repaints now matches the page's color.
+
+## 0.6.17 (2026-12-20)
+
+- A new look: the section bar has icon tabs with a tile that glides to the chosen one, and the library, book pages, classics, tests and stats wear Terracotta on paper, with matching colors in the Stats calendar, keyboard and charts.
+- Paper is now the default typing theme.
+- Dark mode, in the menu (View › Dark Mode on a Mac), turns the app Terracotta dark and the typing theme Ink, and back to Paper when turned off.
+
 ## 0.6.16 (2026-12-20)
 
 - Typing with an input method (Vietnamese Telex or VNI, Korean, Chinese pinyin, Japanese) lights each letter as it's typed, instead of waiting for Space to commit the word. Letters still being composed are underlined; a wrong one shows at once; a Chinese input method's passing guesses aren't marked as mistakes; pinyin or kana that can't be matched to the page yet shows beside the caret.
