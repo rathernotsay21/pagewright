@@ -156,7 +156,7 @@
         Couldn’t reach GitHub.
         <button type="button" class="link" onclick={oncheck}>Try again</button>
       {:else}
-        Pagewright {version} ·
+        {`Pagewright ${version} · `}
         {#if update.kind === 'idle'}
           <button type="button" class="link" onclick={oncheck}>Check now</button>
         {:else if update.kind === 'checking'}

@@ -101,7 +101,9 @@ export class Updates {
     // On success the app has restarted into the new version; the browser preview stays put.
     if (!installed.ok) {
       this.state = { kind: 'available', update };
-      this.#report(`Pagewright couldn’t install ${update.version}: ${installed.error.message}`);
+      this.#report(
+        `Pagewright couldn’t install ${update.version}, so nothing changed. Try again, or download it from the releases page. (${installed.error.message})`,
+      );
     }
   }
 }

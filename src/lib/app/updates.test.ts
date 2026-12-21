@@ -113,7 +113,9 @@ describe('Updates', () => {
     finish({ ok: false, error: { kind: 'failed', message: 'Password not given' } });
     await install;
     expect(updates.state.kind).toBe('available');
-    expect(problems).toEqual(['Pagewright couldn’t install 0.6.26: Password not given']);
+    expect(problems).toEqual([
+      'Pagewright couldn’t install 0.6.26, so nothing changed. Try again, or download it from the releases page. (Password not given)',
+    ]);
     expect(progress).toHaveLength(2);
   });
 });
