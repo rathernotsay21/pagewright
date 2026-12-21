@@ -222,18 +222,24 @@ impl Store {
 }
 
 fn prepare(mut connection: Connection) -> Result<Connection, StorageError> {
+    set_up(&mut connection)?;
+    Ok(connection)
+}
+
+/// Readies a connection to the data file: at launch, and again after a backup is restored into it.
+pub(crate) fn set_up(connection: &mut Connection) -> Result<(), StorageError> {
     connection.pragma_update(None, "journal_mode", "WAL")?;
     connection.pragma_update(None, "foreign_keys", true)?;
     // Deleted text is overwritten, not just unlinked, so a removed book can't be read back
     // out of the file.
     connection.pragma_update(None, "secure_delete", true)?;
-    migrate(&mut connection)?;
-    if crate::books::clear_removed(&mut connection)? {
+    migrate(connection)?;
+    if crate::books::clear_removed(connection)? {
         // The overwrite sits in the write-ahead log until a checkpoint, and the old pages stay in
         // the main file until then. Copy it over now rather than at some later checkpoint.
         connection.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
     }
-    Ok(connection)
+    Ok(())
 }
 
 fn migrate(connection: &mut Connection) -> Result<(), StorageError> {
@@ -252,6 +258,11 @@ fn migrate(connection: &mut Connection) -> Result<(), StorageError> {
     }
     transaction.commit()?;
     Ok(())
+}
+
+/// The schema this build writes: a data file or backup above it came from a newer Pagewright.
+pub(crate) fn current_schema_version() -> i64 {
+    schema_version(MIGRATIONS.len())
 }
 
 fn schema_version(count: usize) -> i64 {

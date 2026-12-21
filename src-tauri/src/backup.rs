@@ -1,0 +1,248 @@
+//! Backups: the whole library (books, covers, progress, stats and settings) in one SQLite file,
+//! and restoring one in place of the library, keeping a copy of what it replaces.
+
+use std::path::{Path, PathBuf};
+
+use rusqlite::backup::Progress;
+use rusqlite::{Connection, OpenFlags, MAIN_DB};
+use serde::Serialize;
+
+use crate::storage::{current_schema_version, set_up, StorageError, Store};
+
+/// What a backup holds, for the confirmation before a restore and the note after a backup.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupSummary {
+    pub books: i64,
+    pub pages_typed: i64,
+}
+
+fn summarize(connection: &Connection) -> Result<BackupSummary, StorageError> {
+    Ok(BackupSummary {
+        books: connection.query_row(
+            "SELECT COUNT(*) FROM books WHERE removed_at IS NULL",
+            [],
+            |row| row.get(0),
+        )?,
+        pages_typed: connection
+            .query_row("SELECT COUNT(*) FROM pages_typed", [], |row| row.get(0))?,
+    })
+}
+
+fn not_a_backup() -> StorageError {
+    StorageError::Failed("That file isn't a Pagewright backup.".into())
+}
+
+/// The file is written next to its final name and moved into place, so a backup that fails
+/// halfway never leaves a broken file under the name chosen, or replaces a good one.
+fn partial_path(path: &Path) -> PathBuf {
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(".partial");
+    path.with_file_name(name)
+}
+
+/// Writes a compact, consistent copy of the open library to `path`, replacing any file there.
+fn copy_into(connection: &Connection, path: &Path) -> Result<(), StorageError> {
+    let partial = partial_path(path);
+    let partial_name = partial
+        .to_str()
+        .ok_or_else(|| StorageError::Failed("Pagewright can't save to that folder.".into()))?;
+    // VACUUM INTO refuses to write over a file, and a partial one may be left from a crash.
+    let _ = std::fs::remove_file(&partial);
+    connection.execute("VACUUM INTO ?1", [partial_name])?;
+    std::fs::rename(&partial, path).map_err(|error| {
+        let _ = std::fs::remove_file(&partial);
+        StorageError::Failed(format!("The backup couldn't be saved: {error}"))
+    })
+}
+
+impl Store {
+    pub fn back_up(&self, to: &Path) -> Result<BackupSummary, StorageError> {
+        let connection = self.connection()?;
+        copy_into(&connection, to)?;
+        summarize(&connection)
+    }
+
+    /// Checks that `path` is a backup this version can restore, and says what is in it.
+    pub fn inspect_backup(path: &Path) -> Result<BackupSummary, StorageError> {
+        let connection = Connection::open_with_flags(
+            path,
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )
+        .map_err(|_| not_a_backup())?;
+        let check: String = connection
+            .query_row("PRAGMA quick_check", [], |row| row.get(0))
+            .map_err(|_| not_a_backup())?;
+        if check != "ok" {
+            return Err(StorageError::Failed(
+                "That backup is damaged, so it can't be restored.".into(),
+            ));
+        }
+        let version: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+        if version > current_schema_version() {
+            return Err(StorageError::Failed(
+                "That backup was made by a newer version of Pagewright. Update the app to restore it."
+                    .into(),
+            ));
+        }
+        summarize(&connection).map_err(|_| not_a_backup())
+    }
+
+    /// Replaces the library with the backup at `from`, after copying the library as it is now to
+    /// `keep_current_at`. Restoring from that copy is the undo; it may be the same path as `from`.
+    pub fn restore(
+        &self,
+        from: &Path,
+        keep_current_at: &Path,
+    ) -> Result<BackupSummary, StorageError> {
+        let summary = Self::inspect_backup(from)?;
+        let mut connection = self.connection()?;
+        // The copy goes to its partial name first: `from` may be the copy kept last time.
+        let kept = partial_path(keep_current_at);
+        copy_into(&connection, &kept)?;
+        // The backup API copies every page in one write transaction, so a failure leaves the
+        // library as it was.
+        connection.restore(MAIN_DB, from, None::<fn(Progress)>)?;
+        set_up(&mut connection)?;
+        std::fs::rename(&kept, keep_current_at).map_err(|error| {
+            StorageError::Failed(format!(
+                "The backup was restored, but the copy of your old library couldn't be kept: {error}"
+            ))
+        })?;
+        Ok(summary)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Folder(PathBuf);
+
+    impl Folder {
+        fn new(name: &str) -> Self {
+            let path =
+                std::env::temp_dir().join(format!("pagewright-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&path);
+            std::fs::create_dir_all(&path).unwrap();
+            Self(path)
+        }
+        fn join(&self, name: &str) -> PathBuf {
+            self.0.join(name)
+        }
+    }
+
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn add_book(store: &Store, hash: &str) {
+        store
+            .connection()
+            .unwrap()
+            .execute(
+                "INSERT INTO books (hash, title, author, language, description, format, source_name, added_at)
+                 VALUES (?1, 'Alice', '', 'en', '', 'txt', 'alice.txt', 1)",
+                [hash],
+            )
+            .unwrap();
+    }
+
+    fn titles(store: &Store) -> i64 {
+        store
+            .connection()
+            .unwrap()
+            .query_row("SELECT COUNT(*) FROM books", [], |row| row.get(0))
+            .unwrap()
+    }
+
+    #[test]
+    fn a_backup_restores_the_library_and_the_old_one_can_come_back() {
+        let folder = Folder::new("backup");
+        let store = Store::open(&folder.join("library.sqlite3"));
+        add_book(&store, "a");
+        store.save_setting("theme", "\"ink\"").unwrap();
+        let backup = folder.join("backup.sqlite3");
+        assert_eq!(
+            store.back_up(&backup).unwrap(),
+            BackupSummary {
+                books: 1,
+                pages_typed: 0
+            }
+        );
+
+        add_book(&store, "b");
+        store.save_setting("theme", "\"sepia\"").unwrap();
+        let kept = folder.join("library-before-restore.sqlite3");
+        assert_eq!(store.restore(&backup, &kept).unwrap().books, 1);
+        assert_eq!(titles(&store), 1);
+        assert_eq!(store.load_settings().unwrap()["theme"], "\"ink\"");
+
+        // Undo: restoring the kept copy, which also keeps the restored library in its place.
+        assert_eq!(store.restore(&kept, &kept).unwrap().books, 2);
+        assert_eq!(titles(&store), 2);
+        assert_eq!(store.load_settings().unwrap()["theme"], "\"sepia\"");
+        assert_eq!(Store::inspect_backup(&kept).unwrap().books, 1);
+        assert!(!partial_path(&kept).exists());
+    }
+
+    #[test]
+    fn a_backup_replaces_a_file_of_the_same_name() {
+        let folder = Folder::new("backup-replace");
+        let store = Store::open(&folder.join("library.sqlite3"));
+        let backup = folder.join("backup.sqlite3");
+        store.back_up(&backup).unwrap();
+        add_book(&store, "a");
+        assert_eq!(store.back_up(&backup).unwrap().books, 1);
+        assert_eq!(Store::inspect_backup(&backup).unwrap().books, 1);
+    }
+
+    #[test]
+    fn files_that_are_not_backups_are_refused_and_the_library_is_untouched() {
+        let folder = Folder::new("backup-refused");
+        let store = Store::open(&folder.join("library.sqlite3"));
+        add_book(&store, "a");
+        let kept = folder.join("kept.sqlite3");
+
+        let text = folder.join("notes.txt");
+        std::fs::write(
+            &text,
+            "Not a database, just some words that go on for a while.",
+        )
+        .unwrap();
+        let other = folder.join("other.sqlite3");
+        Connection::open(&other)
+            .unwrap()
+            .execute_batch("CREATE TABLE notes (text TEXT)")
+            .unwrap();
+        for file in [&text, &other, &folder.join("missing.sqlite3")] {
+            assert_eq!(
+                Store::inspect_backup(file).unwrap_err().to_string(),
+                "That file isn't a Pagewright backup.",
+                "{}",
+                file.display()
+            );
+            assert!(store.restore(file, &kept).is_err());
+        }
+        assert_eq!(titles(&store), 1);
+        assert!(!kept.exists());
+    }
+
+    #[test]
+    fn a_backup_from_a_newer_pagewright_is_refused() {
+        let folder = Folder::new("backup-newer");
+        let store = Store::open(&folder.join("library.sqlite3"));
+        let backup = folder.join("backup.sqlite3");
+        store.back_up(&backup).unwrap();
+        Connection::open(&backup)
+            .unwrap()
+            .pragma_update(None, "user_version", current_schema_version() + 1)
+            .unwrap();
+        assert!(Store::inspect_backup(&backup)
+            .unwrap_err()
+            .to_string()
+            .contains("newer version"));
+    }
+}
