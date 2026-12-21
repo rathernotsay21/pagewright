@@ -6,7 +6,7 @@ Pagewright follows semantic versioning.
 
 - Accessibility. Every screen has a heading for screen readers, opening a book moves focus to its title, and Back returns it to the book's cover. Closing Settings or another dialog opened from the menu returns focus to the menu button.
 - Stats reads better aloud: achievements say whether they're earned, personal bests read as "61 wpm", and the keyboard of weak spots names the keys you miss most, which before only showed when pointing at a key.
-- New switch in Typing settings › Advanced: Fade the top bar while typing. It's on, as before; turn it off to keep your speed readable mid-page. With the system's Increase contrast setting on, the bar no longer fades.
+- With the system's Increase contrast setting on, the top bar no longer fades while you type, so your speed stays readable.
 - Screen tests now check every screen, in each theme and in dark mode, against the WCAG 2.2 AA rules axe can test.
 
 ## 0.6.25 (2026-12-21)

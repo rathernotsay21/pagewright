@@ -60,18 +60,16 @@ test('a book page and its typing page in every theme', async ({ page }) => {
   await expectNoProblems(page);
 });
 
-test('the top bar stays readable with fading off', async ({ page }) => {
+test('the top bar fades while typing, unless the system asks for more contrast', async ({
+  page,
+}) => {
   await page.goto('/?os=linux');
   await page.getByRole('button', { name: 'Type a sample page' }).click();
   const bar = page.locator('.chrome');
   await page.keyboard.type('Chap');
   await expect(bar).toHaveCSS('opacity', '0.3');
 
-  await page.getByRole('button', { name: 'Typing settings' }).click();
-  await page.getByRole('button', { name: 'Advanced' }).click();
-  await page.getByRole('switch', { name: 'Fade the top bar while typing' }).click();
-  await page.getByRole('button', { name: 'Typing settings' }).click();
-  await page.getByRole('textbox', { name: 'Type the page' }).focus();
+  await page.emulateMedia({ contrast: 'more' });
   await page.keyboard.type('ter');
   await expect(bar).toHaveCSS('opacity', '1');
   await expectNoProblems(page);

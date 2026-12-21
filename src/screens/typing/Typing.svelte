@@ -101,7 +101,6 @@
   let live: Numbers = $state(untrack(() => session.numbers(0)));
   let idle = $state(false);
   let dim = $state(false);
-  const fade = $derived(dim && settings.fadeWhileTyping);
   let settingsOpen = $state(false);
   let autoNext: ReturnType<typeof setTimeout> | undefined;
   let timeLeft = $state(untrack(() => limitMs));
@@ -243,7 +242,7 @@
     : 'var(--color-error)'}
 >
   <h1 class="visually-hidden">{book}</h1>
-  <div class={['chrome', { dim: fade, hidden: fade && fullscreen }]}>
+  <div class={['chrome', { dim, hidden: dim && fullscreen }]}>
     <TypingBar
       {book}
       {chapter}
@@ -283,7 +282,7 @@
       />
       {#if limitMs === undefined}{@render results()}{/if}
       {#if limitMs === undefined && pages > 1}
-        <nav class={['pages', { dim: fade }]} aria-label="Pages">
+        <nav class={['pages', { dim }]} aria-label="Pages">
           <IconButton
             label="Previous page"
             disabled={page <= 1}

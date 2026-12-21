@@ -180,13 +180,6 @@
             onchange('smoothCaret', value);
           }}
         />
-        <Toggle
-          label="Fade the top bar while typing"
-          checked={settings.fadeWhileTyping}
-          onchange={(value: boolean) => {
-            onchange('fadeWhileTyping', value);
-          }}
-        />
         <div class="row">
           <span>Live stats</span>
           <SegmentedControl
