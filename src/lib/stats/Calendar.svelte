@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatMinutes } from './format';
+  import { dateOfDay as dateOf, formatMinutes } from './format';
   import type { CalendarDay } from './history';
 
   interface Props {
@@ -13,10 +13,6 @@
   const top = 16;
   const left = 26;
 
-  const dateOf = (day: string) => {
-    const [year = 0, month = 1, date = 1] = day.split('-').map(Number);
-    return new Date(year, month - 1, date, 12);
-  };
   const monthName = new Intl.DateTimeFormat(undefined, { month: 'short' });
   const longDate = new Intl.DateTimeFormat(undefined, {
     weekday: 'short',

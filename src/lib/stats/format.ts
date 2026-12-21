@@ -43,3 +43,19 @@ const grouped = new Intl.NumberFormat('en-US');
 export function formatCount(count: number): string {
   return grouped.format(Math.floor(count));
 }
+
+/** Noon on a local day written YYYY-MM-DD, so formatting it never slips to the day before. */
+export function dateOfDay(day: string): Date {
+  const [year = 0, month = 1, date = 1] = day.split('-').map(Number);
+  return new Date(year, month - 1, date, 12);
+}
+
+/** Dec 21 */
+export const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+
+/** Dec 21, 2026 */
+export const fullDate = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+});
