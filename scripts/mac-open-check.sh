@@ -10,7 +10,10 @@ mkdir -p screens
 hdiutil attach -readonly -nobrowse -mountpoint "$work/dmg" "$dmg" >/dev/null
 cp -R "$work/dmg/Pagewright.app" "$work/"
 hdiutil detach "$work/dmg" >/dev/null
-codesign --verify --deep --strict "$work/Pagewright.app"
+# Records the signature instead of stopping, so the app is still tried when the check fails.
+codesign --display --verbose=2 "$work/Pagewright.app" >"screens/$name-codesign.txt" 2>&1 || true
+codesign --verify --deep --strict --verbose=2 "$work/Pagewright.app" >>"screens/$name-codesign.txt" 2>&1 ||
+  echo "codesign check failed on $name (see $name-codesign.txt)" >&2
 
 "$work/Pagewright.app/Contents/MacOS/pagewright" >"screens/$name.log" 2>&1 &
 app=$!
