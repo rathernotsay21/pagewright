@@ -1,45 +1,111 @@
-# Pagewright
+<p align="center">
+  <img src="src-tauri/icons/128x128.png" width="96" height="96" alt="">
+</p>
 
-Typing practice from the books you love. Drop in any DRM-free EPUB, PDF or TXT book and retype it page by page, with live speed and accuracy. Free, for macOS and Linux. Works offline, needs no account, and keeps every book on your computer.
+<h1 align="center">Pagewright</h1>
 
-## Adding books
+<p align="center">
+  <strong>Typing practice from the books you love.</strong><br>
+  Retype any DRM-free EPUB, PDF or TXT book page by page, with live speed and accuracy.<br>
+  Free for macOS and Linux. Works offline, needs no account, and keeps every book on your computer.
+</p>
 
-- **Add books** (Ctrl+O, ⌘O on a Mac) opens the system's file dialog; pick one book or many.
-- Drop books (or a folder of them) onto the window.
+<p align="center">
+  <a href="https://github.com/rathernotsay21/pagewright/releases/latest"><strong>Download Pagewright</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#install">How to install</a>
+</p>
+
+![Typing the first page of Alice's Adventures in Wonderland. Typed text is dark and the rest is grey, one mistyped letter is marked in red, and the top bar shows 104 wpm and 99% accuracy.](docs/screenshots/typing.webp)
+
+## Type real books
+
+Text you've typed turns dark and the rest waits in grey. A mistake is marked in red where it happened, and your speed and accuracy update as you go. Every letter is saved, so you can stop mid-page, quit, and pick up at the same letter later.
+
+Each book keeps its own theme and font. The fonts include OpenDyslexic, and you can change the text size and caret in the typing settings.
+
+## Bring your own books
+
+![The Library: a Continue card for Alice's Adventures in Wonderland above a grid of book covers.](docs/screenshots/library.webp)
+
+- **Add books** (Ctrl+O, ⌘O on a Mac) opens the system's file dialog. Pick one book or many.
+- Drop books, or a folder of them, onto the window.
 - In the file manager, right-click a book › Open With › Pagewright.
 - **Folders** › Add folder…: books in a library folder are added each time Pagewright starts.
 
 Pagewright reads EPUB (2 and 3), PDF with real text, and TXT. It can't read books locked with DRM, or scanned PDFs (run those through text recognition first).
 
-## Free classics
+Click a cover to open the book's page. **Continue** picks up where you left off. Click a chapter to start at its first untyped page, or open its page squares to jump anywhere. **Skip** leaves a chapter out of your progress. Right-click a book (or press the menu key or Shift+F10 on it) to reset its progress, show its file, change its cover, or remove it.
 
-**Free classics** (Ctrl+3, ⌘3 on a Mac) has a starter shelf of 30 classics and five famous papers that come with Pagewright; click **Add** on any of them, no connection needed. Above it, search Project Gutenberg's free books by title or author and language, and click **Add** to download one into your library. Book info links each free book to its source page.
+## Start with free classics
 
-## Reading a book
+![Free classics: a search box for Project Gutenberg and the starter shelf of classic book covers, each with an Add button.](docs/screenshots/classics.webp)
 
-Click a cover to open the book's page. **Continue** picks up where you left off; click a chapter to start at its first untyped page, or open its page squares to jump anywhere. **Skip** leaves a chapter out of your progress. Every letter you type is saved, so you can stop mid-page, quit, and pick up at the same letter.
+**Free classics** (Ctrl+3, ⌘3 on a Mac) has a starter shelf of 30 classics and five famous papers that come with Pagewright. Click **Add** on any of them, no connection needed. Above it, search Project Gutenberg's free books by title or author and language, and click **Add** to download one into your library. Book info links each free book to its source page.
 
-Right-click a book (or press the menu key or Shift+F10 on it) to continue or start typing, reset its progress, show its file in the file manager, change its cover, or remove it from the library.
+## Watch yourself improve
 
-## Stats and tests
+![Stats: a practice calendar with all-time totals, then cards for the daily goal, a 13-day streak and the most-missed words.](docs/screenshots/stats.webp)
 
-**Stats** (Ctrl+5, ⌘5 on a Mac) shows a calendar of practice days with your all-time totals, your daily goal and streak, your most-missed words, achievements, weak keys and slowest letter pairs, speed and accuracy over the last 90 days, and personal bests. Set a daily goal in pages there; meeting it keeps your streak. **Practice weak words** makes a one-minute drill from the words you miss most.
+**Stats** (Ctrl+5, ⌘5 on a Mac) shows a calendar of practice days with your all-time totals, your daily goal and streak, your most-missed words, achievements, weak keys and slowest letter pairs, speed and accuracy over the last 90 days, and personal bests. Meeting your daily goal keeps your streak. **Practice weak words** makes a one-minute drill from the words you miss most.
 
 **Typing test** times you for 30 seconds, 1, 2 or 5 minutes on a random passage from your books. On any results card, click a missed word to practice it.
 
 ## Install
 
-Download the installer for your computer from the [latest release](https://github.com/rathernotsay21/pagewright/releases/latest). Each release's notes have the same steps.
+Get the installer for your computer from the [latest release](https://github.com/rathernotsay21/pagewright/releases/latest), under **Assets**.
 
-**Mac (macOS 13 or later):** open `Pagewright_<version>_universal.dmg` and drag Pagewright to Applications. Builds aren't signed by Apple yet, so the first time: open Pagewright once, click Done, then go to System Settings › Privacy & Security and click Open Anyway.
+### Mac
 
-**Debian, Ubuntu and Pop!\_OS:** double-click `Pagewright_<version>_amd64.deb` to install it with your software store, or run `sudo apt install ./Pagewright_*.deb` in a terminal from the download folder.
+macOS 13 or later, Apple silicon or Intel.
 
-**Fedora:** double-click `Pagewright-<version>-1.x86_64.rpm` to install it with Software, or run `sudo dnf install ./Pagewright-*.rpm` in a terminal from the download folder.
+1. Download `Pagewright_<version>_universal.dmg`.
+2. Open it and drag Pagewright to Applications.
+3. Open Pagewright. Builds aren't signed by Apple yet, so macOS says it can't verify the app. Click **Done** (or **OK**).
+4. Open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to Pagewright. When macOS asks again, click **Open Anyway** and enter your password.
 
-A newer version installs over an older one; your settings and library are kept. From 0.6.25 on, Pagewright can install new versions itself: turn on **Check for updates** in Settings (Ctrl+, or ⌘,), or answer yes when the Library asks.
+You only do steps 3 and 4 once.
 
-How releases are made: see [RELEASING.md](RELEASING.md).
+### Debian, Ubuntu and Pop!\_OS
+
+64-bit Intel or AMD. Debian 12, Ubuntu 22.04, Pop!\_OS 22.04 or later.
+
+1. Download `Pagewright_<version>_amd64.deb`.
+2. Double-click it to install it with your software store.
+
+Or, in a terminal in your download folder:
+
+```sh
+sudo apt install ./Pagewright_*.deb
+```
+
+### Fedora
+
+64-bit Intel or AMD. Fedora 41 or later.
+
+1. Download `Pagewright-<version>-1.x86_64.rpm`.
+2. Double-click it to install it with Software.
+
+Or, in a terminal in your download folder:
+
+```sh
+sudo dnf install ./Pagewright-*.rpm
+```
+
+### Updates
+
+A newer version installs over an older one, and your settings and library are kept. From 0.6.25 on, Pagewright can install new versions itself: click **Turn on** when the Library asks "Get new versions?", or turn on **Check for updates** in Settings (Ctrl+, or ⌘,). It checks once a day and asks before installing anything.
+
+## Your data
+
+Everything lives in one SQLite file, `library.sqlite3`, in the app data folder:
+
+- Mac: `~/Library/Application Support/io.github.rathernotsay21.pagewright/`
+- Linux: `~/.local/share/io.github.rathernotsay21.pagewright/`
+
+Settings › Your data can back up your library to a file, restore one, and show the data folder.
+
+Pagewright goes online only when you use Free classics: to search Project Gutenberg, show the covers of the results, and download a book you pick. If you turn on **Check for updates** (it starts off), it also asks GitHub once a day for the newest release's `latest.json`, and downloads a new version only when you click Install. It sends no analytics and has no account. Classics on the starter shelf come with the app and need no connection.
 
 ## Build from source
 
@@ -66,14 +132,7 @@ npm run test:screens                         # screen tests (Playwright)
 cd src-tauri && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
-## Your data
-
-Everything lives in one SQLite file, `library.sqlite3`, in the app data folder:
-
-- Mac: `~/Library/Application Support/io.github.rathernotsay21.pagewright/`
-- Linux: `~/.local/share/io.github.rathernotsay21.pagewright/`
-
-Pagewright goes online only when you use Free classics: to search Project Gutenberg, show the covers of the results, and download a book you pick. If you turn on **Check for updates** (it starts off), it also asks GitHub once a day for the newest release's `latest.json`, and downloads a new version only when you click Install. It sends no analytics and has no account. Classics on the starter shelf come with the app and need no connection.
+How releases are made: see [RELEASING.md](RELEASING.md).
 
 ## Credits
 
