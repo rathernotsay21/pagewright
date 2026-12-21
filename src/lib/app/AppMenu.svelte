@@ -36,6 +36,8 @@
 
   function choose(command: Command) {
     open = false;
+    // Focus goes back to the menu button first, so a dialog the command opens returns it there.
+    root?.querySelector<HTMLElement>('button')?.focus();
     onselect(command);
   }
 

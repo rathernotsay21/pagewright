@@ -88,6 +88,12 @@
   let description: HTMLParagraphElement | undefined = $state();
   let clamped = $state(false);
 
+  // Opening a book moves focus to its title, so a screen reader starts on the new screen.
+  let heading: HTMLHeadingElement | undefined = $state();
+  $effect(() => {
+    heading?.focus({ preventScroll: true });
+  });
+
   $effect(() => {
     if (!description || described) return;
     clamped = description.scrollHeight > description.clientHeight + 1;
@@ -136,7 +142,7 @@
       <Cover title={book.title} author={book.author} src={cover} />
     </div>
     <div class="about">
-      <h1>{book.title}</h1>
+      <h1 tabindex="-1" bind:this={heading}>{book.title}</h1>
       {#if book.author}<p class="author">{book.author}</p>{/if}
       <dl class="stats">
         <div>
@@ -376,6 +382,10 @@
     display: grid;
     gap: var(--space-3);
     min-width: 0;
+  }
+
+  h1:focus {
+    outline: none;
   }
 
   h1 {

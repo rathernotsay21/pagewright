@@ -28,7 +28,8 @@
   <button
     type="button"
     class="open"
-    aria-label={`${book.author ? `${book.title}, by ${book.author}` : book.title}${percent > 0 ? `, ${String(percent)}% typed` : ''}`}
+    aria-label={`${book.author ? `${book.title}, ${book.author}` : book.title}${percent > 0 ? `, ${String(percent)}% typed` : ''}`}
+    data-book={book.id}
     onclick={onopen}
     oncontextmenu={(event) => {
       event.preventDefault();

@@ -41,7 +41,7 @@ test('a typing test counts down, ends on time and joins the history', async ({ p
 
   // Practice the missed word, then return to the test.
   await results.getByRole('button', { name: 'Alice' }).click();
-  await expect(page.getByText('Practice “Alice”')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Practice “Alice”' })).toBeVisible();
   await page.keyboard.type(Array.from({ length: 8 }, () => 'Alice').join(' '));
   const drill = page.getByRole('region', { name: 'Drill results' });
   await expect(drill).toBeVisible();

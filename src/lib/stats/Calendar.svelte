@@ -76,7 +76,8 @@
       {/each}
     {/each}
   </svg>
-  <figcaption>
+  <!-- The key to the colors; the calendar's label already says what it shows. -->
+  <figcaption aria-hidden="true">
     Less
     {#each [0, 1, 2, 3, 4] as level (level)}
       <span class="swatch level-{level}" aria-hidden="true"></span>

@@ -29,6 +29,11 @@ describe('parseSettings', () => {
     ['an unknown error mode', { errorMode: '"strict"', idleSeconds: '7' }, defaultSettings],
     ['a flag stored as text', { smoothCaret: '"no"' }, defaultSettings],
     [
+      'the top bar kept readable while typing',
+      { fadeWhileTyping: 'false' },
+      { ...defaultSettings, fadeWhileTyping: false },
+    ],
+    [
       'the dyslexia-friendly font',
       { readingFont: '"opendyslexic"' },
       { ...defaultSettings, readingFont: 'opendyslexic' },

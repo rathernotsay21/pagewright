@@ -2,7 +2,7 @@
   "name": "pagewright",
   "private": true,
   "license": "MIT",
-  "version": "0.6.25",
+  "version": "0.6.26",
   "type": "module",
   "description": "Turn any DRM-free ebook into typing practice.",
   "scripts": {
@@ -17,6 +17,7 @@
     "tauri": "tauri"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",

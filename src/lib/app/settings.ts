@@ -63,6 +63,8 @@ export interface Settings {
   readonly breakKey: BreakKey;
   readonly caretStyle: CaretStyle;
   readonly smoothCaret: boolean;
+  /** Fade the top bar and page arrows while keys are being typed; they return on a mouse move. */
+  readonly fadeWhileTyping: boolean;
   readonly statsRate: StatsRate;
   /** Show the letter actually typed (TypeLit's literal mistypes) or the book's letter. */
   readonly mistakeDisplay: MistakeDisplay;
@@ -112,6 +114,7 @@ export const defaultSettings: Settings = {
   breakKey: 'return',
   caretStyle: 'line',
   smoothCaret: true,
+  fadeWhileTyping: true,
   statsRate: 'word',
   mistakeDisplay: 'typed',
   colorblindMistakes: false,
@@ -163,6 +166,7 @@ const readers: { readonly [K in SettingKey]: Reader<Settings[K]> } = {
   breakKey: oneOf(breakKeys),
   caretStyle: oneOf(caretStyles),
   smoothCaret: flag,
+  fadeWhileTyping: flag,
   statsRate: oneOf(statsRates),
   mistakeDisplay: oneOf(mistakeDisplays),
   colorblindMistakes: flag,
@@ -215,6 +219,7 @@ export function parseSettings(stored: Readonly<Record<string, string>>): Setting
     breakKey: read('breakKey', stored),
     caretStyle: read('caretStyle', stored),
     smoothCaret: read('smoothCaret', stored),
+    fadeWhileTyping: read('fadeWhileTyping', stored),
     statsRate: read('statsRate', stored),
     mistakeDisplay: read('mistakeDisplay', stored),
     colorblindMistakes: read('colorblindMistakes', stored),
