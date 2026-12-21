@@ -835,7 +835,7 @@
   {/if}
   <main>
     {#if view.kind === 'typing'}
-      {@const page = pages[view.page - 1]}
+      {const page = $derived(pages[view.page - 1])}
       {#if page}
         {#key `${String(view.page)}-${String(view.attempt)}-${pageLength}-${String(view.sample)}`}
           <Typing
@@ -863,7 +863,7 @@
         {/key}
       {/if}
     {:else if view.kind === 'run'}
-      {@const run = view.run}
+      {const run = $derived(view.run)}
       {#key `${run.title}-${String(view.attempt)}-${String(run.paragraphs.length)}-${run.paragraphs[0] ?? ''}`}
         <Typing
           source={{ paragraphs: run.paragraphs }}
@@ -904,7 +904,9 @@
     {:else if section === 'library' && !launched}
       <!-- A moment at launch while the last book is picked; the page stays plain. -->
     {:else if section === 'library'}
-      {@const summary = current && shelf.books.find((book) => book.id === current?.book.id)}
+      {const summary = $derived(
+        current && shelf.books.find((book) => book.id === current?.book.id),
+      )}
       <Library
         {shelf}
         bind:query

@@ -127,7 +127,7 @@
     </div>
     <div class="themes" role="radiogroup" aria-label="Theme">
       {#each themes as theme (theme)}
-        {@const look = themeLooks[theme]}
+        {const look = $derived(themeLooks[theme])}
         <button
           type="button"
           role="radio"

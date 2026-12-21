@@ -126,7 +126,12 @@
     {/if}
     {#each points as point, index (point.key)}
       {#if point.value !== undefined}
-        <circle class="point" class:on={index === active} cx={x(index)} cy={y(point.value)} r="3" />
+        <circle
+          class={['point', { on: index === active }]}
+          cx={x(index)}
+          cy={y(point.value)}
+          r="3"
+        />
       {/if}
     {/each}
     {#if active !== undefined && shown}
@@ -141,8 +146,7 @@
   </svg>
   {#if active !== undefined && shown}
     <div
-      class="readout"
-      class:flip={x(active) > width * 0.7}
+      class={['readout', { flip: x(active) > width * 0.7 }]}
       style:left="{(x(active) / width) * 100}%"
       role="status"
     >

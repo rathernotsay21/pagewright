@@ -51,7 +51,7 @@
 >
   <span class="tile" aria-hidden="true"></span>
   {#each sections as section (section)}
-    {@const Icon = icons[section]}
+    {const Icon = $derived(icons[section])}
     <button
       type="button"
       role="radio"
