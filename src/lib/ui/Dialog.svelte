@@ -8,9 +8,11 @@
     children: Snippet;
     /** Buttons in place of Done; each one closes the dialog. */
     actions?: Snippet;
+    /** Room for rows with a description and a control, as in Settings. */
+    wide?: boolean;
   }
 
-  let { title, open, onclose, children, actions }: Props = $props();
+  let { title, open, onclose, children, actions, wide = false }: Props = $props();
   let dialog: HTMLDialogElement | undefined = $state();
 
   // The native dialog element brings focus trapping, Esc to close and the top layer.
@@ -23,8 +25,15 @@
 
 <dialog
   bind:this={dialog}
+  class={{ wide }}
   aria-label={title}
-  {onclose}
+  oncancel={onclose}
+  onclose={() => {
+    // Esc and the buttons report the close as it happens. The native close event comes
+    // later, after a key may already have opened the dialog again, so it only catches a
+    // close nothing reported.
+    if (open && dialog && !dialog.open) onclose();
+  }}
   onclick={(event) => {
     if (event.target === dialog) onclose();
   }}
@@ -32,7 +41,7 @@
   <div class="body">
     <h2>{title}</h2>
     {@render children()}
-    <form method="dialog">
+    <form method="dialog" onsubmit={onclose}>
       {#if actions}
         {@render actions()}
       {:else}
@@ -51,6 +60,10 @@
     background: var(--color-surface);
     color: var(--color-ink);
     box-shadow: 0 12px 40px var(--color-shadow);
+  }
+
+  dialog.wide {
+    width: min(520px, calc(100vw - var(--space-7)));
   }
 
   dialog[open] {

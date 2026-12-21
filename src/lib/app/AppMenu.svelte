@@ -24,7 +24,7 @@
     ['import-books', 'add-library-folder', 'find'],
     ['show-library', 'show-recent', 'show-classics', 'show-test', 'show-stats'],
     ['toggle-dark-mode', 'toggle-fullscreen'],
-    ['show-shortcuts', 'show-about'],
+    ['show-settings', 'show-shortcuts', 'show-about'],
     ['quit'],
   ];
 

@@ -28,6 +28,7 @@ const shared: readonly Shortcut[] = [
   { command: 'previous-page', keys: ['['], primary: true, label: '[' },
   { command: 'next-page', keys: [']'], primary: true, label: ']' },
   { command: 'restart-page', keys: ['r', 'R'], primary: true, label: 'R' },
+  { command: 'show-settings', keys: [','], primary: true, label: ',' },
   { command: 'show-shortcuts', keys: ['/', '?'], primary: true, label: '/' },
   { command: 'quit', keys: ['q', 'Q'], primary: true, label: 'Q' },
 ];

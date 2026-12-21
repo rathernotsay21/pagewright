@@ -119,6 +119,11 @@ fn stats_history(store: State<'_, Store>) -> Result<Vec<Typed>, StorageError> {
 }
 
 #[tauri::command]
+fn stats_reset(store: State<'_, Store>) -> Result<(), StorageError> {
+    store.reset_stats(now())
+}
+
+#[tauri::command]
 fn achievements_list(store: State<'_, Store>) -> Result<Vec<Earned>, StorageError> {
     store.achievements()
 }
@@ -435,6 +440,7 @@ pub fn run() {
             stats_weak_spots,
             stats_run_add,
             stats_history,
+            stats_reset,
             achievements_list,
             achievement_earn,
             opened_files_take

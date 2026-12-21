@@ -2,6 +2,13 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.24 (2026-12-21)
+
+- New Settings window (menu: Settings…, Ctrl+, or ⌘, on a Mac). It gathers library folders, the starter shelf and dark mode in one place, along with your data.
+- Back up your library to a file, and restore one later. Restoring asks first, keeps a copy of the library it replaces, and offers Undo; Settings can switch back to that copy later too. Settings remembers your latest backup through a restore.
+- Show data folder opens the folder where Pagewright keeps its file.
+- Reset statistics starts the practice calendar, streak, personal bests, weak spots and achievements over. Books and your place in each stay.
+
 ## 0.6.23 (2026-12-21)
 
 - Under the hood: Svelte 5.63, with the parts of the interface it now calls outdated rewritten. Nothing should look or work differently.

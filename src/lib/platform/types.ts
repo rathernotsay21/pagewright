@@ -63,6 +63,28 @@ export interface DropHandlers {
  * Everything the interface needs from the computer it runs on.
  * The Tauri implementation is the app; the in-memory one backs browser previews and screen tests.
  */
+/** What a backup holds, for the confirmation before a restore and the note after a backup. */
+export interface BackupSummary {
+  readonly books: number;
+  readonly pagesTyped: number;
+  /** When the backup file was written, if the system says. */
+  readonly madeAt: number | null;
+}
+
+export interface ChosenBackup {
+  readonly path: string;
+  /** The file's name, to show before restoring. */
+  readonly name: string;
+  readonly summary: BackupSummary;
+}
+
+export interface LibraryFiles {
+  /** The data file, for Show data folder; null where there is none (the browser preview). */
+  readonly dataFile: string | null;
+  /** Whether a restore kept the library it replaced, so it can be put back. */
+  readonly keptLibrary: boolean;
+}
+
 export interface Platform {
   readonly os: OS;
   readonly version: string;
@@ -124,6 +146,18 @@ export interface Platform {
   achievements(): Promise<Outcome<Earned[]>>;
   /** Records an achievement; true only the first time, so it is announced once. */
   earn(id: string): Promise<Outcome<boolean>>;
+  /** Starts statistics over. Books keep their progress. */
+  resetStats(): Promise<Outcome<null>>;
+
+  libraryFiles(): Promise<Outcome<LibraryFiles>>;
+  /** Asks where to save, then writes the whole library there; null when the person cancels. */
+  backUp(suggestedName: string): Promise<Outcome<BackupSummary | null>>;
+  /** Asks for a backup file and checks it can be restored; null when the person cancels. */
+  chooseBackup(): Promise<Outcome<ChosenBackup | null>>;
+  /** Replaces the library with a backup, keeping the current one so this can be undone. */
+  restoreBackup(path: string): Promise<Outcome<BackupSummary>>;
+  /** Puts back the library the last restore replaced. */
+  undoRestore(): Promise<Outcome<BackupSummary>>;
 
   /** The system's open dialog, for EPUB, PDF and TXT files. */
   chooseBookFiles(): Promise<BookFile[]>;

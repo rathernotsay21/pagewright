@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use rusqlite::backup::Progress;
-use rusqlite::{Connection, OpenFlags, MAIN_DB};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, MAIN_DB};
 use serde::Serialize;
 
 use crate::storage::{current_schema_version, set_up, StorageError, Store};
@@ -15,10 +15,19 @@ use crate::storage::{current_schema_version, set_up, StorageError, Store};
 pub struct BackupSummary {
     pub books: i64,
     pub pages_typed: i64,
+    /// When the backup file was written, in milliseconds since 1970, where the system says.
+    pub made_at: Option<i64>,
 }
 
-fn summarize(connection: &Connection) -> Result<BackupSummary, StorageError> {
+fn made_at(path: &Path) -> Option<i64> {
+    let modified = std::fs::metadata(path).ok()?.modified().ok()?;
+    let since = modified.duration_since(std::time::UNIX_EPOCH).ok()?;
+    i64::try_from(since.as_millis()).ok()
+}
+
+fn summarize(connection: &Connection, path: &Path) -> Result<BackupSummary, StorageError> {
     Ok(BackupSummary {
+        made_at: made_at(path),
         books: connection.query_row(
             "SELECT COUNT(*) FROM books WHERE removed_at IS NULL",
             [],
@@ -60,7 +69,7 @@ impl Store {
     pub fn back_up(&self, to: &Path) -> Result<BackupSummary, StorageError> {
         let connection = self.connection()?;
         copy_into(&connection, to)?;
-        summarize(&connection)
+        summarize(&connection, to)
     }
 
     /// Checks that `path` is a backup this version can restore, and says what is in it.
@@ -85,7 +94,7 @@ impl Store {
                     .into(),
             ));
         }
-        summarize(&connection).map_err(|_| not_a_backup())
+        summarize(&connection, path).map_err(|_| not_a_backup())
     }
 
     /// Replaces the library with the backup at `from`, after copying the library as it is now to
@@ -97,6 +106,13 @@ impl Store {
     ) -> Result<BackupSummary, StorageError> {
         let summary = Self::inspect_backup(from)?;
         let mut connection = self.connection()?;
+        let last_backup: Option<String> = connection
+            .query_row(
+                "SELECT value FROM settings WHERE key = 'lastBackupAt'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
         // The copy goes to its partial name first: `from` may be the copy kept last time.
         let kept = partial_path(keep_current_at);
         copy_into(&connection, &kept)?;
@@ -104,6 +120,16 @@ impl Store {
         // library as it was.
         connection.restore(MAIN_DB, from, None::<fn(Progress)>)?;
         set_up(&mut connection)?;
+        // A backup can't hold the time it was made, so the library keeps its own last backup time
+        // where that is later.
+        if let Some(last_backup) = last_backup {
+            connection.execute(
+                "INSERT INTO settings (key, value) VALUES ('lastBackupAt', ?1)
+                 ON CONFLICT (key) DO UPDATE SET value = excluded.value
+                 WHERE CAST(excluded.value AS INTEGER) > CAST(settings.value AS INTEGER)",
+                [last_backup],
+            )?;
+        }
         std::fs::rename(&kept, keep_current_at).map_err(|error| {
             StorageError::Failed(format!(
                 "The backup was restored, but the copy of your old library couldn't be kept: {error}"
@@ -165,13 +191,9 @@ mod tests {
         add_book(&store, "a");
         store.save_setting("theme", "\"ink\"").unwrap();
         let backup = folder.join("backup.sqlite3");
-        assert_eq!(
-            store.back_up(&backup).unwrap(),
-            BackupSummary {
-                books: 1,
-                pages_typed: 0
-            }
-        );
+        let made = store.back_up(&backup).unwrap();
+        assert_eq!((made.books, made.pages_typed), (1, 0));
+        assert!(made.made_at.is_some());
 
         add_book(&store, "b");
         store.save_setting("theme", "\"sepia\"").unwrap();
@@ -186,6 +208,23 @@ mod tests {
         assert_eq!(store.load_settings().unwrap()["theme"], "\"sepia\"");
         assert_eq!(Store::inspect_backup(&kept).unwrap().books, 1);
         assert!(!partial_path(&kept).exists());
+    }
+
+    #[test]
+    fn restoring_keeps_the_time_of_the_last_backup() {
+        let folder = Folder::new("last-backup");
+        let store = Store::open(&folder.join("library.sqlite3"));
+        let backup = folder.join("backup.sqlite3");
+        store.back_up(&backup).unwrap();
+        // The app notes the time once the backup is written, so the backup itself lacks it.
+        store.save_setting("lastBackupAt", "1800000000000").unwrap();
+        store
+            .restore(&backup, &folder.join("library-before-restore.sqlite3"))
+            .unwrap();
+        assert_eq!(
+            store.load_settings().unwrap()["lastBackupAt"],
+            "1800000000000"
+        );
     }
 
     #[test]

@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { open } from '@tauri-apps/plugin-dialog';
+import { open, save } from '@tauri-apps/plugin-dialog';
 import { fetch as fetchFromWeb } from '@tauri-apps/plugin-http';
 import { isCommand } from '../app/commands';
 import { formatOf } from '../import/book';
@@ -16,8 +16,11 @@ import type {
 } from '../library/types';
 import type { Earned, Typed, WeakSpots } from '../stats/types';
 import type {
+  BackupSummary,
   BookFile,
+  ChosenBackup,
   FileProblem,
+  LibraryFiles,
   OS,
   Outcome,
   Platform,
@@ -201,6 +204,29 @@ export async function createTauriPlatform(): Promise<Platform> {
     history: () => call<Typed[]>('stats_history', {}),
     achievements: () => call<Earned[]>('achievements_list', {}),
     earn: (id) => call<boolean>('achievement_earn', { id }),
+    resetStats: () => call<null>('stats_reset'),
+
+    libraryFiles: () => call<LibraryFiles>('library_files'),
+    backUp: async (suggestedName) => {
+      const path = await save({
+        defaultPath: suggestedName,
+        filters: [{ name: 'Pagewright backup', extensions: ['backup'] }],
+      });
+      if (path === null) return { ok: true, value: null };
+      return call<BackupSummary>('library_back_up', { path });
+    },
+    chooseBackup: async () => {
+      const path = await open({
+        filters: [{ name: 'Pagewright backup', extensions: ['backup', 'sqlite3'] }],
+      });
+      if (path === null) return { ok: true, value: null };
+      const summary = await call<BackupSummary>('backup_inspect', { path });
+      if (!summary.ok) return summary;
+      const value: ChosenBackup = { path, name: nameOf(path), summary: summary.value };
+      return { ok: true, value };
+    },
+    restoreBackup: (path) => call<BackupSummary>('library_restore', { path }),
+    undoRestore: () => call<BackupSummary>('library_restore_undo'),
 
     chooseBookFiles: async () => {
       const chosen = await open({

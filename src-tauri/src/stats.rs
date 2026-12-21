@@ -187,14 +187,16 @@ impl Store {
         Ok(())
     }
 
-    /// Every finished page, test and drill, oldest first. Resetting a book's progress keeps its
-    /// pages here: statistics count everything typed.
+    /// Every finished page, test and drill since statistics were last reset, oldest first.
+    /// Resetting a book's progress keeps its pages here: statistics count everything typed.
     pub fn history(&self) -> Result<Vec<Typed>, StorageError> {
         let connection = self.connection()?;
         let mut statement = connection.prepare(
             "SELECT 'page', book_id, chapter, finished_at, active_ms, characters, correct, wpm,
                 accuracy, id
              FROM pages_typed
+             WHERE finished_at >= (SELECT COALESCE(MAX(CAST(value AS INTEGER)), 0)
+                                   FROM settings WHERE key = 'statsResetAt')
              UNION ALL
              SELECT kind, book_id, seconds, finished_at, active_ms, characters, correct, wpm,
                 accuracy, id
@@ -228,6 +230,28 @@ impl Store {
             })
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Starts statistics over: tests, drills, letter, pair and word tallies and achievements are
+    /// deleted, and pages finished before `now` stop counting. The pages themselves stay, so every
+    /// book keeps its progress.
+    pub fn reset_stats(&self, now: i64) -> Result<(), StorageError> {
+        let mut connection = self.connection()?;
+        let transaction = connection.transaction()?;
+        transaction.execute_batch(
+            "DELETE FROM runs;
+             DELETE FROM key_stats;
+             DELETE FROM pair_stats;
+             DELETE FROM word_stats;
+             DELETE FROM achievements;",
+        )?;
+        transaction.execute(
+            "INSERT INTO settings (key, value) VALUES ('statsResetAt', ?1)
+             ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+            [now.to_string()],
+        )?;
+        transaction.commit()?;
+        Ok(())
     }
 
     /// Records an achievement once. Returns true the first time, so it is announced only then.
@@ -295,6 +319,44 @@ mod tests {
                 }
             ]
         );
+    }
+
+    #[test]
+    fn resetting_stats_starts_them_over_and_leaves_books_alone() {
+        let store = Store::in_memory();
+        store
+            .connection()
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO books (id, hash, title, author, language, description, format,
+                    source_name, added_at, progress)
+                 VALUES (1, 'h', 'Alice', '', 'en', '', 'txt', 'a.txt', 1, 0.5);
+                 INSERT INTO pages_typed (book_id, chapter, start, end, finished_at, active_ms,
+                    characters, correct, keystrokes, mistakes, wpm, raw_wpm, accuracy)
+                 VALUES (1, 1, 0, 900, 10, 60000, 900, 890, 910, 10, 45, 46, 0.99);",
+            )
+            .unwrap();
+        store.add_run(&run("test", 50.0), 20).unwrap();
+        let tally = Tally {
+            keys: vec![("e".into(), totals(10, 1, 1500.0))],
+            pairs: vec![("th".into(), totals(4, 0, 800.0))],
+            missed_words: vec!["rabbit".into()],
+        };
+        store.add_tally(&tally, 20).unwrap();
+        store.earn("first-page", 20).unwrap();
+        assert_eq!(store.history().unwrap().len(), 2);
+
+        store.reset_stats(30).unwrap();
+        assert!(store.history().unwrap().is_empty());
+        assert!(store.achievements().unwrap().is_empty());
+        let spots = store.weak_spots().unwrap();
+        assert!(spots.keys.is_empty() && spots.pairs.is_empty() && spots.words.is_empty());
+        // The book keeps its page, so its progress is unchanged.
+        assert_eq!(store.pages_typed(1).unwrap().len(), 1);
+
+        // What is typed afterwards counts.
+        store.add_run(&run("drill", 40.0), 40).unwrap();
+        assert_eq!(store.history().unwrap().len(), 1);
     }
 
     #[test]
