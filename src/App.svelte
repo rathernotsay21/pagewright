@@ -323,6 +323,16 @@
     };
   }
 
+  /** Focuses a book's card once the shelf has drawn it; a big shelf draws over a few frames. */
+  function focusCard(id: number, frames = 60) {
+    const card = document.querySelector<HTMLElement>(`[data-book="${String(id)}"]`);
+    if (card) card.focus();
+    else if (frames > 0)
+      requestAnimationFrame(() => {
+        focusCard(id, frames - 1);
+      });
+  }
+
   /** Makes a book loaded at launch the current one, unless another was opened meanwhile. */
   function adopt(loaded: Loaded | undefined) {
     if (loaded && !current) current = currentOf(loaded);
@@ -975,9 +985,10 @@
           const id = current?.book.id;
           showSection('library');
           // Back on the shelf, focus returns to the book's cover, where it was before.
-          void tick().then(() => {
-            document.querySelector<HTMLElement>(`[data-book="${String(id)}"]`)?.focus();
-          });
+          if (id !== undefined)
+            void tick().then(() => {
+              focusCard(id);
+            });
         }}
         onlink={(url: string) => void openLink(url)}
       />

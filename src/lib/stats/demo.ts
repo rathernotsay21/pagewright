@@ -17,13 +17,13 @@ export function seeded(seed: number): Random {
 const day = 86_400_000;
 
 /**
- * Five months of made-up typing ending `now`, for the browser preview (?practice=demo) and the
- * statistics screen tests. Speed climbs from about 38 to 58 wpm; most days have a page or two.
+ * Months of made-up typing ending `now` (five unless `days` says otherwise), for the browser
+ * preview (?practice=demo, or ?practice=years for three years) and the statistics screen tests.
+ * Speed climbs from about 38 to 58 wpm; most days have a page or two.
  */
-export function demoPractice(now: number): { history: Typed[]; weak: WeakSpots } {
+export function demoPractice(now: number, days = 150): { history: Typed[]; weak: WeakSpots } {
   const random = seeded(7);
   const history: Typed[] = [];
-  const days = 150;
   for (let back = days; back >= 0; back--) {
     // The last 12 days in a row, so the streak shows; before that, most days.
     if (back > 12 && random() < 0.3) continue;
