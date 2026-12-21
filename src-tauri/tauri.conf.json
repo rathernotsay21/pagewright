@@ -86,7 +86,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "RELEASE_PUBLIC_KEY_GOES_HERE",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ1OTY1NTkzQzM5NUY5MUUKUldRZStaWERrMVdXMVZSZjVMM3ZpUGhXSzY4TVJWZjhveHFtcDJXbGo5TW5BM2pjeW44YnMxbE8K",
       "endpoints": [
         "https://github.com/rathernotsay21/pagewright/releases/latest/download/latest.json"
       ]

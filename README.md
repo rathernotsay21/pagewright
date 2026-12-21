@@ -37,7 +37,7 @@ Download the installer for your computer from the [latest release](https://githu
 
 **Fedora:** double-click `Pagewright-<version>-1.x86_64.rpm` to install it with Software, or run `sudo dnf install ./Pagewright-*.rpm` in a terminal from the download folder.
 
-A newer version installs over an older one; your settings and library are kept.
+A newer version installs over an older one; your settings and library are kept. From 0.6.25 on, Pagewright can install new versions itself: turn on **Check for updates** in Settings (Ctrl+, or ⌘,), or answer yes when the Library asks.
 
 How releases are made: see [RELEASING.md](RELEASING.md).
 
@@ -73,7 +73,7 @@ Everything lives in one SQLite file, `library.sqlite3`, in the app data folder:
 - Mac: `~/Library/Application Support/io.github.rathernotsay21.pagewright/`
 - Linux: `~/.local/share/io.github.rathernotsay21.pagewright/`
 
-Pagewright goes online only when you use Free classics: to search Project Gutenberg, show the covers of the results, and download a book you pick. It sends no analytics and has no account. Classics on the starter shelf come with the app and need no connection.
+Pagewright goes online only when you use Free classics: to search Project Gutenberg, show the covers of the results, and download a book you pick. If you turn on **Check for updates** (it starts off), it also asks GitHub once a day for the newest release's `latest.json`, and downloads a new version only when you click Install. It sends no analytics and has no account. Classics on the starter shelf come with the app and need no connection.
 
 ## Credits
 

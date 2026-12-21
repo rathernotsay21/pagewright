@@ -7,3 +7,11 @@
 The Release workflow (`.github/workflows/release.yml`) then builds the universal Mac DMG, the `.deb` and the `.rpm`, installs the Linux packages on Debian, Ubuntu and Fedora (`scripts/install-check.sh`), and publishes the release with `.github/release-notes.md`.
 
 Running the workflow by hand only builds the installers, as workflow artifacts; it publishes nothing.
+
+## Updates
+
+Installed copies find new versions through `latest.json`, which the workflow writes from the signed update files (`scripts/update-files.ts`) and attaches to each release. Its notes are the version's `CHANGELOG.md` entry, so the entry must exist before tagging.
+
+The update files are signed with the release key: the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The app trusts only the matching public key in `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`), and each build checks its signatures against that key, so a mismatched key fails the build instead of shipping updates nobody can install. Keep the private key and its password backed up: if they are lost, copies already installed can't take another update until they are reinstalled by hand with a new key.
+
+Signing is switched on only for release builds (`--config src-tauri/tauri.updater.conf.json`), so `npm run tauri build` works without the key.

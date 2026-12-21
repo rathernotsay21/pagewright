@@ -1,5 +1,52 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { changelogNotes, manifest } from './update-manifest';
+import { changelogNotes, manifest, signatureProblem } from './update-files';
+
+// Signed by `tauri signer sign` with a throwaway key; only its public key is kept.
+const fixture = (name: string) => readFileSync(`tests/fixtures/updates/${name}`);
+const file = fixture('update.txt');
+const signature = fixture('update.txt.sig').toString('utf8');
+const publicKey = fixture('fixture.key.pub').toString('utf8');
+// Pagewright's release key, which didn't sign the fixture.
+const releaseKey =
+  'dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ1OTY1NTkzQzM5NUY5MUUKUldRZStaWERrMVdXMVZSZjVMM3ZpUGhXSzY4TVJWZjhveHFtcDJXbGo5TW5BM2pjeW44YnMxbE8K';
+
+describe('signatureProblem', () => {
+  it('accepts a file signed with the trusted key', () => {
+    expect(signatureProblem(file, signature, publicKey)).toBeUndefined();
+  });
+
+  it('names the keys when another key signed it', () => {
+    expect(signatureProblem(file, signature, releaseKey)).toBe(
+      'Signed with key 132F23FB1AB38748, but the app trusts key D5965593C395F91E.',
+    );
+  });
+
+  it('refuses a changed file', () => {
+    const changed = Buffer.from(file);
+    changed[0] = 0x70;
+    expect(signatureProblem(changed, signature, publicKey)).toBe(
+      'The signature doesn’t match the file.',
+    );
+  });
+
+  it('refuses a changed trusted comment', () => {
+    const text = Buffer.from(signature, 'base64').toString('utf8');
+    const forged = Buffer.from(text.replace('file:', 'file:x')).toString('base64');
+    expect(signatureProblem(file, forged, publicKey)).toBe(
+      'The signature’s trusted comment was changed.',
+    );
+  });
+
+  it('refuses text that isn’t a key or signature', () => {
+    expect(signatureProblem(file, signature, 'bm90IGEga2V5')).toBe(
+      'The public key isn’t a minisign key.',
+    );
+    expect(signatureProblem(file, 'bm90IGEgc2lnbmF0dXJl', publicKey)).toBe(
+      'The signature isn’t a minisign signature.',
+    );
+  });
+});
 
 const changelog = `# Changelog
 

@@ -2,7 +2,7 @@
 # Manual runs keep the installers as workflow artifacts. A version tag also publishes them as a GitHub
 # release in this repository, with latest.json, which tells installed copies about the new version.
 # Builds sign their update files with the TAURI_SIGNING_PRIVATE_KEY secret; the app checks them
-# against the public key in tauri.conf.json.
+# against the public key in tauri.conf.json, and so does each build before it hands them on.
 name: Release
 
 on:
@@ -42,6 +42,9 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           args: --bundles deb,rpm --config src-tauri/tauri.updater.conf.json
+      # Fails if the secret key doesn't match the public key the app trusts.
+      - name: Check the update signatures
+        run: node scripts/update-files.ts check src-tauri/target/release/bundle/deb src-tauri/target/release/bundle/rpm
       - uses: actions/upload-artifact@v7
         with:
           name: pagewright-linux-deb
@@ -92,6 +95,8 @@ jobs:
           cd src-tauri/target/universal-apple-darwin/release/bundle/macos
           cp Pagewright.app.tar.gz "$GITHUB_WORKSPACE/update/Pagewright_${version}_universal.app.tar.gz"
           cp Pagewright.app.tar.gz.sig "$GITHUB_WORKSPACE/update/Pagewright_${version}_universal.app.tar.gz.sig"
+      - name: Check the update signature
+        run: node scripts/update-files.ts check update
       - uses: actions/upload-artifact@v7
         with:
           name: pagewright-macos-update
@@ -157,7 +162,7 @@ jobs:
       # The signatures go inside latest.json, so the .sig files themselves stay off the release.
       - name: Write latest.json
         run: |
-          node scripts/update-manifest.ts installers "$VERSION" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" \
+          node scripts/update-files.ts manifest installers "$VERSION" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" \
             > latest.json
           mkdir release
           cp latest.json release/

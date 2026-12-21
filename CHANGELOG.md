@@ -2,6 +2,13 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.25 (2026-12-21)
+
+- Automatic updates. The Library asks once whether Pagewright may check for new versions; it's off until you say yes. With it on, Pagewright asks GitHub once a day, and nothing else is sent.
+- When a new version is out, a note at the bottom offers it (never while you type). Install… shows what changed, then downloads it, checks its signature, installs it and restarts. On Linux, your computer asks for your password first.
+- Settings has an Updates section with the switch, and Check now beside Done.
+- 0.6.25 itself installs by hand, like the versions before it. Later versions can install themselves.
+
 ## 0.6.24 (2026-12-21)
 
 - New Settings window (menu: Settings…, Ctrl+, or ⌘, on a Mac). It gathers library folders, the starter shelf and dark mode in one place, along with your data.
