@@ -70,13 +70,21 @@ export interface MemoryPlatformOptions {
   readonly practice?: { readonly history: readonly Typed[]; readonly weak: WeakSpots };
   /** `offline` previews the free classics screen without a connection. */
   readonly web?: 'online' | 'offline';
+  /** A newer version for the update check to find. */
+  readonly update?: string;
 }
 
 /** What the preview asked of the web, for screen tests to check (development only). */
 export interface PreviewWebLog {
   readonly fetched: string[];
   readonly opened: string[];
+  /** Update checks made, and versions installed. */
+  readonly updates: { checks: number; readonly installed: string[] };
 }
+
+/** What the preview's newer version changed, as a CHANGELOG entry. */
+export const previewUpdateNotes =
+  '- Stats load faster with years of practice\n- Fixed: Ctrl+F in a long library';
 
 /** Keeps everything in memory; used for browser previews and screen tests. */
 export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
@@ -99,8 +107,8 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
   let keptLibrary = false;
   const web = options.web ?? 'online';
   const webCache = new Map<string, { body: string; at: number }>();
-  const log: PreviewWebLog = { fetched: [], opened: [] };
-  const { fetched, opened } = log;
+  const log: PreviewWebLog = { fetched: [], opened: [], updates: { checks: 0, installed: [] } };
+  const { fetched, opened, updates } = log;
   if (import.meta.env.DEV && typeof window !== 'undefined')
     (window as unknown as { pagewrightWeb?: PreviewWebLog }).pagewrightWeb = log;
   const addTotals = (into: Map<string, KeyTotals>, from: Tally['keys']) => {
@@ -536,6 +544,30 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
       opened.push(url);
       return Promise.resolve(done);
     },
+    checkForUpdate: () => {
+      updates.checks += 1;
+      if (web === 'offline')
+        return Promise.resolve({ ok: false, error: { kind: 'offline', message: 'No connection' } });
+      const version = options.update;
+      return Promise.resolve({
+        ok: true,
+        value: version === undefined ? null : { version, notes: previewUpdateNotes },
+      });
+    },
+    // Counts up as a download would, then stops where the app would restart.
+    installUpdate: async (onprogress) => {
+      const version = options.update;
+      if (version === undefined)
+        return { ok: false, error: { kind: 'failed', message: 'No update to install.' } };
+      const total = 4;
+      for (let downloaded = 1; downloaded <= total; downloaded += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        onprogress({ kind: 'downloading', downloaded, total });
+      }
+      onprogress({ kind: 'installing' });
+      updates.installed.push(version);
+      return done;
+    },
   };
 }
 
@@ -571,10 +603,18 @@ export function memoryOptionsFromLocation(
   // ?folders=/a,/b starts with these library folders, to preview the Library folders dialog.
   const folders = params.get('folders');
   if (folders !== null) settings['libraryFolders'] = JSON.stringify(folders.split(','));
+  // Previews don't ask about updates; ?updates=ask shows the Library's question,
+  // ?updates=on starts with the daily check on.
+  const updates = params.get('updates');
+  if (updates !== 'ask') settings['updatesAsked'] = 'true';
+  if (updates === 'on') settings['checkForUpdates'] = 'true';
+  // ?update=0.6.26 has the update check find that version.
+  const update = params.get('update');
   return {
     os,
     settings,
     ...(practice ? { practice } : {}),
     ...(offline ? { web: 'offline' as const } : {}),
+    ...(update !== null ? { update } : {}),
   };
 }

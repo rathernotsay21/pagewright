@@ -1,6 +1,8 @@
 # Builds the Linux .deb and .rpm and the universal macOS DMG for version tags (v*) and manual runs.
 # Manual runs keep the installers as workflow artifacts. A version tag also publishes them as a GitHub
-# release in this repository. Signing and public downloads come in Phase 7.
+# release in this repository, with latest.json, which tells installed copies about the new version.
+# Builds sign their update files with the TAURI_SIGNING_PRIVATE_KEY secret; the app checks them
+# against the public key in tauri.conf.json, and so does each build before it hands them on.
 name: Release
 
 on:
@@ -33,18 +35,29 @@ jobs:
         with:
           workspaces: src-tauri -> target
       - run: npm ci
+      # The .deb and .rpm are also the update files, each with a .sig beside it.
       - uses: tauri-apps/tauri-action@v1
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          args: --bundles deb,rpm
+          args: --bundles deb,rpm --config src-tauri/tauri.updater.conf.json
+      # Fails if the secret key doesn't match the public key the app trusts.
+      - name: Check the update signatures
+        run: node scripts/update-files.ts check src-tauri/target/release/bundle/deb src-tauri/target/release/bundle/rpm
       - uses: actions/upload-artifact@v7
         with:
           name: pagewright-linux-deb
-          path: src-tauri/target/release/bundle/deb/*.deb
+          path: |
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/deb/*.deb.sig
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
           name: pagewright-linux-rpm
-          path: src-tauri/target/release/bundle/rpm/*.rpm
+          path: |
+            src-tauri/target/release/bundle/rpm/*.rpm
+            src-tauri/target/release/bundle/rpm/*.rpm.sig
           if-no-files-found: error
 
   macos:
@@ -63,13 +76,31 @@ jobs:
           workspaces: src-tauri -> target
       - run: npm ci
       # Ad-hoc signed (signingIdentity "-" in tauri.conf.json) until the Apple Developer account exists.
+      # The update file is the app as a .tar.gz, with a .sig beside it.
       - uses: tauri-apps/tauri-action@v1
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          args: --target universal-apple-darwin --bundles app,dmg
+          args: --target universal-apple-darwin --bundles app,dmg --config src-tauri/tauri.updater.conf.json
       - uses: actions/upload-artifact@v7
         with:
           name: pagewright-macos-dmg
           path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+      - name: Name the update file after its version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          mkdir update
+          cd src-tauri/target/universal-apple-darwin/release/bundle/macos
+          cp Pagewright.app.tar.gz "$GITHUB_WORKSPACE/update/Pagewright_${version}_universal.app.tar.gz"
+          cp Pagewright.app.tar.gz.sig "$GITHUB_WORKSPACE/update/Pagewright_${version}_universal.app.tar.gz.sig"
+      - name: Check the update signature
+        run: node scripts/update-files.ts check update
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pagewright-macos-update
+          path: update/*
           if-no-files-found: error
 
   # Installs each Linux package on clean Debian and Fedora and checks the app opens.
@@ -125,11 +156,23 @@ jobs:
           pattern: pagewright-*
           path: installers
           merge-multiple: true
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      # The signatures go inside latest.json, so the .sig files themselves stay off the release.
+      - name: Write latest.json
+        run: |
+          node scripts/update-files.ts manifest installers "$VERSION" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" \
+            > latest.json
+          mkdir release
+          cp latest.json release/
+          find installers -type f ! -name '*.sig' -exec cp {} release/ \;
+          ls -l release
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sed -e "s/VERSION/$VERSION/g" -e "s|OWNER_REPO|$GITHUB_REPOSITORY|" -e "s/TAG/$GITHUB_REF_NAME/" \
             .github/release-notes.md > notes.md
-          gh release create "$GITHUB_REF_NAME" installers/* \
+          gh release create "$GITHUB_REF_NAME" release/* \
             --title "Pagewright $VERSION" --notes-file notes.md --verify-tag

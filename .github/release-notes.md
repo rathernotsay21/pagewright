@@ -25,4 +25,6 @@ sudo dnf install ./Pagewright-VERSION-1.x86_64.rpm
 
 Works on Fedora 41 or later.
 
-A newer version installs over an older one; your settings and library are kept. What changed: see [CHANGELOG.md](https://github.com/OWNER_REPO/blob/TAG/CHANGELOG.md).
+A newer version installs over an older one; your settings and library are kept. With **Check for updates** on in Settings, Pagewright offers new versions and installs them itself. The `.app.tar.gz` and `latest.json` files below are for that; you don't need to download them.
+
+What changed: see [CHANGELOG.md](https://github.com/OWNER_REPO/blob/TAG/CHANGELOG.md).

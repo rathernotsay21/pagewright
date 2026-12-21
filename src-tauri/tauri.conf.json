@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Pagewright",
-  "version": "0.6.24",
+  "version": "0.6.25",
   "identifier": "io.github.rathernotsay21.pagewright",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -82,6 +82,14 @@
     ],
     "resources": {
       "classics/": "classics/"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ1OTY1NTkzQzM5NUY5MUUKUldRZStaWERrMVdXMVZSZjVMM3ZpUGhXSzY4TVJWZjhveHFtcDJXbGo5TW5BM2pjeW44YnMxbE8K",
+      "endpoints": [
+        "https://github.com/rathernotsay21/pagewright/releases/latest/download/latest.json"
+      ]
     }
   }
 }

@@ -13,7 +13,7 @@ describe('memoryOptionsFromLocation', () => {
   it('can preview the free classics offline or with the starter shelf hidden', () => {
     expect(memoryOptionsFromLocation('?os=linux&web=offline&starter=hidden', macAgent)).toEqual({
       os: 'linux',
-      settings: { showStarterShelf: 'false', welcomeBookAdded: 'true' },
+      settings: { showStarterShelf: 'false', welcomeBookAdded: 'true', updatesAsked: 'true' },
       web: 'offline',
     });
   });
@@ -21,7 +21,18 @@ describe('memoryOptionsFromLocation', () => {
   it('lets the address choose the system and theme', () => {
     expect(memoryOptionsFromLocation('?os=linux&theme=ink', macAgent)).toEqual({
       os: 'linux',
-      settings: { theme: '"ink"', welcomeBookAdded: 'true' },
+      settings: { theme: '"ink"', welcomeBookAdded: 'true', updatesAsked: 'true' },
+    });
+  });
+
+  it('can ask about updates, or start with them on and a newer version out', () => {
+    expect(memoryOptionsFromLocation('?updates=ask', linuxAgent).settings).toEqual({
+      welcomeBookAdded: 'true',
+    });
+    expect(memoryOptionsFromLocation('?updates=on&update=0.6.26', linuxAgent)).toEqual({
+      os: 'linux',
+      settings: { welcomeBookAdded: 'true', updatesAsked: 'true', checkForUpdates: 'true' },
+      update: '0.6.26',
     });
   });
 
