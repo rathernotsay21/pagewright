@@ -92,6 +92,14 @@ export interface Settings {
   readonly bookLooks: Readonly<Record<string, BookLook>>;
   /** When the library was last backed up, in milliseconds since 1970; 0 for never. */
   readonly lastBackupAt: number;
+  /** Ask GitHub once a day whether a newer version is out. Off until the person says yes. */
+  readonly checkForUpdates: boolean;
+  /** Whether the Library's question about updates has been answered, so it is asked once. */
+  readonly updatesAsked: boolean;
+  /** When the update check last reached GitHub, in milliseconds since 1970; 0 for never. */
+  readonly lastUpdateCheck: number;
+  /** The version whose note was closed, so it isn't offered again until the next one. */
+  readonly dismissedUpdate: string;
 }
 
 export const readingSizes = { min: 16, max: 32, step: 2, initial: 22 } as const;
@@ -122,6 +130,10 @@ export const defaultSettings: Settings = {
   welcomeBookAdded: false,
   bookLooks: {},
   lastBackupAt: 0,
+  checkForUpdates: false,
+  updatesAsked: false,
+  lastUpdateCheck: 0,
+  dismissedUpdate: '',
 };
 
 export type SettingKey = keyof Settings;
@@ -134,6 +146,9 @@ const oneOf =
     choices.find((choice) => choice === value);
 
 const flag: Reader<boolean> = (value) => (typeof value === 'boolean' ? value : undefined);
+
+const time: Reader<number> = (value) =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
 
 const paths: Reader<readonly string[]> = (value) =>
   Array.isArray(value)
@@ -179,8 +194,11 @@ const readers: { readonly [K in SettingKey]: Reader<Settings[K]> } = {
     }
     return looks;
   },
-  lastBackupAt: (value) =>
-    typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined,
+  lastBackupAt: time,
+  checkForUpdates: flag,
+  updatesAsked: flag,
+  lastUpdateCheck: time,
+  dismissedUpdate: (value) => (typeof value === 'string' ? value : undefined),
 };
 
 function read<K extends SettingKey>(key: K, stored: Readonly<Record<string, string>>): Settings[K] {
@@ -215,6 +233,10 @@ export function parseSettings(stored: Readonly<Record<string, string>>): Setting
     welcomeBookAdded: read('welcomeBookAdded', stored),
     bookLooks: read('bookLooks', stored),
     lastBackupAt: read('lastBackupAt', stored),
+    checkForUpdates: read('checkForUpdates', stored),
+    updatesAsked: read('updatesAsked', stored),
+    lastUpdateCheck: read('lastUpdateCheck', stored),
+    dismissedUpdate: read('dismissedUpdate', stored),
   };
 }
 

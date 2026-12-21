@@ -391,6 +391,9 @@ pub fn run() {
         )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_http::init())
+        // Updates: the check, download and signature check, then a restart into the new version.
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(Opened::default())
         .setup(|app| {
             let folder = app.path().app_data_dir()?;

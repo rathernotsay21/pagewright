@@ -47,6 +47,23 @@ describe('parseSettings', () => {
     ['a goal out of range', { dailyGoal: '99' }, { ...defaultSettings, dailyGoal: 20 }],
     ['a fractional goal', { dailyGoal: '2.5' }, defaultSettings],
     ['an unknown test length', { testLength: '45' }, defaultSettings],
+    [
+      'the update choices',
+      {
+        checkForUpdates: 'true',
+        updatesAsked: 'true',
+        lastUpdateCheck: '1766361600000',
+        dismissedUpdate: '"0.6.26"',
+      },
+      {
+        ...defaultSettings,
+        checkForUpdates: true,
+        updatesAsked: true,
+        lastUpdateCheck: 1766361600000,
+        dismissedUpdate: '0.6.26',
+      },
+    ],
+    ['an unreadable check time', { lastUpdateCheck: '-5' }, defaultSettings],
   ])('reads %s', (_case, stored, expected) => {
     expect(parseSettings(stored)).toEqual(expected);
   });

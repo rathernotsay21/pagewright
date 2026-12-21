@@ -2,7 +2,7 @@
   "name": "pagewright",
   "private": true,
   "license": "MIT",
-  "version": "0.6.24",
+  "version": "0.6.25",
   "type": "module",
   "description": "Turn any DRM-free ebook into typing practice.",
   "scripts": {
@@ -40,6 +40,8 @@
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-http": "^2.10.0",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "@tauri-apps/plugin-window-state": "^2.5.1",
     "domhandler": "^6.0.1",
     "fflate": "^0.8.4",

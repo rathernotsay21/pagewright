@@ -53,6 +53,6 @@ export default defineConfig({
   // its libraries are bundled at startup, not on first import, which would reload the page.
   optimizeDeps: { entries: ['index.html', 'src/lib/import/worker.ts'] },
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
   },
 });

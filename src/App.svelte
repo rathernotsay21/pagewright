@@ -6,6 +6,8 @@
   import RestoreDialog from './lib/app/RestoreDialog.svelte';
   import SettingsDialog from './lib/app/SettingsDialog.svelte';
   import ShortcutsDialog from './lib/app/ShortcutsDialog.svelte';
+  import UpdateDialog from './lib/app/UpdateDialog.svelte';
+  import { checkDue, Updates } from './lib/app/updates.svelte';
   import Toast from './lib/ui/Toast.svelte';
   import Toolbar from './lib/app/Toolbar.svelte';
   import type { Command, Section } from './lib/app/commands';
@@ -166,6 +168,14 @@
   const data = new LibraryData(platform, (problem) => (notice = problem));
   // After a restore the app reloads; this says what it did, with Undo.
   data.announce();
+  // svelte-ignore state_referenced_locally
+  const updates = new Updates(
+    platform,
+    (problem) => (notice = problem),
+    (at) => void update('lastUpdateCheck', at),
+  );
+  /** With the daily check on, the app looks every hour whether a day has passed since the last. */
+  const hourMs = 60 * 60 * 1000;
   /**
    * The launch book is picked: until then the library holds back, so its Continue card
    * doesn't arrive late and push the shelf down.
@@ -191,6 +201,46 @@
       importer.dispose();
     };
   });
+
+  $effect(() => {
+    if (!settings.checkForUpdates) return;
+    const look = () => {
+      if (
+        checkDue(
+          true,
+          untrack(() => settings.lastUpdateCheck),
+          Date.now(),
+        )
+      )
+        void updates.check();
+    };
+    look();
+    const timer = setInterval(look, hourMs);
+    return () => {
+      clearInterval(timer);
+    };
+  });
+
+  /** Answers the Library's question, or the Settings switch. Either way it isn't asked again. */
+  function chooseUpdates(on: boolean) {
+    void update('updatesAsked', true);
+    void update('checkForUpdates', on);
+  }
+
+  const updateState = $derived(updates.state);
+  // A new version is offered on the Library, Recent, Free classics and Stats, never while typing,
+  // and not over another note.
+  const offeredOn: readonly Section[] = ['library', 'recent', 'classics', 'stats'];
+  const offered = $derived(
+    updateState.kind === 'available' &&
+      updateState.update.version !== settings.dismissedUpdate &&
+      view.kind === 'sections' &&
+      offeredOn.includes(section) &&
+      !toasts[0] &&
+      !shelf.removed
+      ? updateState.update
+      : undefined,
+  );
 
   $effect(() => {
     const stop = platform.onFilesDropped({
@@ -950,6 +1000,8 @@
         ontype={(id: number) => void openBook(id, true)}
         onreset={(id: number) => void resetProgress(id)}
         onsample={openSample}
+        askUpdates={!settings.updatesAsked}
+        onupdates={chooseUpdates}
       />
     {:else if section === 'recent'}
       <Recent pages={recent} books={shelf.books} onopen={(id: number) => void openBook(id)} />
@@ -1042,6 +1094,21 @@
   onreveal={() => void data.revealDataFolder()}
   onswitchback={() => void data.switchBack()}
   onresetstats={() => (dialog = 'reset-stats')}
+  checkForUpdates={settings.checkForUpdates}
+  update={updateState}
+  oncheckforupdates={chooseUpdates}
+  oncheck={() => void updates.check()}
+  oninstall={() => {
+    dialog = 'none';
+    updates.asking = true;
+  }}
+/>
+
+<UpdateDialog
+  update={updates.asking && updateState.kind === 'available' ? updateState.update : undefined}
+  os={platform.os}
+  oninstall={() => void updates.install()}
+  onclose={() => (updates.asking = false)}
 />
 
 <RestoreDialog
@@ -1064,8 +1131,22 @@
   }}
 />
 
-{#if data.note}
+{#if updateState.kind === 'downloading'}
+  <Toast
+    message={`Downloading ${updateState.update.version}…${updateState.percent === null ? '' : ` ${String(updateState.percent)}%`}`}
+    progress={updateState.percent}
+  />
+{:else if updateState.kind === 'installing'}
+  <Toast message={`Installing ${updateState.update.version}…`} progress={100} />
+{:else if data.note}
   <Toast message={data.note.message} action={data.note.action} />
+{:else if offered}
+  {const version = $derived(offered.version)}
+  <Toast
+    message={`${version} is out.`}
+    action={{ label: 'Install…', run: () => (updates.asking = true) }}
+    onclose={() => void update('dismissedUpdate', version)}
+  />
 {/if}
 
 <FoldersDialog

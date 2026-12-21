@@ -1,6 +1,7 @@
 <script lang="ts">
   import Dialog from '../ui/Dialog.svelte';
   import Toggle from '../ui/Toggle.svelte';
+  import type { UpdateState } from './updates.svelte';
 
   interface Props {
     open: boolean;
@@ -16,6 +17,8 @@
     keptLibrary: boolean;
     /** A backup or restore is under way. */
     busy: boolean;
+    checkForUpdates: boolean;
+    update: UpdateState;
     onclose: () => void;
     onfolders: () => void;
     onstarter: (show: boolean) => void;
@@ -25,6 +28,10 @@
     onreveal: () => void;
     onswitchback: () => void;
     onresetstats: () => void;
+    oncheckforupdates: (on: boolean) => void;
+    /** Check now: asks GitHub, even with the daily check off. */
+    oncheck: () => void;
+    oninstall: () => void;
   }
 
   let {
@@ -37,6 +44,8 @@
     canReveal,
     keptLibrary,
     busy,
+    checkForUpdates,
+    update,
     onclose,
     onfolders,
     onstarter,
@@ -46,6 +55,9 @@
     onreveal,
     onswitchback,
     onresetstats,
+    oncheckforupdates,
+    oncheck,
+    oninstall,
   }: Props = $props();
 
   const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -124,8 +136,44 @@
     </div>
   </section>
 
+  <section aria-labelledby="settings-updates">
+    <h3 id="settings-updates">Updates</h3>
+    <div class="group">
+      <div class="row">
+        <Toggle
+          label="Check for updates"
+          description="Once a day, ask GitHub for a newer version. Nothing else is sent."
+          checked={checkForUpdates}
+          onchange={oncheckforupdates}
+        />
+      </div>
+    </div>
+  </section>
+
   {#snippet actions()}
-    <span class="version">Pagewright {version}</span>
+    <span class="version" role="status">
+      {#if update.kind === 'failed'}
+        Couldn’t reach GitHub.
+        <button type="button" class="link" onclick={oncheck}>Try again</button>
+      {:else}
+        Pagewright {version} ·
+        {#if update.kind === 'idle'}
+          <button type="button" class="link" onclick={oncheck}>Check now</button>
+        {:else if update.kind === 'checking'}
+          Checking…
+        {:else if update.kind === 'latest'}
+          You have the latest version
+        {:else if update.kind === 'available'}
+          <button type="button" class="link" onclick={oninstall}>
+            Install {update.update.version}…
+          </button>
+        {:else if update.kind === 'downloading'}
+          Downloading {update.update.version}…
+        {:else}
+          Installing {update.update.version}…
+        {/if}
+      {/if}
+    </span>
     <button type="submit">Done</button>
   {/snippet}
 </Dialog>
@@ -226,5 +274,16 @@
     align-self: center;
     font-size: var(--text-sm);
     color: var(--color-text-secondary);
+  }
+
+  button.link {
+    padding: 0;
+    background: none;
+    color: var(--color-accent);
+    line-height: inherit;
+  }
+
+  button.link:hover {
+    color: var(--color-accent-strong, var(--color-accent));
   }
 </style>

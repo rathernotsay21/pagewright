@@ -4,6 +4,8 @@ import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { fetch as fetchFromWeb } from '@tauri-apps/plugin-http';
+import { relaunch } from '@tauri-apps/plugin-process';
+import { check, type Update } from '@tauri-apps/plugin-updater';
 import { isCommand } from '../app/commands';
 import { formatOf } from '../import/book';
 import type {
@@ -16,6 +18,7 @@ import type {
 } from '../library/types';
 import type { Earned, Typed, WeakSpots } from '../stats/types';
 import type {
+  AvailableUpdate,
   BackupSummary,
   BookFile,
   ChosenBackup,
@@ -25,6 +28,7 @@ import type {
   Outcome,
   Platform,
   StorageError,
+  UpdateProgress,
   WebProblem,
 } from './types';
 
@@ -126,6 +130,56 @@ async function fetchBytes(url: string, version: string): Promise<Outcome<Uint8Ar
   } catch (error: unknown) {
     return { ok: false, error: { kind: 'failed', message: String(error) } };
   }
+}
+
+/**
+ * A copy installed some other way than from the release's .deb, .rpm or Mac app (a development
+ * build, say) finds no update meant for it. That isn't a failure to reach GitHub.
+ */
+const noUpdateForThisCopy = (message: string) =>
+  message.includes('found in the response `platforms` object');
+
+/** The update the last check found, kept to install. */
+let found: Update | null = null;
+
+async function checkForUpdate(): Promise<Outcome<AvailableUpdate | null, WebProblem>> {
+  try {
+    const update = await check({ timeout: 30000 });
+    if (found) void found.close();
+    found = update;
+    return {
+      ok: true,
+      value: update ? { version: update.version, notes: update.body ?? '' } : null,
+    };
+  } catch (error: unknown) {
+    const message = String(error);
+    if (noUpdateForThisCopy(message)) return { ok: true, value: null };
+    return { ok: false, error: { kind: 'offline', message } };
+  }
+}
+
+async function installUpdate(
+  onprogress: (progress: UpdateProgress) => void,
+): Promise<Outcome<null, WebProblem>> {
+  const update = found;
+  if (!update) return { ok: false, error: { kind: 'failed', message: 'No update to install.' } };
+  let downloaded = 0;
+  let total: number | null = null;
+  try {
+    await update.downloadAndInstall((event) => {
+      if (event.event === 'Started') total = event.data.contentLength ?? null;
+      else if (event.event === 'Progress') downloaded += event.data.chunkLength;
+      onprogress(
+        event.event === 'Finished'
+          ? { kind: 'installing' }
+          : { kind: 'downloading', downloaded, total },
+      );
+    });
+  } catch (error: unknown) {
+    return { ok: false, error: { kind: 'failed', message: String(error) } };
+  }
+  await relaunch();
+  return { ok: true, value: null };
 }
 
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<Outcome<T>> {
@@ -260,6 +314,8 @@ export async function createTauriPlatform(): Promise<Platform> {
     cachedWebPage: (url, maxAgeMs) => call<string | null>('catalog_cached', { url, maxAgeMs }),
     cacheWebPage: (url, body) => call<null>('catalog_cache', { url, body }),
     openLink: (url) => callFiles<null>('link_open', { url }),
+    checkForUpdate,
+    installUpdate,
     onFilesDropped: (handlers) =>
       getCurrentWebview().onDragDropEvent((event) => {
         const { payload } = event;

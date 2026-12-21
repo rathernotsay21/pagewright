@@ -85,6 +85,18 @@ export interface LibraryFiles {
   readonly keptLibrary: boolean;
 }
 
+/** A newer version found by the update check. */
+export interface AvailableUpdate {
+  readonly version: string;
+  /** What changed: its CHANGELOG entry, as Markdown list lines. */
+  readonly notes: string;
+}
+
+/** How far an update has got: downloading (total unknown until the server says), then installing. */
+export type UpdateProgress =
+  | { readonly kind: 'downloading'; readonly downloaded: number; readonly total: number | null }
+  | { readonly kind: 'installing' };
+
 export interface Platform {
   readonly os: OS;
   readonly version: string;
@@ -189,4 +201,12 @@ export interface Platform {
   cacheWebPage(url: string, body: string): Promise<Outcome<null>>;
   /** Opens a web page in the person's browser; only the free libraries' sites are allowed. */
   openLink(url: string): Promise<Outcome<null, FileProblem>>;
+
+  /** Asks GitHub whether a newer version is out (latest.json in the newest release). */
+  checkForUpdate(): Promise<Outcome<AvailableUpdate | null, WebProblem>>;
+  /**
+   * Downloads the version the last check found, checks its signature, installs it and restarts
+   * into it. Returns only if that fails.
+   */
+  installUpdate(onprogress: (progress: UpdateProgress) => void): Promise<Outcome<null, WebProblem>>;
 }
