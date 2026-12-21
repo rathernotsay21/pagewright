@@ -12,7 +12,7 @@ import type { KeyTotals } from '../engine/session';
 import { imageType } from '../library/covers';
 import { demoPractice } from '../stats/demo';
 import type { Earned, Tally, Typed, WeakSpots } from '../stats/types';
-import type { BookFile, OS, Outcome, Platform } from './types';
+import type { BackupSummary, BookFile, OS, Outcome, Platform } from './types';
 
 interface MemoryBook {
   book: NewBook;
@@ -93,6 +93,10 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
     options.practice?.weak.words.map(({ word, misses }) => [word, { misses, at: 0 }]),
   );
   const earned: Earned[] = [];
+  /** Pages finished before this stop counting in statistics (Reset statistics). */
+  let statsResetAt = 0;
+  /** Whether a restore has kept the library it replaced. */
+  let keptLibrary = false;
   const web = options.web ?? 'online';
   const webCache = new Map<string, { body: string; at: number }>();
   const log: PreviewWebLog = { fetched: [], opened: [] };
@@ -124,6 +128,11 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
     drafts.splice(0, drafts.length, ...kept);
   };
   const ok = <T>(value: T): Promise<Outcome<T>> => Promise.resolve({ ok: true, value });
+  const summary = (madeAt: number): BackupSummary => ({
+    books: books.filter((entry) => !entry.removed).length,
+    pagesTyped: earlierPages.length + pages.length,
+    madeAt,
+  });
   const live = (id: number) => books.find((entry) => entry.id === id && !entry.removed);
   let clock = 0;
   // Real times, so Recent can group by day, but always increasing so the shelf's order is certain.
@@ -409,7 +418,9 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
             accuracy: page.accuracy,
           })),
           ...runs,
-        ].sort((a, b) => a.finishedAt - b.finishedAt),
+        ]
+          .filter((typed) => typed.kind !== 'page' || typed.finishedAt >= statsResetAt)
+          .sort((a, b) => a.finishedAt - b.finishedAt),
       ),
     achievements: () => ok([...earned]),
     earn: (id) => {
@@ -417,6 +428,31 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
       earned.push({ id, earnedAt: now() });
       return ok(true);
     },
+    resetStats: () => {
+      statsResetAt = now();
+      runs.splice(0);
+      keyTotals.clear();
+      pairTotals.clear();
+      wordMisses.clear();
+      earned.splice(0);
+      return Promise.resolve(done);
+    },
+
+    // A browser can't write files, so backups only report what they would hold; a restore keeps
+    // nothing and the preview starts over when the app reloads after it.
+    libraryFiles: () => ok({ dataFile: null, keptLibrary }),
+    backUp: () => ok<BackupSummary | null>(summary(Date.now())),
+    chooseBackup: () =>
+      ok({
+        path: '/backups/pagewright-backup.backup',
+        name: 'pagewright-backup.backup',
+        summary: summary(Date.now() - 7 * 24 * 60 * 60 * 1000),
+      }),
+    restoreBackup: () => {
+      keptLibrary = true;
+      return ok(summary(Date.now()));
+    },
+    undoRestore: () => ok(summary(Date.now())),
 
     chooseBookFiles: async () => (await pickFiles()).map(fromBrowser),
     canChooseFolders: false,

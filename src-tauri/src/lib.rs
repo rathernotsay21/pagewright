@@ -1,3 +1,4 @@
+mod backup;
 mod books;
 mod classics;
 mod files;
@@ -17,6 +18,7 @@ use tauri::ipc::Response;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_window_state::StateFlags;
 
+use backup::BackupSummary;
 use books::{Added, BookSummary, NewBook, StoredBook};
 use files::{FileError, Opened};
 use progress::{Draft, DraftSaved, PageFinished, PageTyped, RecentPage};
@@ -114,6 +116,11 @@ fn stats_run_add(store: State<'_, Store>, run: RunFinished) -> Result<(), Storag
 #[tauri::command]
 fn stats_history(store: State<'_, Store>) -> Result<Vec<Typed>, StorageError> {
     store.history()
+}
+
+#[tauri::command]
+fn stats_reset(store: State<'_, Store>) -> Result<(), StorageError> {
+    store.reset_stats(now())
 }
 
 #[tauri::command]
@@ -272,6 +279,67 @@ async fn file_reveal(path: PathBuf) -> Result<(), FileError> {
         .map_err(|error| FileError::Failed(error.to_string()))?
 }
 
+/// Where a restore keeps the library it replaced, so it can be undone.
+fn kept_library(app: &AppHandle) -> Result<PathBuf, StorageError> {
+    app.path()
+        .app_data_dir()
+        .map(|folder| folder.join("library-before-restore.sqlite3"))
+        .map_err(|error| StorageError::Failed(error.to_string()))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LibraryFiles {
+    /// The data file, for Show data folder.
+    data_file: Option<PathBuf>,
+    /// Whether a restore has kept the library it replaced, so Undo can bring it back.
+    kept_library: bool,
+}
+
+#[tauri::command]
+fn library_files(app: AppHandle) -> LibraryFiles {
+    LibraryFiles {
+        data_file: app
+            .path()
+            .app_data_dir()
+            .ok()
+            .map(|folder| folder.join("library.sqlite3")),
+        kept_library: kept_library(&app).is_ok_and(|path| path.exists()),
+    }
+}
+
+#[tauri::command]
+async fn library_back_up(
+    store: State<'_, Store>,
+    path: PathBuf,
+) -> Result<BackupSummary, StorageError> {
+    store.back_up(&path)
+}
+
+#[tauri::command]
+async fn backup_inspect(path: PathBuf) -> Result<BackupSummary, StorageError> {
+    Store::inspect_backup(&path)
+}
+
+#[tauri::command]
+async fn library_restore(
+    app: AppHandle,
+    store: State<'_, Store>,
+    path: PathBuf,
+) -> Result<BackupSummary, StorageError> {
+    store.restore(&path, &kept_library(&app)?)
+}
+
+/// Puts back the library a restore replaced (and keeps the restored one, so this can be undone too).
+#[tauri::command]
+async fn library_restore_undo(
+    app: AppHandle,
+    store: State<'_, Store>,
+) -> Result<BackupSummary, StorageError> {
+    let kept = kept_library(&app)?;
+    store.restore(&kept, &kept)
+}
+
 #[tauri::command]
 fn opened_files_take(opened: State<'_, Opened>) -> Vec<String> {
     opened.take()
@@ -363,10 +431,16 @@ pub fn run() {
             folder_books,
             book_cover_from_file,
             file_reveal,
+            library_files,
+            library_back_up,
+            backup_inspect,
+            library_restore,
+            library_restore_undo,
             stats_tally_add,
             stats_weak_spots,
             stats_run_add,
             stats_history,
+            stats_reset,
             achievements_list,
             achievement_earn,
             opened_files_take

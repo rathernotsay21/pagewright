@@ -90,6 +90,8 @@ export interface Settings {
   readonly welcomeBookAdded: boolean;
   /** Themes and fonts chosen while typing a book, by book id. Other books use `theme` and `readingFont`. */
   readonly bookLooks: Readonly<Record<string, BookLook>>;
+  /** When the library was last backed up, in milliseconds since 1970; 0 for never. */
+  readonly lastBackupAt: number;
 }
 
 export const readingSizes = { min: 16, max: 32, step: 2, initial: 22 } as const;
@@ -119,6 +121,7 @@ export const defaultSettings: Settings = {
   darkMode: false,
   welcomeBookAdded: false,
   bookLooks: {},
+  lastBackupAt: 0,
 };
 
 export type SettingKey = keyof Settings;
@@ -176,6 +179,8 @@ const readers: { readonly [K in SettingKey]: Reader<Settings[K]> } = {
     }
     return looks;
   },
+  lastBackupAt: (value) =>
+    typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined,
 };
 
 function read<K extends SettingKey>(key: K, stored: Readonly<Record<string, string>>): Settings[K] {
@@ -209,6 +214,7 @@ export function parseSettings(stored: Readonly<Record<string, string>>): Setting
     darkMode: read('darkMode', stored),
     welcomeBookAdded: read('welcomeBookAdded', stored),
     bookLooks: read('bookLooks', stored),
+    lastBackupAt: read('lastBackupAt', stored),
   };
 }
 

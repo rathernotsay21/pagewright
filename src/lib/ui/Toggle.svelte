@@ -1,15 +1,20 @@
 <script lang="ts">
   interface Props {
     label: string;
+    /** A line under the label saying what the switch does. */
+    description?: string;
     checked: boolean;
     onchange: (checked: boolean) => void;
   }
 
-  let { label, checked, onchange }: Props = $props();
+  let { label, description, checked, onchange }: Props = $props();
 </script>
 
 <label>
-  <span>{label}</span>
+  <span class="text">
+    <span>{label}</span>
+    {#if description}<span class="description">{description}</span>{/if}
+  </span>
   <input
     type="checkbox"
     role="switch"
@@ -27,6 +32,16 @@
     justify-content: space-between;
     gap: var(--space-4);
     font-size: var(--text-md);
+  }
+
+  .text {
+    display: grid;
+    gap: 2px;
+  }
+
+  .description {
+    font-size: var(--text-sm);
+    color: var(--color-text-secondary);
   }
 
   input {

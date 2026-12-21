@@ -21,6 +21,7 @@ const COMMANDS: &[&str] = &[
     "previous-page",
     "next-page",
     "restart-page",
+    "show-settings",
     "show-shortcuts",
     "show-about",
     "quit",
@@ -38,6 +39,8 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
 
     let app_menu = SubmenuBuilder::new(app, "Pagewright")
         .item(&item("show-about", "About Pagewright", None)?)
+        .separator()
+        .item(&item("show-settings", "Settings…", Some("CmdOrCtrl+,"))?)
         .separator()
         .services()
         .separator()

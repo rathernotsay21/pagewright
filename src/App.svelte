@@ -1,7 +1,12 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import AboutDialog from './lib/app/AboutDialog.svelte';
+  import { LibraryData } from './lib/app/data.svelte';
+  import ResetStatsDialog from './lib/app/ResetStatsDialog.svelte';
+  import RestoreDialog from './lib/app/RestoreDialog.svelte';
+  import SettingsDialog from './lib/app/SettingsDialog.svelte';
   import ShortcutsDialog from './lib/app/ShortcutsDialog.svelte';
+  import Toast from './lib/ui/Toast.svelte';
   import Toolbar from './lib/app/Toolbar.svelte';
   import type { Command, Section } from './lib/app/commands';
   import {
@@ -40,7 +45,7 @@
   import { Shelf, type Loaded } from './lib/library/shelf.svelte';
   import type { Draft, DraftSaved, PageTyped, RecentPage, StoredBook } from './lib/library/types';
   import type { Numbers, SessionSnapshot } from './lib/engine/session';
-  import type { BookFile } from './lib/platform/types';
+  import type { BookFile, ChosenBackup } from './lib/platform/types';
   import { samplePages as sampleText } from './lib/sample';
   import { earnedBy, type AchievementId } from './lib/stats/achievements';
   import AchievementToast from './lib/stats/AchievementToast.svelte';
@@ -142,7 +147,10 @@
   let toasts: AchievementId[] = $state.raw([]);
   let toastView: View | undefined = $state.raw();
   let fullscreen = $state(false);
-  let dialog: 'none' | 'about' | 'shortcuts' | 'folders' = $state('none');
+  let dialog: 'none' | 'about' | 'shortcuts' | 'folders' | 'settings' | 'reset-stats' =
+    $state('none');
+  /** Library folders opened from Settings go back to Settings when closed. */
+  let foldersFromSettings = false;
   let dropping = $state(false);
   let query = $state('');
   let searchField: HTMLInputElement | undefined = $state();
@@ -154,6 +162,10 @@
   const browse = new Browse(gutenbergCatalog(platform));
   // svelte-ignore state_referenced_locally
   const starterArt = new StarterArt(platform);
+  // svelte-ignore state_referenced_locally
+  const data = new LibraryData(platform, (problem) => (notice = problem));
+  // After a restore the app reloads; this says what it did, with Undo.
+  data.announce();
   /**
    * The launch book is picked: until then the library holds back, so its Continue card
    * doesn't arrive late and push the shelf down.
@@ -662,6 +674,11 @@
   );
 
   /** Dark mode turns the app Terracotta dark and the typing theme Ink; turning it off goes back to Paper. */
+  async function backUp() {
+    const at = await data.backUp();
+    if (at !== undefined) await update('lastBackupAt', at);
+  }
+
   function toggleDarkMode() {
     const dark = !settings.darkMode;
     void update('darkMode', dark);
@@ -789,6 +806,10 @@
         break;
       case 'restart-page':
         restartPage();
+        break;
+      case 'show-settings':
+        void data.refresh();
+        dialog = 'settings';
         break;
       case 'show-shortcuts':
         dialog = 'shortcuts';
@@ -992,6 +1013,61 @@
   </div>
 {/if}
 
+<SettingsDialog
+  open={dialog === 'settings'}
+  version={platform.version}
+  folders={settings.libraryFolders.length}
+  showStarter={settings.showStarterShelf}
+  darkMode={settings.darkMode}
+  lastBackupAt={settings.lastBackupAt}
+  canReveal={platform.canReveal}
+  keptLibrary={data.keptLibrary}
+  busy={data.busy}
+  onclose={() => {
+    // Closing as another dialog opens in its place leaves that one open.
+    if (dialog === 'settings') dialog = 'none';
+  }}
+  onfolders={() => {
+    foldersFromSettings = true;
+    dialog = 'folders';
+  }}
+  onstarter={(show: boolean) => void update('showStarterShelf', show)}
+  ondarkmode={toggleDarkMode}
+  onbackup={() => void backUp()}
+  onrestore={() => {
+    void data.choose().then(() => {
+      if (data.chosen) dialog = 'none';
+    });
+  }}
+  onreveal={() => void data.revealDataFolder()}
+  onswitchback={() => void data.switchBack()}
+  onresetstats={() => (dialog = 'reset-stats')}
+/>
+
+<RestoreDialog
+  backup={data.chosen}
+  books={shelf.books.length}
+  onrestore={(backup: ChosenBackup) => void data.restore(backup)}
+  onclose={() => (data.chosen = undefined)}
+/>
+
+<ResetStatsDialog
+  open={dialog === 'reset-stats'}
+  onreset={() => {
+    void data.resetStats().then((reset) => {
+      if (reset) void loadStats();
+    });
+  }}
+  onbackup={() => void backUp()}
+  onclose={() => {
+    if (dialog === 'reset-stats') dialog = 'settings';
+  }}
+/>
+
+{#if data.note}
+  <Toast message={data.note.message} action={data.note.action} />
+{/if}
+
 <FoldersDialog
   open={dialog === 'folders'}
   folders={settings.libraryFolders}
@@ -1002,7 +1078,10 @@
       'libraryFolders',
       settings.libraryFolders.filter((other) => other !== folder),
     )}
-  onclose={() => (dialog = 'none')}
+  onclose={() => {
+    if (dialog === 'folders') dialog = foldersFromSettings ? 'settings' : 'none';
+    foldersFromSettings = false;
+  }}
 />
 
 <AboutDialog
