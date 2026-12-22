@@ -132,6 +132,9 @@ Everything lives in one SQLite file, `library.sqlite3`, in the app data folder:
 - Mac: `~/Library/Application Support/io.github.rathernotsay21.pagewright/`
 - Windows: `%APPDATA%\io.github.rathernotsay21.pagewright\`
 - Linux: `~/.local/share/io.github.rathernotsay21.pagewright/`
+- Linux, from the Ubuntu store: `~/snap/pagewright/current/.local/share/io.github.rathernotsay21.pagewright/`
+
+The Ubuntu store's copy keeps a library of its own. To bring your books and progress over from the `.deb`, back up there and restore the backup in the store's copy.
 
 Settings › Your data can back up your library to a file, restore one, and show the data folder. A backup is a plain SQLite file too, which other programs can open: [docs/data-format.md](docs/data-format.md) says what's in it.
 
@@ -148,6 +151,7 @@ On Linux, the app has been tried with the Orca screen reader. Press Insert+Z onc
 ## Known issues
 
 - Linux computers with an NVIDIA graphics card haven't been tested. Pagewright draws without the graphics card on Linux, whichever one you have, so it doesn't depend on its driver.
+- The Ubuntu store's copy can read books in your home folder, but not in hidden folders. For a USB stick or another drive, run `sudo snap connect pagewright:removable-media` once.
 - Books you added before version 0.6.29 keep the text and chapters they were added with. To get the better chapters for a Project Gutenberg book, remove it, quit and reopen Pagewright, and add it again. If its chapters changed, its progress starts over; your stats keep every page.
 - On Windows, input methods for languages such as Vietnamese or Japanese haven't been tried yet.
 

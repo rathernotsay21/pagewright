@@ -159,8 +159,8 @@ pub fn reveal(path: &Path) -> Result<(), FileError> {
             Err(FileError::Failed("Finder couldn't show the file.".into()))
         };
     }
-    // The freedesktop file-manager interface selects the file; not every file manager has it,
-    // so fall back to opening the folder that holds it.
+    // The freedesktop file-manager interface selects the file. Not every file manager has it and a
+    // snap may not call it, so ask the desktop portal next, then just open the folder.
     let uri = url_of(path);
     let selected = Command::new("gdbus")
         .args([
@@ -177,6 +177,8 @@ pub fn reveal(path: &Path) -> Result<(), FileError> {
         .arg("")
         .output()
         .is_ok_and(|output| output.status.success());
+    #[cfg(target_os = "linux")]
+    let selected = selected || reveal_by_portal(path).is_ok();
     if selected {
         return Ok(());
     }
@@ -185,6 +187,23 @@ pub fn reveal(path: &Path) -> Result<(), FileError> {
         .arg(folder)
         .spawn()
         .map_err(failed)?;
+    Ok(())
+}
+
+/// Asks the desktop portal, which sandboxed apps may use, to show the file. It takes the file
+/// already open, as proof that the app can read it.
+#[cfg(target_os = "linux")]
+fn reveal_by_portal(path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    use std::collections::HashMap;
+    use zbus::zvariant::{Fd, Value};
+    let file = std::fs::File::open(path)?;
+    zbus::blocking::Connection::session()?.call_method(
+        Some("org.freedesktop.portal.Desktop"),
+        "/org/freedesktop/portal/desktop",
+        Some("org.freedesktop.portal.OpenURI"),
+        "OpenDirectory",
+        &("", Fd::from(&file), HashMap::<&str, Value>::new()),
+    )?;
     Ok(())
 }
 

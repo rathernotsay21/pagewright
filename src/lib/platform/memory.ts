@@ -73,6 +73,8 @@ export interface MemoryPlatformOptions {
   readonly web?: 'online' | 'offline';
   /** A newer version for the update check to find. */
   readonly update?: string;
+  /** The Snap Store's copy, which leaves updates to the store. */
+  readonly store?: boolean;
   /** Books already on the shelf, in the order they were added. */
   readonly books?: readonly NewBook[];
 }
@@ -154,6 +156,7 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
     // A Mac preview looks like the Mac app, but a browser has no menu bar to catch shortcuts.
     menuBar: options.os === 'macos',
     pageShortcuts: true,
+    updatesItself: !options.store,
     loadSettings: () => Promise.resolve({ ok: true, value: Object.fromEntries(stored) }),
     saveSetting: (key, value) => {
       stored.set(key, value);
@@ -634,6 +637,8 @@ export function memoryOptionsFromLocation(
     ...(practice ? { practice } : {}),
     ...(offline ? { web: 'offline' as const } : {}),
     ...(update !== null ? { update } : {}),
+    // ?store=snap shows the app as the Snap Store's copy.
+    ...(params.get('store') === 'snap' ? { store: true } : {}),
     ...(shelf > 0 ? { books: demoShelf(shelf) } : {}),
   };
 }

@@ -26,9 +26,19 @@ use stats::{Earned, RunFinished, Tally, Typed, WeakSpots};
 use storage::{StorageError, Store};
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct AppInfo {
     os: &'static str,
     version: String,
+    updates_itself: bool,
+}
+
+/// Whether this copy runs from its snap. The path is compared too, because programs started from
+/// another snap (a terminal, say) inherit that one's `SNAP`.
+fn in_snap() -> bool {
+    std::env::var_os("SNAP").is_some_and(|snap| {
+        !snap.is_empty() && std::env::current_exe().is_ok_and(|program| program.starts_with(snap))
+    })
 }
 
 #[tauri::command]
@@ -42,6 +52,7 @@ fn app_info(app: AppHandle) -> AppInfo {
             "linux"
         },
         version: app.package_info().version.to_string(),
+        updates_itself: !in_snap(),
     }
 }
 

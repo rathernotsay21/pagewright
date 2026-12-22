@@ -17,6 +17,8 @@
     keptLibrary: boolean;
     /** A backup or restore is under way. */
     busy: boolean;
+    /** False where a store keeps the app up to date, so there is nothing to set or check. */
+    updatesItself: boolean;
     checkForUpdates: boolean;
     update: UpdateState;
     onclose: () => void;
@@ -44,6 +46,7 @@
     canReveal,
     keptLibrary,
     busy,
+    updatesItself,
     checkForUpdates,
     update,
     onclose,
@@ -136,23 +139,27 @@
     </div>
   </section>
 
-  <section aria-labelledby="settings-updates">
-    <h3 id="settings-updates">Updates</h3>
-    <div class="group">
-      <div class="row">
-        <Toggle
-          label="Check for updates"
-          description="Once a day, ask GitHub for a newer version. Nothing else is sent."
-          checked={checkForUpdates}
-          onchange={oncheckforupdates}
-        />
+  {#if updatesItself}
+    <section aria-labelledby="settings-updates">
+      <h3 id="settings-updates">Updates</h3>
+      <div class="group">
+        <div class="row">
+          <Toggle
+            label="Check for updates"
+            description="Once a day, ask GitHub for a newer version. Nothing else is sent."
+            checked={checkForUpdates}
+            onchange={oncheckforupdates}
+          />
+        </div>
       </div>
-    </div>
-  </section>
+    </section>
+  {/if}
 
   {#snippet actions()}
     <span class="version" role="status">
-      {#if update.kind === 'failed'}
+      {#if !updatesItself}
+        {`Pagewright ${version}`}
+      {:else if update.kind === 'failed'}
         Couldn’t reach GitHub.
         <button type="button" class="link" onclick={oncheck}>Try again</button>
       {:else}

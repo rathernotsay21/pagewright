@@ -2,6 +2,11 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.33 (2026-12-22)
+
+- Pagewright is packaged for the Ubuntu store (the Snap Store). The store keeps that copy up to date, so it has no update check of its own. Books on a USB stick or another drive need a permission first: the README has the command.
+- Show file in folder works on more Linux desktops: where the file manager can't be asked directly, Pagewright asks the desktop to do it.
+
 ## 0.6.32 (2026-12-22)
 
 - Pagewright runs on Windows 10 and 11. The setup program installs it for your account without asking for an administrator, offers it in Open With for EPUB, PDF and TXT files without making it their default app, and new versions install themselves as on the Mac and Linux. It isn't signed yet, so Windows warns about it the first time: the README says what to click.

@@ -106,6 +106,8 @@ export interface Platform {
   readonly menuBar: boolean;
   /** True when the page must handle shortcuts itself; a real menu bar handles its own. */
   readonly pageShortcuts: boolean;
+  /** False in the Snap Store's copy, which the store keeps up to date. */
+  readonly updatesItself: boolean;
   loadSettings(): Promise<Outcome<Record<string, string>>>;
   saveSetting(key: string, value: string): Promise<Outcome<null>>;
   /** Commands chosen from the native menu. Returns a function that stops listening. */

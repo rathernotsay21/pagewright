@@ -36,6 +36,7 @@ import type {
 interface AppInfo {
   os: OS;
   version: string;
+  updatesItself: boolean;
 }
 
 /** Rust commands reject with a serialized `StorageError` (src-tauri/src/storage.rs). */
@@ -203,6 +204,7 @@ export async function createTauriPlatform(): Promise<Platform> {
     version: info.version,
     menuBar: info.os === 'macos',
     pageShortcuts: info.os !== 'macos',
+    updatesItself: info.updatesItself,
     loadSettings: () => call<Record<string, string>>('settings_load'),
     saveSetting: (key, value) => call<null>('setting_save', { key, value }),
     onMenuCommand: (handler) =>

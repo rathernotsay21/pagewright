@@ -8,7 +8,21 @@ The Release workflow (`.github/workflows/release.yml`) then builds the universal
 
 The Mac app is built on an Intel Mac, because GitHub often has no Apple silicon one free. `macos-open-check` opens it on Apple silicon too, but publishing doesn't wait for that, so check its result after each release. If it was cancelled because no Mac was free, re-run it.
 
-Running the workflow by hand only builds the installers, as workflow artifacts; it publishes nothing.
+The same tag also runs the Snap workflow (`.github/workflows/snap.yml`), which builds the snap, installs and opens it (`scripts/snap-check.sh`), and publishes it to the Snap Store's stable channel. It is separate, so a problem with the store never holds up the GitHub release.
+
+Running the Release workflow by hand only builds the installers, as workflow artifacts; it publishes nothing.
+
+## Snap Store
+
+Publishing needs the repository secret `SNAPCRAFT_STORE_CREDENTIALS`; without it the workflow builds and checks the snap but doesn't publish. To make or renew it, on a computer with `snapcraft`:
+
+```sh
+snapcraft export-login --snaps=pagewright --acls=package_access,package_push,package_update,package_release snap-login.txt
+gh secret set SNAPCRAFT_STORE_CREDENTIALS --repo rathernotsay21/pagewright < snap-login.txt
+rm snap-login.txt
+```
+
+The login expires (after a year, unless `--expires` says otherwise): make a new one when publishing is refused. The store holds a snap for manual review when its permissions in `snap/snapcraft.yaml` change, and the publish job then fails. Once a reviewer has allowed it, run all jobs of that tag's Snap workflow again to upload a fresh copy.
 
 ## Updates
 
