@@ -13,6 +13,8 @@
 <p align="center">
   <a href="https://github.com/rathernotsay21/pagewright/releases/latest"><strong>Download Pagewright</strong></a>
   &nbsp;·&nbsp;
+  <a href="https://rathernotsay21.github.io/pagewright/">Website</a>
+  &nbsp;·&nbsp;
   <a href="#install">How to install</a>
 </p>
 
