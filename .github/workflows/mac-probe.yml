@@ -1,4 +1,5 @@
-# Test only: is an Intel Mac free when macos-latest isn't?
+# Test only: release.yml's Mac job on an Intel Mac, without the update key, and whether another
+# Apple silicon label gets a machine sooner.
 name: Mac probe
 on:
   push:
@@ -6,7 +7,34 @@ on:
 permissions:
   contents: read
 jobs:
-  probe:
-    runs-on: macos-15-intel
+  arm-15:
+    runs-on: macos-15
     steps:
       - run: sw_vers; uname -m; date -u
+  intel:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: npm ci
+      - uses: tauri-apps/tauri-action@v1
+        with:
+          args: --target universal-apple-darwin --bundles app
+      - name: Make the installer
+        run: |
+          version=$(node -p "require('./package.json').version")
+          bundle=src-tauri/target/universal-apple-darwin/release/bundle
+          scripts/mac-dmg.sh "$bundle/macos/Pagewright.app" "$bundle/dmg/Pagewright_${version}_universal.dmg"
+          lipo -archs "$bundle/macos/Pagewright.app/Contents/MacOS/pagewright"
+          for arch in arm64 x86_64; do codesign --verify --deep --strict -a $arch --verbose "$bundle/macos/Pagewright.app"; done
+      - name: Check the app opens
+        run: scripts/mac-open-check.sh src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg macos
