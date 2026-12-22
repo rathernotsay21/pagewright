@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: windows-test
+  group: windows-test-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   build:
@@ -41,6 +41,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, windows-2022]
+        test: [ime, narrator]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -56,14 +57,12 @@ jobs:
           Invoke-WebRequest https://www.unikey.org/assets/release/unikey46RC2-230919-win64.zip -OutFile unikey.zip -UseBasicParsing; Expand-Archive unikey.zip unikey
           Get-ChildItem unikey -Recurse -Filter *.exe | Get-AuthenticodeSignature | Out-String
       - shell: powershell
-        timeout-minutes: 30
+        timeout-minutes: 15
         run: |
           Start-Process (Get-Item setup/*-setup.exe).FullName -ArgumentList /S -Wait
           npm install --prefix windows-test --no-save playwright-core
           $env:UNIKEY = (Get-ChildItem unikey -Recurse -Filter UniKeyNT.exe | Select-Object -First 1).FullName
-          node windows-test/ime.mjs
-          Get-Process pagewright, UniKeyNT -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 3
-          node windows-test/narrator.mjs
+          node windows-test/${{ matrix.test }}.mjs
       - if: always()
         shell: pwsh
         run: windows-test/print-screens.ps1

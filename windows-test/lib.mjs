@@ -85,7 +85,7 @@ export const front = async () => key(`front ${ps('(Get-Process pagewright).MainW
 /** Writes a text file as a book and opens its first page to type, through Open With. */
 export async function openBook(page, name, text) {
   const path = join(books, `${name}.txt`);
-  writeFileSync(path, `${text}\r\n\r\n${text}\r\n`);
+  writeFileSync(path, `${text}\r\n\r\nThis book is named ${name}.\r\n`);
   const second = spawn(exe, [path], { detached: true, stdio: 'ignore' });
   second.unref();
   await page.getByRole('heading', { name }).first().waitFor({ timeout: 12000 }).catch(async (error) => {

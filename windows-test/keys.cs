@@ -19,6 +19,14 @@ static class Keys {
   [DllImport("user32")] static extern IntPtr GetKeyboardLayout(uint t);
   [DllImport("user32", CharSet = CharSet.Unicode)] static extern IntPtr LoadKeyboardLayout(string id, uint f);
   [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [StructLayout(LayoutKind.Sequential)] struct GTI { public int size, flags; public IntPtr active, focus, capture, menuOwner, moveSize, caret; public int l, t, r, b; }
+  [DllImport("user32")] static extern bool GetGUIThreadInfo(uint t, ref GTI i);
+  [DllImport("imm32")] static extern IntPtr ImmGetDefaultIMEWnd(IntPtr h);
+  [DllImport("user32", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint ms, out IntPtr r);
+  [DllImport("user32", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, StringBuilder l, uint f, uint ms, out IntPtr r);
+  static IntPtr Focus() { var i = new GTI(); i.size = Marshal.SizeOf(typeof(GTI)); GetGUIThreadInfo(0, ref i); return i.focus; }
+  static long Ime(int what, int value) { IntPtr r; var h = ImmGetDefaultIMEWnd(Focus()); return SendMessageTimeout(h, 0x283, new IntPtr(what), new IntPtr(value), 2, 2000, out r) == IntPtr.Zero ? -1 : r.ToInt64(); }
+  static string Mode() { return "open=" + Ime(5, 0) + " mode=" + Ime(1, 0); }
   [DllImport("user32")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
 
   [StructLayout(LayoutKind.Sequential)] public struct PROFILE { public uint type; public ushort lang; public Guid clsid, profile, cat; public IntPtr hklSub; public uint caps; public IntPtr hkl; public uint flags; }
@@ -102,6 +110,13 @@ static class Keys {
       AttachThreadInput(me, them, true); ShowWindow(h, 5); SetForegroundWindow(h); AttachThreadInput(me, them, false);
       Thread.Sleep(300);
       return (GetForegroundWindow() == h).ToString();
+    } else if (c == "native") {
+      string before = Mode(); Ime(6, 1); Ime(2, (int)Math.Max(0, Ime(1, 0)) | 1); Thread.Sleep(200);
+      return before + " -> " + Mode();
+    } else if (c == "text") {
+      var s = new StringBuilder(4000); IntPtr r;
+      SendMessageTimeout(Focus(), 0x0D, new IntPtr(4000), s, 2, 3000, out r);
+      return s.ToString();
     } else if (c == "window") {
       var h = GetForegroundWindow(); var s = new StringBuilder(200); GetWindowText(h, s, 200);
       uint pid; uint t = GetWindowThreadProcessId(h, out pid);

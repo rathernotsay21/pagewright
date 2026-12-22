@@ -22,11 +22,12 @@ const vietnamese = 'Trăm năm trong cõi người ta, những điều đau đ�
 const telex = 'type Trawm nawm trong coix nguwowif ta, nhuwxng ddieeuf ddau ddowns.';
 const cases = [
   ['English', 'layout 00000409', 'The quick brown fox jumps.', ['type The quick brown fox jumps.']],
-  ['US International', 'layout 00020409', 'Le café “déjà” vu, it’s über.', [`type Le caf'e " d'ej\`a" vu, it' s "uber.`]],
-  ['Vietnamese Telex', `tip ${tips.telex}`, vietnamese, [telex]],
-  ['Pinyin', `tip ${tips.pinyin}`, '你好世界。我们学习。', ['type nihao', 'peek', 'type  shijie .women xuexi .']],
-  ['Korean', `tip ${tips.korean}`, '안녕하세요 한국어 책 가방.', ['press hangul', 'type dkssudgktpdy gksrnrdj cor rkqkd.']],
-  ['Japanese', `tip ${tips.japanese}`, '日本語を勉強します。', ['press ctrl+caps', 'type nihongowo', 'peek', 'type  ', 'press enter', 'type benkyousimasu.', 'type  ', 'press enter']],
+  ['US International', 'layout 00020409', 'Le café “déjà” vu, it’s über.', [`type Le caf'e " d'ej\`a"  vu, it' s "uber.`]],
+  ['Polish', 'layout 00000415', 'Zażółć gęślą jaźń.', ['type Za', 'press altgr+z altgr+o altgr+l altgr+c', 'type  g', 'press altgr+e altgr+s', 'type l', 'press altgr+a', 'type  ja', 'press altgr+x altgr+n', 'type .']],
+  ['Vietnamese Telex', `tip ${tips.telex}`, vietnamese, ['native', telex]],
+  ['Pinyin', `tip ${tips.pinyin}`, '你好世界。我们学习。', ['native', 'type nihao', 'peek', 'type  shijie .women xuexi .']],
+  ['Korean', `tip ${tips.korean}`, '안녕하세요 한국어 책 가방.', ['native', 'type dkssudgktpdy gksrnrdj cor rkqkd.']],
+  ['Japanese', `tip ${tips.japanese}`, '日本語を勉強します。', ['native', 'type nihongowo', 'peek', 'type  ', 'press enter', 'type benkyousimasu.', 'type  ', 'press enter']],
 ];
 const show = (s) => `\n   page  ${s.start}\n   marks ${s.marks}\n   log ${s.log.join(' ')}`;
 const judge = (s, text, note) => {
@@ -42,7 +43,7 @@ for (const [name, method, text, moves] of cases)
     await wait(1200);
     let note = `${set}; ${await key('active')}; ${await key('window')}`;
     for (const move of moves) {
-      if (move !== 'peek') { await key(move); continue; }
+      if (move !== 'peek') { const said = await key(move); if (said !== 'ok') note += ` [${move}: ${said}]`; continue; }
       await wait(500);
       shot(`${name}-composing`);
       const s = await state(page);
@@ -56,6 +57,31 @@ for (const [name, method, text, moves] of cases)
     return judge(s, text, note + show(s));
   });
 
+// The same keys in Notepad and in the app's search box, to tell Pagewright's doing from Windows'.
+for (const [name, method, , moves] of cases.filter(([n]) => /Telex|Korean|Japanese/.test(n))) {
+  await step(`${name} in Notepad`, async () => {
+    spawn('notepad.exe', { detached: true, stdio: 'ignore' }).unref();
+    await wait(2500);
+    const set = await key(method); await wait(1000);
+    let note = `${set} ${await key('window')}`;
+    for (const move of moves) if (move !== 'peek') { const said = await key(move); if (said !== 'ok') note += ` [${said}]`; }
+    await wait(500); shot(`notepad ${name}`);
+    note += ` TEXT ${await key('text')}`;
+    await key('layout 00000409');
+    ps('Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force; exit 0');
+    return note;
+  });
+  await step(`${name} in the search box`, async () => {
+    await front(); await page.keyboard.press('Control+1'); await page.keyboard.press('Control+f'); await wait(400);
+    const set = await key(method); await wait(1000);
+    for (const move of moves) if (move !== 'peek') await key(move);
+    await wait(500);
+    const value = await page.evaluate(() => document.activeElement?.value);
+    await key('layout 00000409'); await page.keyboard.press('Control+a'); await page.keyboard.press('Delete');
+    return `${set} TEXT ${value}`;
+  });
+}
+
 const unikey = process.env.UNIKEY;
 if (unikey && existsSync(unikey)) {
   spawn(unikey, { detached: true, stdio: 'ignore' }).unref();
@@ -63,7 +89,7 @@ if (unikey && existsSync(unikey)) {
   shot('unikey');
   for (const gap of [45, 5])
     await step(`UniKey, ${gap} ms between keys`, async () => {
-      await openBook(page, `UniKey ${gap}`, vietnamese);
+      await front(); await openBook(page, `UniKey ${gap}`, vietnamese);
       await key(`gap ${gap}`);
       await key(telex);
       await key('gap 45');

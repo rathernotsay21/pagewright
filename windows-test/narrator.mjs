@@ -1,5 +1,4 @@
 // Test only: walks the app with Narrator on and reads back what it said (Narrator+Ctrl+X copies it).
-import { spawn } from 'node:child_process';
 import { front, key, launch, openBook, ps, results, shot, step, stopKeys, wait, within } from './lib.mjs';
 
 for (const [path, name] of [['QuickStart', 'SkipQuickStart'], ['NoRoam', 'WinEnterLaunchEnabled']])
@@ -7,7 +6,7 @@ for (const [path, name] of [['QuickStart', 'SkipQuickStart'], ['NoRoam', 'WinEnt
 const { browser, page } = await launch();
 await page.getByRole('radio', { name: 'Library' }).waitFor();
 await wait(2000);
-spawn('C:\\Windows\\System32\\Narrator.exe', { detached: true, stdio: 'ignore' }).unref();
+ps('Start-Process narrator.exe');
 await wait(9000);
 shot('narrator-start');
 console.log('windows', ps(`Get-Process | Where-Object MainWindowTitle | ForEach-Object { $_.ProcessName + ': ' + $_.MainWindowTitle }`).replaceAll('\r\n', ' | '));
