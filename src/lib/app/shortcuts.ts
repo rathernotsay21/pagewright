@@ -12,10 +12,13 @@ export interface Shortcut {
   readonly control?: boolean;
   readonly shift?: boolean;
   readonly label: string;
+  /** The system's own Paste: the page hears it as a paste event, so its keys are left alone. */
+  readonly paste?: boolean;
 }
 
 const shared: readonly Shortcut[] = [
   { command: 'import-books', keys: ['o', 'O'], primary: true, label: 'O' },
+  { command: 'paste-text', keys: ['v', 'V'], primary: true, label: 'V', paste: true },
   { command: 'find', keys: ['f', 'F'], primary: true, label: 'F' },
   { command: 'show-library', keys: ['1'], primary: true, label: '1' },
   { command: 'show-recent', keys: ['2'], primary: true, label: '2' },
@@ -76,6 +79,7 @@ export function matchShortcut(press: KeyPress, os: OS): Command | undefined {
   const controlHeld = os === 'macos' ? press.ctrlKey : false;
   const found = shortcutsFor(os).find(
     (s) =>
+      !s.paste &&
       s.keys.includes(press.key) &&
       s.primary === primaryHeld &&
       (s.control ?? false) === controlHeld &&

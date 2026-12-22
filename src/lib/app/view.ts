@@ -23,4 +23,5 @@ export interface Run {
 }
 
 /** The dialog open over the window, if any. */
-export type DialogName = 'none' | 'about' | 'shortcuts' | 'folders' | 'settings' | 'reset-stats';
+export type DialogName =
+  'none' | 'about' | 'shortcuts' | 'folders' | 'settings' | 'reset-stats' | 'paste';

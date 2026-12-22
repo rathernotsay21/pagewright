@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fixture } from '../import/fixtures';
-import { fingerprint, readBook } from '../import/read-book';
+import { fingerprint } from '../import/fingerprint';
+import { readBook } from '../import/read-book';
 import { createMemoryPlatform } from '../platform/memory';
 import type { BookFile } from '../platform/types';
 import { addFile, type Reader } from './add';

@@ -4,6 +4,8 @@
  * The typing area is left out: pasting there would type the page for them.
  */
 export function keepsSystemMenu(target: EventTarget | null): boolean {
+  // Every text area but the typing one is in a dialog.
+  if (target instanceof HTMLTextAreaElement) return target.closest('dialog') !== null;
   return (
     target instanceof HTMLInputElement &&
     ['search', 'text'].includes(target.type) &&

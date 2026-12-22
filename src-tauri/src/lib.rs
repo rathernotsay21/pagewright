@@ -356,6 +356,29 @@ fn receive_files(app: &AppHandle, paths: Vec<PathBuf>) {
     }
 }
 
+/// Pastes the clipboard into the field in use, the way the system's own Paste does, for Paste text
+/// in the menu. The webview does the pasting: Pagewright never reads the clipboard itself.
+#[tauri::command]
+fn paste(window: tauri::WebviewWindow) -> tauri::Result<()> {
+    window.with_webview(|webview| {
+        #[cfg(target_os = "linux")]
+        {
+            use webkit2gtk::WebViewExt;
+            webview.inner().execute_editing_command("Paste");
+        }
+        #[cfg(target_os = "macos")]
+        {
+            use objc2::{msg_send, runtime::AnyObject};
+            // SAFETY: Tauri hands over its live WKWebView on the main thread, and paste: is one of
+            // its public actions (NSText's), taking any sender or none.
+            unsafe {
+                let view: *mut AnyObject = webview.inner().cast();
+                let _: () = msg_send![view, paste: std::ptr::null_mut::<AnyObject>()];
+            }
+        }
+    })
+}
+
 /// Tauri's Linux webview turns off input-method preedit, so Vietnamese, Chinese, Japanese and
 /// Korean input methods keep the word being composed in a window of their own and the page hears
 /// nothing until it's committed (often at Space). With preedit on, the page gets each step of the
@@ -463,7 +486,8 @@ pub fn run() {
             stats_reset,
             achievements_list,
             achievement_earn,
-            opened_files_take
+            opened_files_take,
+            paste
         ]);
 
     #[cfg(target_os = "macos")]

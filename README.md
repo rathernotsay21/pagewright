@@ -32,6 +32,7 @@ Each book keeps its own theme and font. The fonts include OpenDyslexic, and you 
 - Drop books, or a folder of them, onto the window.
 - In the file manager, right-click a book › Open With › Pagewright.
 - **Folders** › Add folder…: books in a library folder are added each time Pagewright starts.
+- Copy any text, such as an article or a poem, and paste it on the Library (Ctrl+V, ⌘V on a Mac). Give it a title and it's a book like the others. **Paste text** opens the same window empty, to paste or type into.
 
 Pagewright reads EPUB (2 and 3), PDF with real text, and TXT. It can't read books locked with DRM, or scanned PDFs (run those through text recognition first).
 

@@ -1,6 +1,6 @@
 [package]
 name = "pagewright"
-version = "0.6.30"
+version = "0.6.31"
 description = "Turn any DRM-free ebook into typing practice."
 edition = "2021"
 rust-version = "1.80"
@@ -28,6 +28,10 @@ thiserror = "2.0.21"
 # The webview's own crate, at the version Tauri's webview layer uses, to turn its input-method preedit back on.
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = { version = "3", features = ["v2_38"] }
+
+# To ask the webview to paste, also at Tauri's own version.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
