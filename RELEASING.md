@@ -12,6 +12,18 @@ The same tag also runs the Snap workflow (`.github/workflows/snap.yml`), which b
 
 Running the Release workflow by hand only builds the installers, as workflow artifacts; it publishes nothing.
 
+## Website
+
+The page at https://rathernotsay21.github.io/pagewright/ is `site/`, put together by `scripts/site.ts`, which fills in the newest release's download links and copies in the covers, fonts and icons the app already has. The Website workflow (`.github/workflows/website.yml`) publishes it when one of those files changes on `main`, and the Release workflow starts it after each release. If the page still offers an older version, run the Website workflow by hand.
+
+The install steps are in `README.md`, `.github/release-notes.md` and `site/index.html`: change them together. Publishing needs Settings > Pages > Source set to "GitHub Actions".
+
+To see the page while changing it, with sample download links:
+
+```sh
+node scripts/site.ts dist-site && npx vite preview site --outDir ../dist-site
+```
+
 ## Snap Store
 
 Publishing needs the repository secret `SNAPCRAFT_STORE_CREDENTIALS`; without it the workflow builds and checks the snap but doesn't publish. To make or renew it, on a computer with `snapcraft`:
@@ -30,6 +42,6 @@ Installed copies find new versions through `latest.json`, which the workflow wri
 
 The update files are signed with the release key: the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The app trusts only the matching public key in `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`), and each build checks its signatures against that key, so a mismatched key fails the build instead of shipping updates nobody can install. Keep the private key and its password backed up: if they are lost, copies already installed can't take another update until they are reinstalled by hand with a new key.
 
-This is separate from Windows code signing, which the setup program doesn't have yet. The code signing policy is in both `README.md` and `.github/release-notes.md`, because SignPath Foundation wants it on the home page and the download page: change them together.
+This is separate from Windows code signing, which the setup program doesn't have yet. The code signing policy is in `README.md`, `.github/release-notes.md` and `site/index.html`, because SignPath Foundation wants it on the home page and the download page: change them together.
 
 Signing updates is switched on only for release builds (`--config src-tauri/tauri.updater.conf.json`), so `npm run tauri build` works without the key.

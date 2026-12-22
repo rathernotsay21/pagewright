@@ -9,6 +9,7 @@ export default ts.config(
     ignores: [
       'dist',
       'dist-screens',
+      'dist-site',
       'src-tauri/target',
       'src-tauri/gen',
       'test-results',

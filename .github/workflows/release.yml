@@ -255,3 +255,15 @@ jobs:
             .github/release-notes.md > notes.md
           gh release create "$GITHUB_REF_NAME" release/* \
             --title "Pagewright $VERSION" --notes-file notes.md --verify-tag
+
+  # Puts the new version's download links on the website, in a run of its own so a problem there never
+  # holds up a release.
+  website:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run website.yml --repo "$GITHUB_REPOSITORY" --ref main

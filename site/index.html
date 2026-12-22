@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pagewright: typing practice from the books you love</title>
+    <meta
+      name="description"
+      content="Retype any DRM-free EPUB, PDF or text book page by page, with live speed and accuracy. Free for Mac, Windows and Linux, with no account."
+    />
+    <link rel="canonical" href="https://rathernotsay21.github.io/pagewright/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://rathernotsay21.github.io/pagewright/" />
+    <meta property="og:title" content="Pagewright: typing practice from the books you love" />
+    <meta
+      property="og:description"
+      content="Retype any DRM-free EPUB, PDF or text book page by page. Free for Mac, Windows and Linux, with no account."
+    />
+    <meta property="og:image" content="https://rathernotsay21.github.io/pagewright/preview.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="“Typing practice from the books you love” above a shelf of classic book covers."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#1f1a17" />
+    <link rel="icon" href="icon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="icon-256.png" sizes="256x256" type="image/png" />
+    <link rel="apple-touch-icon" href="icon-256.png" />
+    <link
+      rel="preload"
+      href="fonts/literata-latin-opsz-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="site.js" type="module"></script>
+  </head>
+  <body>
+    <header class="dark">
+      <div class="wrap top">
+        <a class="name" href="./"
+          ><img src="icon-256.png" alt="" width="38" height="38" />Pagewright</a
+        >
+        <nav aria-label="Main">
+          <a class="wide-only" href="#download">How to install</a>
+          <a href="https://github.com/rathernotsay21/pagewright">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <div class="hero dark">
+        <div class="wrap pitch">
+          <h1>Typing practice from the books you love.</h1>
+          <p class="lead">
+            Retype any DRM-free EPUB, PDF or text book page by page, and see your speed and accuracy
+            as you go.
+          </p>
+          <div class="on-computer get">
+            <a class="button" id="get" href="#download">
+              <svg aria-hidden="true" viewBox="0 0 20 20">
+                <path d="M10 3v10M5.5 9 10 13.5 14.5 9M4 17h12" />
+              </svg>
+              <span>Download</span>
+            </a>
+            <p>
+              <span id="others"
+                >For <a href="#mac">Mac</a>, <a href="#windows">Windows</a>,
+                <a href="#debian">Ubuntu, Debian and Pop!_OS</a>, and
+                <a href="#fedora">Fedora</a>.</span
+              ><br />
+              Free, with no account.
+            </p>
+          </div>
+          <div class="on-phone get">
+            <a
+              class="button send"
+              href="mailto:?subject=Pagewright&amp;body=https%3A%2F%2Frathernotsay21.github.io%2Fpagewright%2F"
+            >
+              <svg aria-hidden="true" viewBox="0 0 20 20">
+                <path d="M10 12.5V3M6 6.5 10 2.5l4 4M4 10v6.5h12V10" />
+              </svg>
+              <span>Send this page to my computer</span>
+            </a>
+            <p>Pagewright runs on Mac, Windows and Linux computers. It’s free, with no account.</p>
+          </div>
+        </div>
+
+        <!-- The middle covers show on a phone, more of them the wider the window is. -->
+        <div
+          class="shelf"
+          role="img"
+          aria-label="Covers of classics that come with Pagewright, among them Alice in Wonderland, Treasure Island, The Great Gatsby, Pride and Prejudice and Dracula."
+        >
+          {{covers}}
+        </div>
+        <div class="plank"></div>
+      </div>
+
+      <section class="band">
+        <div class="wrap pair">
+          <h2>Thirty classics come with it. Add any book you own.</h2>
+          <p>
+            Pagewright reads EPUB, PDF and text files, or you can paste in any article or poem. You
+            can also search Project Gutenberg’s 75,000 free books from inside the app.
+          </p>
+        </div>
+      </section>
+
+      <section class="band sunk">
+        <div class="wrap show">
+          <div class="video">
+            <video
+              src="demo.mp4"
+              poster="demo-poster.webp"
+              width="1600"
+              height="900"
+              preload="none"
+              playsinline
+              controls
+              aria-label="Pagewright demo, 44 seconds, no sound"
+              aria-describedby="demo-story"
+            ></video>
+            <button type="button" id="play" hidden>
+              <span class="disc"
+                ><svg aria-hidden="true" viewBox="0 0 18 18"><path d="M5 2.5v13L15.5 9z" /></svg
+              ></span>
+              Play the demo, 44 seconds
+            </button>
+            <p id="demo-story" class="unseen">
+              A silent tour: typing the first page of Alice’s Adventures in Wonderland, the results
+              for the page, the free classics, dropping in an EPUB, the typing themes, and the
+              stats.
+            </p>
+          </div>
+          <div class="words">
+            <h2>Type a page at a time.</h2>
+            <p>
+              What you’ve typed turns dark, and mistakes turn red where they happened. Stop in the
+              middle of a page and pick up at the same letter later.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="band">
+        <div class="wrap show">
+          <div class="words">
+            <h2>Watch yourself improve.</h2>
+            <p>
+              See your practice days, your streak, and your speed over the last 90 days. Pagewright
+              remembers the words you miss most and makes a short drill from them.
+            </p>
+          </div>
+          <figure>
+            <img
+              src="stats.webp"
+              width="1600"
+              height="1013"
+              loading="lazy"
+              alt="The Stats screen: a practice calendar with all-time totals, the daily goal, a 13-day streak and the most-missed words."
+            />
+            <figcaption>Shown with sample numbers.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="band sunk">
+        <div class="wrap pair">
+          <h2>Your books stay on your computer.</h2>
+          <p>
+            There’s no account and no tracking. Pagewright works offline, and goes online only when
+            you search or download a free classic, or if you turn on update checks.
+          </p>
+        </div>
+      </section>
+
+      <section class="band clay" id="download">
+        <div class="wrap">
+          <h2>Download Pagewright</h2>
+          <p class="intro">
+            Macs and Windows show a warning the first time, because Pagewright doesn’t have a
+            signing certificate yet. The steps below get you past it. All of
+            <a href="https://github.com/rathernotsay21/pagewright">its code is public</a>, and
+            GitHub builds every installer from it.
+          </p>
+
+          <div class="card">
+            <!-- site.js turns the four parts into tabs. Without it they follow one another. -->
+            <div class="tabs" role="tablist" aria-label="Your computer" hidden>
+              <button type="button" role="tab" id="tab-mac" aria-controls="mac">Mac</button>
+              <button type="button" role="tab" id="tab-windows" aria-controls="windows">
+                Windows
+              </button>
+              <button type="button" role="tab" id="tab-debian" aria-controls="debian">
+                Ubuntu, Debian, Pop!_OS
+              </button>
+              <button type="button" role="tab" id="tab-fedora" aria-controls="fedora">
+                Fedora
+              </button>
+            </div>
+
+            <div class="system" id="mac">
+              <div class="file">
+                <h3>Mac</h3>
+                <p>macOS 13 or later, Apple silicon or Intel</p>
+                <a class="button on-computer" href="{{mac.url}}">Download for Mac</a>
+                <a class="button on-phone send" href="#download">Send to my computer</a>
+                <p class="small">Version {{version}}, {{mac.size}}<br />{{mac.file}}</p>
+              </div>
+              <ol>
+                <li>Open the download and drag Pagewright to Applications.</li>
+                <li>
+                  Open Pagewright. macOS says it can’t verify the app. Click <b>Done</b> (or
+                  <b>OK</b>).
+                </li>
+                <li>
+                  Open <b>System Settings › Privacy &amp; Security</b>, scroll down and click
+                  <b>Open Anyway</b> next to Pagewright.
+                </li>
+                <li>
+                  When macOS asks again, click <b>Open Anyway</b> and enter your password. You only
+                  do this once.
+                </li>
+              </ol>
+              <details>
+                <summary>Icon in the Dock, but no window?</summary>
+                <p>
+                  macOS can lose your approval. These steps make it skip its check for the file you
+                  downloaded, so only use them with a file from this page.
+                </p>
+                <ol class="plain">
+                  <li>Quit Pagewright and eject the Pagewright disk in Finder.</li>
+                  <li>
+                    Open <b>Terminal</b> and run this on the download, not on the app in
+                    Applications:
+                    <pre
+                      tabindex="0"
+                    ><code>xattr -d com.apple.quarantine ~/Downloads/Pagewright_*.dmg</code></pre>
+                  </li>
+                  <li>
+                    Open the download again, drag Pagewright to Applications and choose
+                    <b>Replace</b>.
+                  </li>
+                  <li>Restart your Mac, then open Pagewright.</li>
+                </ol>
+              </details>
+            </div>
+
+            <div class="system" id="windows">
+              <div class="file">
+                <h3>Windows</h3>
+                <p>Windows 10 or 11, 64-bit</p>
+                <a class="button on-computer" href="{{windows.url}}">Download for Windows</a>
+                <a class="button on-phone send" href="#download">Send to my computer</a>
+                <p class="small">Version {{version}}, {{windows.size}}<br />{{windows.file}}</p>
+              </div>
+              <ol>
+                <li>
+                  Open the download. If your browser says the file isn’t commonly downloaded, choose
+                  to keep it.
+                </li>
+                <li>
+                  Windows says <b>Windows protected your PC</b>. Click <b>More info</b>, then
+                  <b>Run anyway</b>.
+                </li>
+                <li>Follow the setup steps. Windows doesn’t ask for an administrator.</li>
+              </ol>
+              <details>
+                <summary>No “Run anyway” button?</summary>
+                <p>
+                  Smart App Control is on. It refuses apps that aren’t signed and can’t make an
+                  exception for one app, so Pagewright only runs with it turned off (Windows
+                  Security › App &amp; browser control).
+                </p>
+                <p>
+                  That lowers your computer’s protection for every app, so think twice before
+                  turning it off for this one.
+                </p>
+              </details>
+            </div>
+
+            <div class="system" id="debian">
+              <div class="file">
+                <h3>Ubuntu, Debian, Pop!_OS</h3>
+                <p>Ubuntu 22.04, Debian 12, Pop!_OS 22.04 or later, 64-bit Intel or AMD</p>
+                <a class="button on-computer" href="{{debian.url}}">Download the .deb</a>
+                <a class="button on-phone send" href="#download">Send to my computer</a>
+                <p class="small">Version {{version}}, {{debian.size}}<br />{{debian.file}}</p>
+              </div>
+              <ol>
+                <li>Double-click the download to install it with your software store.</li>
+                <li>
+                  Or, in a terminal in your download folder:
+                  <pre tabindex="0"><code>sudo apt install ./Pagewright_*.deb</code></pre>
+                </li>
+              </ol>
+            </div>
+
+            <div class="system" id="fedora">
+              <div class="file">
+                <h3>Fedora</h3>
+                <p>Fedora 41 or later, 64-bit Intel or AMD</p>
+                <a class="button on-computer" href="{{fedora.url}}">Download the .rpm</a>
+                <a class="button on-phone send" href="#download">Send to my computer</a>
+                <p class="small">Version {{version}}, {{fedora.size}}<br />{{fedora.file}}</p>
+              </div>
+              <ol>
+                <li>Double-click the download to install it with Software.</li>
+                <li>
+                  Or, in a terminal in your download folder:
+                  <pre tabindex="0"><code>sudo dnf install ./Pagewright-*.rpm</code></pre>
+                </li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- The same policy as README.md and .github/release-notes.md: change them together. -->
+      <section class="band policy">
+        <div class="wrap">
+          <div>
+            <h2>Code signing policy</h2>
+            <p>
+              The Windows setup program isn’t signed yet. Pagewright is applying to SignPath
+              Foundation, which signs open-source software for free. If it’s accepted:
+            </p>
+            <p class="strong">
+              Free code signing provided by <a href="https://about.signpath.io">SignPath.io</a>,
+              certificate by <a href="https://signpath.org">SignPath Foundation</a>.
+            </p>
+            <p>
+              Committers and reviewers:
+              <a href="https://github.com/rathernotsay21">rathernotsay21</a>. Approvers:
+              <a href="https://github.com/rathernotsay21">rathernotsay21</a>.
+              <a href="https://github.com/rathernotsay21/pagewright#code-signing-policy"
+                >Read the full policy</a
+              >
+            </p>
+          </div>
+          <div>
+            <h2>Privacy</h2>
+            <p>
+              This program will not transfer any information to other networked systems unless
+              specifically requested by the user or the person installing or operating it.
+            </p>
+            <p>
+              On Windows, the window is drawn by Microsoft’s WebView2, which can send diagnostic
+              data about itself to Microsoft.
+              <a href="https://github.com/rathernotsay21/pagewright#your-data"
+                >When Pagewright goes online</a
+              >
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <p>Pagewright is free and open source, under the MIT License.</p>
+        <nav aria-label="More">
+          <a href="https://github.com/rathernotsay21/pagewright/blob/main/CHANGELOG.md"
+            >What’s new</a
+          >
+          <a href="https://github.com/rathernotsay21/pagewright/issues">Report a problem</a>
+          <a href="https://github.com/rathernotsay21/pagewright/blob/main/CREDITS.md">Credits</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>
