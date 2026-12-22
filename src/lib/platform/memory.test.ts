@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { createMemoryPlatform, memoryOptionsFromLocation } from './memory';
 
 const macAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15';
+const windowsAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
 const linuxAgent = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15';
 
 describe('memoryOptionsFromLocation', () => {
   it('guesses the system from the browser', () => {
     expect(memoryOptionsFromLocation('', macAgent).os).toBe('macos');
+    expect(memoryOptionsFromLocation('', windowsAgent).os).toBe('windows');
     expect(memoryOptionsFromLocation('', linuxAgent).os).toBe('linux');
   });
 

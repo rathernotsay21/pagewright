@@ -1,4 +1,4 @@
-# Tests and lint on Linux for every push to main and every pull request.
+# Tests and lint on Linux, and the Rust ones on Windows too, for every push to main and every pull request.
 # macOS builds live in release.yml: Mac minutes cost about ten times as much.
 name: CI
 
@@ -61,6 +61,28 @@ jobs:
           workspaces: src-tauri -> target
       - working-directory: src-tauri
         run: cargo fmt --check
+      - working-directory: src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+      - working-directory: src-tauri
+        run: cargo test
+
+  # Paths, files in use and File Explorer behave differently there.
+  rust-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
       - working-directory: src-tauri
         run: cargo clippy --all-targets -- -D warnings
       - working-directory: src-tauri

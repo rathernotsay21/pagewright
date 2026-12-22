@@ -60,7 +60,7 @@ describe('describeShortcut', () => {
   });
 
   it('gives every command except About, Add library folder and Dark mode a shortcut on both systems', () => {
-    for (const os of ['macos', 'linux'] as const) {
+    for (const os of ['macos', 'linux', 'windows'] as const) {
       const missing = commands.filter((command) => shortcutFor(command, os) === undefined);
       expect(missing).toEqual(['add-library-folder', 'toggle-dark-mode', 'show-about']);
     }

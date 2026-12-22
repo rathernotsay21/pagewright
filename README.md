@@ -7,7 +7,7 @@
 <p align="center">
   <strong>Typing practice from the books you love.</strong><br>
   Retype any DRM-free EPUB, PDF or TXT book page by page, with live speed and accuracy.<br>
-  Free for macOS and Linux. Works offline, needs no account, and keeps every book on your computer.
+  Free for Windows, macOS and Linux. Works offline, needs no account, and keeps every book on your computer.
 </p>
 
 <p align="center">
@@ -82,6 +82,16 @@ The steps below make macOS skip its check for the file you downloaded. Only do t
 3. Open the `.dmg` again, drag Pagewright to Applications and choose **Replace**.
 4. Restart your Mac, then open Pagewright.
 
+### Windows
+
+Windows 10 or 11, 64-bit.
+
+1. Download `Pagewright_<version>_x64-setup.exe`. If your browser says the file isn't commonly downloaded, choose to keep it.
+2. Open it. Builds aren't signed yet, so Windows says **Windows protected your PC**. Click **More info**, then **Run anyway**.
+3. Follow the steps. Pagewright installs for your account only, so Windows doesn't ask for an administrator.
+
+If Windows blocks the file and there is no **Run anyway**, Smart App Control is on. It refuses apps that aren't signed and can't make an exception for one app, so Pagewright only runs there with it turned off (Windows Security › App & browser control). That lowers your computer's protection for every app, so think twice before turning it off for this one.
+
 ### Debian, Ubuntu and Pop!\_OS
 
 64-bit Intel or AMD. Debian 12, Ubuntu 22.04, Pop!\_OS 22.04 or later.
@@ -117,6 +127,7 @@ A newer version installs over an older one, and your settings and library are ke
 Everything lives in one SQLite file, `library.sqlite3`, in the app data folder:
 
 - Mac: `~/Library/Application Support/io.github.rathernotsay21.pagewright/`
+- Windows: `%APPDATA%\io.github.rathernotsay21.pagewright\`
 - Linux: `~/.local/share/io.github.rathernotsay21.pagewright/`
 
 Settings › Your data can back up your library to a file, restore one, and show the data folder. A backup is a plain SQLite file too, which other programs can open: [docs/data-format.md](docs/data-format.md) says what's in it.
@@ -127,7 +138,7 @@ Pagewright goes online only when you use Free classics: to search Project Gutenb
 
 Everything works from the keyboard, and Ctrl+/ (⌘/ on a Mac) lists the shortcuts. While you type a page, Esc pauses it, and Tab then reaches the buttons.
 
-On Linux, the app has been tried with the Orca screen reader. Press Insert+Z once before typing a page or a search: until then Orca takes single letters as its own commands. VoiceOver on the Mac hasn't been tried yet.
+On Linux, the app has been tried with the Orca screen reader. Press Insert+Z once before typing a page or a search: until then Orca takes single letters as its own commands. VoiceOver on the Mac and Narrator on Windows haven't been tried yet.
 
 ## Known issues
 
@@ -138,7 +149,7 @@ On Linux, the app has been tried with the Orca screen reader. Press Insert+Z onc
 
 ## Build from source
 
-Requirements: Node 22, Rust (stable), and on Linux Tauri's prerequisites:
+Requirements: Node 22 and Rust (stable). Windows also needs the C++ build tools from Visual Studio, and Linux needs Tauri's prerequisites:
 
 ```sh
 sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
@@ -149,7 +160,7 @@ Then:
 ```sh
 npm ci
 npm run tauri dev       # run the app
-npm run tauri build     # make a .deb and .rpm (Linux) or .app and .dmg (Mac)
+npm run tauri build     # make a .deb and .rpm (Linux), .app and .dmg (Mac) or setup .exe (Windows)
 npm run dev             # browser preview; add ?os=linux&theme=ink to the address to switch
 ```
 

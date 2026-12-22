@@ -1,4 +1,4 @@
-# Builds the Linux .deb and .rpm and the universal macOS DMG for version tags (v*) and manual runs.
+# Builds the Linux .deb and .rpm, the Windows setup program and the universal macOS DMG for version tags (v*) and manual runs.
 # Manual runs keep the installers as workflow artifacts. A version tag also publishes them as a GitHub
 # release in this repository, with latest.json, which tells installed copies about the new version.
 # Builds sign their update files with the TAURI_SIGNING_PRIVATE_KEY secret; the app checks them
@@ -59,6 +59,45 @@ jobs:
             src-tauri/target/release/bundle/rpm/*.rpm
             src-tauri/target/release/bundle/rpm/*.rpm.sig
           if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: npm ci
+      # Not signed for Windows, so SmartScreen warns about it. The setup program is also the update
+      # file, with a .sig beside it.
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          args: --bundles nsis --config src-tauri/tauri.updater.conf.json
+      - name: Check the update signature
+        run: node scripts/update-files.ts check src-tauri/target/release/bundle/nsis
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pagewright-windows-setup
+          path: |
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+            src-tauri/target/release/bundle/nsis/*-setup.exe.sig
+          if-no-files-found: error
+      - name: Check the app installs and opens
+        run: scripts/windows-open-check.ps1 (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe).FullName windows
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: install-check-windows
+          path: screens
+          if-no-files-found: ignore
 
   macos:
     runs-on: macos-latest
@@ -154,7 +193,7 @@ jobs:
 
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, macos, install-check]
+    needs: [linux, macos, windows, install-check]
     runs-on: ubuntu-latest
     permissions:
       contents: write
