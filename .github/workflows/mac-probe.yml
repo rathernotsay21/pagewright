@@ -1,0 +1,12 @@
+# Test only: is an Intel Mac free when macos-latest isn't?
+name: Mac probe
+on:
+  push:
+    branches: [claude/project-thread-bshx38]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-15-intel
+    steps:
+      - run: sw_vers; uname -m; date -u
