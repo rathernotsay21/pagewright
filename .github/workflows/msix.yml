@@ -1,0 +1,54 @@
+# Builds the Microsoft Store package, installs it and checks the app opens, for version tags (v*),
+# manual runs and pull requests that change the packaging. It isn't sent to the Store: the package is
+# kept as a workflow artifact, to upload in Partner Center (see RELEASING.md).
+name: Microsoft Store
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - 'src-tauri/windows/store/**'
+      - 'src-tauri/src/copy.rs'
+      - 'scripts/windows-msix*.ps1'
+      - '.github/workflows/msix.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: msix-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  msix:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: npm ci
+      - run: npm run tauri build -- --no-bundle
+      - name: Pack it for the Store
+        run: scripts/windows-msix.ps1 msix
+      # Not signed: the Store signs it after its review.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pagewright-microsoft-store
+          path: msix/*.msix
+          if-no-files-found: error
+      - name: Check the package installs and opens
+        run: scripts/windows-msix-check.ps1 (Get-Item msix/*.msix).FullName windows-store
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: install-check-windows-store
+          path: screens
+          if-no-files-found: ignore

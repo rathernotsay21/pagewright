@@ -1,6 +1,6 @@
 [package]
 name = "pagewright"
-version = "0.6.34"
+version = "0.6.35"
 description = "Turn any DRM-free ebook into typing practice."
 edition = "2021"
 rust-version = "1.80"
@@ -35,10 +35,11 @@ zbus = "5"
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 
-# To ask the webview to paste and File Explorer to show a file, at the versions Tauri uses.
+# To ask the webview to paste, File Explorer to show a file, and Windows whether this is the Microsoft
+# Store's copy, at the versions Tauri uses.
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
-windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell_Common"] }
+windows = { version = "0.62", features = ["ApplicationModel", "Storage", "Storage_Search", "Win32_System_Com", "Win32_UI_Shell_Common"] }
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

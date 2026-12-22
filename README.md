@@ -133,16 +133,19 @@ Everything lives in one SQLite file, `library.sqlite3`, in the app data folder:
 
 - Mac: `~/Library/Application Support/io.github.rathernotsay21.pagewright/`
 - Windows: `%APPDATA%\io.github.rathernotsay21.pagewright\`
+- Windows, from the Microsoft Store: `%LOCALAPPDATA%\Packages\Pagewright.PagewrightTyping_erm2w7xfkr54t\LocalState\`
 - Linux: `~/.local/share/io.github.rathernotsay21.pagewright/`
 - Linux, from the Ubuntu store: `~/snap/pagewright/current/.local/share/io.github.rathernotsay21.pagewright/`
 
-The Ubuntu store's copy keeps a library of its own. To bring your books and progress over from the `.deb`, back up there and restore the backup in the store's copy.
+The Ubuntu store's and the Microsoft Store's copies each keep a library of their own. To bring your books and progress over from the `.deb` or the setup program's copy, back up there and restore the backup in the store's copy. Windows deletes the Microsoft Store copy's library when you uninstall it, so back up first if you want to keep it.
 
 Settings › Your data can back up your library to a file, restore one, and show the data folder. A backup is a plain SQLite file too, which other programs can open: [docs/data-format.md](docs/data-format.md) says what's in it.
 
 Pagewright goes online only when you use Free classics: to search Project Gutenberg, show the covers of the results, and download a book you pick. If you turn on **Check for updates** (it starts off), it also asks GitHub once a day for the newest release's `latest.json`, and downloads a new version only when you click Install. It sends no analytics and has no account. Classics on the starter shelf come with the app and need no connection.
 
 On Windows, Pagewright's window is drawn by Microsoft's WebView2, which comes with Windows 11. If it's missing, the setup program downloads it from Microsoft. WebView2 can send diagnostic data about itself to Microsoft, under [Microsoft's privacy statement](https://privacy.microsoft.com/privacystatement); Windows Settings › Privacy & security › Diagnostics & feedback limits how much.
+
+The [privacy policy](PRIVACY.md) says all of this in one place.
 
 ## Keyboard and screen readers
 

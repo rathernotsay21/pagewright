@@ -10,6 +10,8 @@ The Mac app is built on an Intel Mac, because GitHub often has no Apple silicon 
 
 The same tag also runs the Snap workflow (`.github/workflows/snap.yml`), which builds the snap, installs and opens it (`scripts/snap-check.sh`), and publishes it to the Snap Store's stable channel. It is separate, so a problem with the store never holds up the GitHub release.
 
+It also runs the Microsoft Store workflow (`.github/workflows/msix.yml`), which builds the Store package and installs, opens and uninstalls it (`scripts/windows-msix-check.ps1`), but doesn't send it to the Store: see [Microsoft Store](#microsoft-store).
+
 Running the Release workflow by hand only builds the installers, as workflow artifacts; it publishes nothing.
 
 ## Website
@@ -35,6 +37,20 @@ rm snap-login.txt
 ```
 
 The login expires (after a year, unless `--expires` says otherwise): make a new one when publishing is refused. The store holds a snap for manual review when its permissions in `snap/snapcraft.yaml` change, and the publish job then fails. Once a reviewer has allowed it, run all jobs of that tag's Snap workflow again to upload a fresh copy.
+
+## Microsoft Store
+
+The app is "Pagewright Typing" there (Store ID 9MXKBJP1NKL6). To send a version to the Store:
+
+1. Open the tag's run of the Microsoft Store workflow, download `pagewright-microsoft-store` under **Artifacts**, and unzip it.
+2. In [Partner Center](https://partner.microsoft.com/dashboard), open Pagewright Typing, start an update, and replace the package under **Packages** with the `.msix`.
+3. Submit it. Microsoft reviews it, signs it and publishes it.
+
+The package isn't signed, so it can't be installed by double-clicking it. The Store signs it.
+
+The names and publisher in `src-tauri/windows/store/AppxManifest.xml` come from Partner Center's Product identity page, and the upload is refused if they differ. The package's version is the app's with one added to the first number (0.6.35 is 1.6.35.0), because the Store refuses versions that start with 0.
+
+The Store needs a privacy policy: `PRIVACY.md`. Change it when what Pagewright keeps or sends changes.
 
 ## Updates
 
