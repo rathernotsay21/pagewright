@@ -7,10 +7,6 @@ on:
 permissions:
   contents: read
 jobs:
-  arm-15:
-    runs-on: macos-15
-    steps:
-      - run: sw_vers; uname -m; date -u
   intel:
     runs-on: macos-15-intel
     steps:
@@ -38,3 +34,29 @@ jobs:
           for arch in arm64 x86_64; do codesign --verify --deep --strict -a $arch --verbose "$bundle/macos/Pagewright.app"; done
       - name: Check the app opens
         run: scripts/mac-open-check.sh src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg macos
+      - name: Show the installer window
+        if: always()
+        run: |
+          open src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          sleep 8
+          screencapture -x window.png
+          sips -Z 1400 -s format jpeg window.png --out window.jpg >/dev/null
+          echo "IMG:dmg-window:$(base64 -i window.jpg | tr -d '\n')"
+          sips -Z 1000 -s format jpeg screens/macos.png --out app.jpg >/dev/null
+          echo "IMG:app-intel:$(base64 -i app.jpg | tr -d '\n')"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pagewright-macos-dmg
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+  arm-open-check:
+    needs: intel
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: pagewright-macos-dmg
+          path: dmg
+      - name: Check the app opens
+        run: scripts/mac-open-check.sh dmg/*.dmg macos-arm64
