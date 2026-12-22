@@ -428,8 +428,41 @@ fn open_window(app: &tauri::App) -> tauri::Result<()> {
         if let Some(folder) = &folder {
             window = window.data_directory(folder.clone());
         }
-        window.build()?;
+        let window = window.build()?;
+        ignore_menu_keys(&window)?;
     }
+    Ok(())
+}
+
+/// Keeps the window answering after Alt, F10 or Shift+Alt (which switches the keyboard language).
+/// Windows takes Alt or F10 on its own as a request for the menu bar and waits for the next key to
+/// pick from it. Pagewright's window has no menu bar, so the page would stop and that key be lost.
+/// Alt+Space, which opens the window's own menu, still works.
+#[cfg(windows)]
+fn ignore_menu_keys(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+    use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
+    use windows::Win32::UI::WindowsAndMessaging::{SC_KEYMENU, WM_SYSCOMMAND};
+
+    unsafe extern "system" fn handle(
+        window: HWND,
+        message: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+        _id: usize,
+        _data: usize,
+    ) -> LRESULT {
+        // The low four bits are Windows' own. `lparam` is the letter pressed with Alt, 0 for none.
+        if message == WM_SYSCOMMAND && wparam.0 & 0xFFF0 == SC_KEYMENU as usize && lparam.0 == 0 {
+            return LRESULT(0);
+        }
+        // SAFETY: passes on the message exactly as Windows delivered it.
+        unsafe { DefSubclassProc(window, message, wparam, lparam) }
+    }
+
+    // SAFETY: the window was just built on this thread, and Windows drops the handler with it.
+    // Without the handler the window still works, so a refusal isn't worth stopping for.
+    let _ = unsafe { SetWindowSubclass(window.hwnd()?, Some(handle), 1, 0) };
     Ok(())
 }
 
