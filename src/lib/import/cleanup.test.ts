@@ -185,6 +185,31 @@ describe('Gutenberg ebooks', () => {
     expect(chapters[0]?.paragraphs.at(-1)).toBe('[Exeunt.]');
   });
 
+  it("leaves out Project Gutenberg's notes about its other editions", () => {
+    const several =
+      'There are several editions of this ebook in the Project Gutenberg collection. Various characteristics of each ebook are listed to aid in selecting the preferred file.';
+    const chapters = book([
+      // A Christmas Carol: a heading, with a table below it.
+      { title: several, paragraphs: [several, '46', '(Original First Edition Cover; 1843)'] },
+      // Sherlock Holmes: a line of its own before the title page.
+      {
+        title: 'The Book',
+        paragraphs: [
+          'THERE IS AN ILLUSTRATED EDITION OF THIS TITLE WHICH MAY VIEWED AT EBOOK [ #48320 ]',
+        ],
+        skipped: true,
+      },
+      { title: 'Stave One', paragraphs: [long('marley'), 'There is an edition of this in calf.'] },
+    ]);
+    expect(chapters).toEqual([
+      {
+        title: 'Stave One',
+        paragraphs: [long('marley'), 'There is an edition of this in calf.'],
+        skipped: false,
+      },
+    ]);
+  });
+
   it('names a story in one unnamed section after the book', () => {
     const chapters = book([
       { title: 'The Book', paragraphs: ['The Book'], skipped: true },

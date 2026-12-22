@@ -339,6 +339,8 @@
 <style>
   .book {
     display: grid;
+    /* Not as wide as the longest chapter name, which is cut short with an ellipsis instead. */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-6);
     max-width: 880px;
     margin: 0 auto;
@@ -517,7 +519,6 @@
   }
 
   .chapters {
-    display: grid;
     padding: 0;
     margin: 0;
     border-top: 1px solid var(--color-line);
