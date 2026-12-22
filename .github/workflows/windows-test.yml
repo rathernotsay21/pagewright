@@ -1,0 +1,65 @@
+# Test only, removed before the pull request.
+name: Windows test
+on:
+  push:
+    branches: [claude/project-thread-1yh465]
+permissions:
+  contents: read
+concurrency:
+  group: windows-test
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: src-tauri -> target, cache-on-failure: true }
+      - run: npm ci
+      - run: npm run tauri build -- --no-bundle
+      - run: scripts/windows-msix.ps1 msix
+      - run: scripts/windows-msix-check.ps1 (Get-Item msix/*.msix).FullName windows-store
+      - if: always()
+        shell: pwsh
+        run: windows-test/print-screens.ps1
+      - name: Certification kit
+        if: always()
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit"
+          Test-Path "$kit\appcert.exe"
+          & "$kit\appcert.exe" reset
+          & "$kit\appcert.exe" test -appxpackagepath (Get-Item msix/*.msix).FullName -reportoutputpath "$pwd\wack.xml"
+          if (Test-Path wack.xml) {
+            $r = [xml](Get-Content wack.xml -Raw)
+            "OVERALL $($r.REPORT.OVERALL_RESULT)"
+            $r.SelectNodes('//TEST') | ForEach-Object { "$($_.RESULT.InnerText) | $($_.NAME) | optional=$($_.OPTIONAL) | $($_.MESSAGES.MESSAGE.TEXT -join ' ;; ')" }
+          }
+          exit 0
+      - if: always()
+        shell: pwsh
+        run: |
+          $db = Get-ChildItem "${env:ProgramFiles}\Microsoft Visual Studio\*\*\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -Last 1
+          & $db.FullName /dependents src-tauri/target/release/pagewright.exe
+  app:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: src-tauri -> target, cache-on-failure: true }
+      - run: npm ci
+      - run: npm run tauri build -- --no-bundle --config windows-test/port.json
+      - run: scripts/windows-msix.ps1 msix
+      - shell: pwsh
+        timeout-minutes: 12
+        run: windows-test/run.ps1
+      - if: always()
+        shell: pwsh
+        run: windows-test/print-screens.ps1

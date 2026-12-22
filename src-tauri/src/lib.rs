@@ -1,6 +1,7 @@
 mod backup;
 mod books;
 mod classics;
+mod copy;
 mod files;
 mod progress;
 mod stats;
@@ -33,14 +34,6 @@ struct AppInfo {
     updates_itself: bool,
 }
 
-/// Whether this copy runs from its snap. The path is compared too, because programs started from
-/// another snap (a terminal, say) inherit that one's `SNAP`.
-fn in_snap() -> bool {
-    std::env::var_os("SNAP").is_some_and(|snap| {
-        !snap.is_empty() && std::env::current_exe().is_ok_and(|program| program.starts_with(snap))
-    })
-}
-
 #[tauri::command]
 fn app_info(app: AppHandle) -> AppInfo {
     AppInfo {
@@ -52,7 +45,7 @@ fn app_info(app: AppHandle) -> AppInfo {
             "linux"
         },
         version: app.package_info().version.to_string(),
-        updates_itself: !in_snap(),
+        updates_itself: !copy::from_store(),
     }
 }
 
@@ -294,8 +287,7 @@ async fn file_reveal(path: PathBuf) -> Result<(), FileError> {
 
 /// Where a restore keeps the library it replaced, so it can be undone.
 fn kept_library(app: &AppHandle) -> Result<PathBuf, StorageError> {
-    app.path()
-        .app_data_dir()
+    copy::data_folder(app)
         .map(|folder| folder.join("library-before-restore.sqlite3"))
         .map_err(|error| StorageError::Failed(error.to_string()))
 }
@@ -312,9 +304,7 @@ struct LibraryFiles {
 #[tauri::command]
 fn library_files(app: AppHandle) -> LibraryFiles {
     LibraryFiles {
-        data_file: app
-            .path()
-            .app_data_dir()
+        data_file: copy::data_folder(&app)
             .ok()
             .map(|folder| folder.join("library.sqlite3")),
         kept_library: kept_library(&app).is_ok_and(|path| path.exists()),
@@ -431,10 +421,14 @@ fn show_composing_text(app: &tauri::App) {
 /// window isn't made from the config alone (`create` is false in tauri.windows.conf.json).
 #[cfg(windows)]
 fn open_window(app: &tauri::App) -> tauri::Result<()> {
+    let folder = copy::webview_folder()?;
     for config in &app.config().app.windows {
-        tauri::WebviewWindowBuilder::from_config(app.handle(), config)?
-            .browser_accelerator_keys(false)
-            .build()?;
+        let mut window = tauri::WebviewWindowBuilder::from_config(app.handle(), config)?
+            .browser_accelerator_keys(false);
+        if let Some(folder) = &folder {
+            window = window.data_directory(folder.clone());
+        }
+        window.build()?;
     }
     Ok(())
 }
@@ -465,7 +459,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .manage(Opened::default())
         .setup(|app| {
-            let folder = app.path().app_data_dir()?;
+            let folder = copy::data_folder(app.handle())?;
             app.manage(Store::open(&folder.join("library.sqlite3")));
             let cwd = std::env::current_dir().unwrap_or_default();
             app.state::<Opened>()
