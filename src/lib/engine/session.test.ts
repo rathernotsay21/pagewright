@@ -406,6 +406,16 @@ describe('text still being composed', () => {
     expect(session('日本').preview('にほん').rest).toBe('にほん');
   });
 
+  it('takes the punctuation a Chinese or Japanese input method types', () => {
+    const s = session('你好。我们');
+    s.type('你好', 0);
+    expect(marks(s, '。')).toBe('r');
+    s.type('。', 100);
+    s.type('我们', 200);
+    expect(view(s)).toBe('ccccc');
+    expect(s.finished).toBe(true);
+  });
+
   it('doesn’t call a Chinese input method’s passing guess a mistake', () => {
     // libpinyin shows its best guess while pinyin is typed: "z" shows 在, "zho" shows 中哦.
     expect(marks(session('中文'), '在')).toBe('o');
