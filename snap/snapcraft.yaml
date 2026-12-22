@@ -1,0 +1,71 @@
+# The Snap Store package, for Ubuntu's App Center. .github/workflows/snap.yml builds and publishes it.
+name: pagewright
+title: Pagewright
+adopt-info: pagewright
+summary: Typing practice from your own books
+description: |
+  Pagewright turns any DRM-free ebook into typing practice. Add an EPUB, PDF or TXT file, or paste some text, and retype it page by page with live speed and accuracy.
+
+  - 35 free classics and papers come with the app, and thousands more are a search away on Project Gutenberg.
+  - Every book picks up at the exact letter you left.
+  - Statistics show your speed, streaks, weakest keys and most-missed words, with drills for them.
+  - Themes and fonts for long sessions, including OpenDyslexic.
+
+  Works offline, needs no account, and keeps every book on your computer.
+
+  To add books from a USB stick or another drive, allow it once: sudo snap connect pagewright:removable-media
+license: MIT
+website: https://github.com/rathernotsay21/pagewright
+source-code: https://github.com/rathernotsay21/pagewright
+issues: https://github.com/rathernotsay21/pagewright/issues
+icon: src-tauri/icons/256x256.png
+
+base: core24
+grade: stable
+confinement: strict
+platforms:
+  amd64:
+
+slots:
+  # A book opened while Pagewright runs goes to the open window: the single-instance plugin finds it by this name.
+  single-instance:
+    interface: dbus
+    bus: session
+    name: io.github.rathernotsay21.pagewright.SingleInstance
+
+apps:
+  pagewright:
+    command: usr/bin/pagewright
+    desktop: usr/share/applications/Pagewright.desktop
+    # GTK, WebKitGTK and the desktop's themes, fonts and file dialogs.
+    extensions: [gnome]
+    plugs:
+      - home
+      - network
+      - removable-media
+    slots:
+      - single-instance
+
+parts:
+  pagewright:
+    plugin: nil
+    source: .
+    build-snaps:
+      - node/22/stable
+      - rustup
+    build-packages:
+      - build-essential
+      - pkg-config
+    override-build: |
+      craftctl set version="$(node -p "require('./package.json').version")"
+      # The GNOME extension points programs at the GNOME SDK's own libraries, C library included, and
+      # rustup and cargo crash with that one. Only the linker needs to find them.
+      unset LD_LIBRARY_PATH
+      export PATH="/usr/bin:$PATH"
+      sdk="${SNAPCRAFT_GNOME_SDK}usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR"
+      export RUSTFLAGS="-C link-arg=-Wl,-rpath-link=$sdk"
+      rustup default stable
+      npm ci
+      # The .deb already has the program, its bundled classics, icons and desktop entry in their places.
+      npm run tauri build -- --bundles deb
+      dpkg-deb --extract src-tauri/target/release/bundle/deb/*.deb "$CRAFT_PART_INSTALL"

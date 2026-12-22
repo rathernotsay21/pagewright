@@ -140,7 +140,8 @@
   });
 
   $effect(() => {
-    if (!settings.checkForUpdates) return;
+    // A restored backup can bring the switch along from a copy that updates itself.
+    if (!platform.updatesItself || !settings.checkForUpdates) return;
     const look = () => {
       if (
         checkDue(
@@ -739,7 +740,7 @@
         ontype={(id: number) => void openBook(id, true)}
         onreset={(id: number) => void resetProgress(id)}
         onsample={openSample}
-        askUpdates={!settings.updatesAsked}
+        askUpdates={platform.updatesItself && !settings.updatesAsked}
         onupdates={chooseUpdates}
       />
     {:else if section === 'recent'}

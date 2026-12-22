@@ -125,3 +125,18 @@ test('the new-version note waits while typing, and once closed stays closed', as
     page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Install 0.6.26…' }),
   ).toBeVisible();
 });
+
+test('the Snap Store’s copy leaves updates to the store', async ({ page }) => {
+  // The daily check is on, as after restoring a backup from a copy that updates itself.
+  await page.goto('/?os=linux&store=snap&updates=on&update=0.6.26');
+  await expect(page.getByRole('button', { name: 'Type a sample page' })).toBeVisible();
+  await page.keyboard.press('Control+Comma');
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await expect(settings.getByRole('status')).toHaveText('Pagewright preview');
+  await expect(settings.getByRole('heading', { name: 'Updates' })).toBeHidden();
+  expect((await updateLog(page)).checks).toBe(0);
+
+  await page.goto('/?os=linux&store=snap&updates=ask');
+  await expect(page.getByRole('button', { name: 'Type a sample page' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Get new versions?' })).toBeHidden();
+});
