@@ -189,7 +189,7 @@
     {#if shown.length === 0}
       <p class="no-match">No books match “{query.trim()}”.</p>
     {:else}
-      <ul class="shelf" aria-label="Books">
+      <ul class="shelf" role="list" aria-label="Books">
         {#each cards as book (book.id)}
           <BookCard
             {book}

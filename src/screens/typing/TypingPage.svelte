@@ -272,11 +272,14 @@
       {composingRest}
     </span>
   {/if}
+  <!-- Off while paused or done: it keeps Tab for itself, so landing here would trap the keyboard. -->
   <textarea
     bind:this={field}
     class="field"
+    disabled={!accepting}
     style:transform="translate({caret.x}px, {caret.y}px)"
     aria-label="Type the page"
+    aria-describedby="leave-page"
     autocomplete="off"
     autocapitalize="off"
     spellcheck="false"
@@ -285,6 +288,7 @@
     {oncompositionupdate}
     {oncompositionend}
     {onkeydown}></textarea>
+  <span id="leave-page" class="visually-hidden">Escape pauses, then Tab reaches the buttons.</span>
 </div>
 
 <style>

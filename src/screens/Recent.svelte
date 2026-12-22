@@ -60,7 +60,7 @@
     {#each days as day (day.name)}
       <section aria-label={day.name}>
         <h2>{day.name}</h2>
-        <ol>
+        <ol role="list">
           {#each day.pages as page (page.bookId)}
             {const percent = $derived(progress.get(page.bookId) ?? 0)}
             <li>

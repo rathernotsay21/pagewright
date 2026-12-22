@@ -83,7 +83,7 @@
     <p class="big">
       {streaks.current} <span class="of">{streaks.current === 1 ? 'day' : 'days'}</span>
     </p>
-    <ol class="week" aria-label="Goal met on {metThisWeek} of the last 7 days">
+    <ol class="week" role="list" aria-label="Goal met on {metThisWeek} of the last 7 days">
       {#each week as day (day.day)}
         <li
           class={{ met: day.met, today: day.today }}
@@ -101,7 +101,7 @@
     {#if !weak || weak.words.length === 0}
       <p class="note">Words you miss will collect here, ready to practice.</p>
     {:else}
-      <ul class="words">
+      <ul class="words" role="list">
         {#each weak.words.slice(0, 6) as word (word.word)}
           <li>
             <button

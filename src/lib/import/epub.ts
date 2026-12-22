@@ -128,6 +128,13 @@ function ncxEntries(text: string, path: string): TocEntry[] {
   });
 }
 
+/**
+ * Text before a file's first chapter this long is the end of the chapter before it: Project
+ * Gutenberg's larger books are cut into files by size. Anything shorter is the next chapter's own,
+ * such as "PART TWO" on a line above it.
+ */
+const runOver = 80;
+
 const matterKinds =
   /\b(cover|titlepage|halftitlepage|toc|copyright-page|colophon|index|imprint|landmarks|loi|lot|seriespage)\b/;
 
@@ -222,8 +229,13 @@ function readChapters(
     const lead = file.paragraphs.slice(0, firstStart);
     const previous = chapters.at(-1);
     if (lead.length) {
-      if (previous && !titled.has(item.path) && !matter) {
-        // A long chapter split across files: the continuation has no entry of its own.
+      const continues =
+        !titled.has(item.path) ||
+        (previous?.skipped === false &&
+          lead.join('').length >= runOver &&
+          !file.headings.some((h) => h.at < firstStart));
+      if (previous && continues && !matter) {
+        // A long chapter split across files: the rest of it has no entry of its own.
         previous.paragraphs.push(...lead);
       } else {
         const heading = file.headings.find((h) => h.at <= firstStart)?.text;

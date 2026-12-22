@@ -38,17 +38,21 @@
     if (event.target === dialog) onclose();
   }}
 >
-  <div class="body">
-    <h2>{title}</h2>
-    {@render children()}
-    <form method="dialog" onsubmit={onclose}>
-      {#if actions}
-        {@render actions()}
-      {:else}
-        <button type="submit">Done</button>
-      {/if}
-    </form>
-  </div>
+  <!-- Built as the dialog opens. WebKitGTK leaves labels and named sections that were in a closed
+       dialog out of its accessibility tree for good, so Orca would say nothing inside. -->
+  {#if open}
+    <div class="body">
+      <h2>{title}</h2>
+      {@render children()}
+      <form method="dialog" onsubmit={onclose}>
+        {#if actions}
+          {@render actions()}
+        {:else}
+          <button type="submit">Done</button>
+        {/if}
+      </form>
+    </div>
+  {/if}
 </dialog>
 
 <style>

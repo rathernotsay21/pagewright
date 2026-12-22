@@ -81,10 +81,25 @@ const noteClasses = /\b(pagenum|pageno|page-?number|fnanchor|footnotes?|noteref|
 const boilerplateIds = /^pg-(header|footer)$/;
 const noteMark = /^[[(]?(\d{1,3}|[*†‡§a-z])[\])]?$/;
 
+/**
+ * Project Gutenberg's ebooks without pictures put each picture's description, or its file name, in
+ * its place: "[Illustration: Edmond Dantès]", "20009m". A picture of a chapter's first letter or of
+ * its heading stands for real text, so those stay.
+ */
+function pictureStandIn(element: Element): boolean {
+  if (!(element.attribs['id'] ?? '').startsWith('img_') || textOf(element).length <= 3)
+    return false;
+  for (let outer = element.parent; outer; outer = outer.parent) {
+    if (isTag(outer) && headings.has(localName(outer))) return false;
+  }
+  return true;
+}
+
 /** Elements whose text isn't part of the book's reading text. */
 function dropped(element: Element): boolean {
   const name = localName(element);
   if (unseen.has(name)) return true;
+  if (pictureStandIn(element)) return true;
   const type = element.attribs['epub:type'] ?? '';
   if (noteTypes.test(type)) return true;
   if (noteRoles.test(element.attribs['role'] ?? '')) return true;

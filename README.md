@@ -119,9 +119,22 @@ Everything lives in one SQLite file, `library.sqlite3`, in the app data folder:
 - Mac: `~/Library/Application Support/io.github.rathernotsay21.pagewright/`
 - Linux: `~/.local/share/io.github.rathernotsay21.pagewright/`
 
-Settings › Your data can back up your library to a file, restore one, and show the data folder.
+Settings › Your data can back up your library to a file, restore one, and show the data folder. A backup is a plain SQLite file too, which other programs can open: [docs/data-format.md](docs/data-format.md) says what's in it.
 
 Pagewright goes online only when you use Free classics: to search Project Gutenberg, show the covers of the results, and download a book you pick. If you turn on **Check for updates** (it starts off), it also asks GitHub once a day for the newest release's `latest.json`, and downloads a new version only when you click Install. It sends no analytics and has no account. Classics on the starter shelf come with the app and need no connection.
+
+## Keyboard and screen readers
+
+Everything works from the keyboard, and Ctrl+/ (⌘/ on a Mac) lists the shortcuts. While you type a page, Esc pauses it, and Tab then reaches the buttons.
+
+On Linux, the app has been tried with the Orca screen reader. Press Insert+Z once before typing a page or a search: until then Orca takes single letters as its own commands. VoiceOver on the Mac hasn't been tried yet.
+
+## Known issues
+
+- Linux computers with an NVIDIA graphics card haven't been tested. Pagewright draws without the graphics card on Linux, whichever one you have, so it doesn't depend on its driver.
+- Books you added before version 0.6.29 keep the text and chapters they were added with. To get the better chapters for a Project Gutenberg book, remove it, quit and reopen Pagewright, and add it again. If its chapters changed, its progress starts over; your stats keep every page.
+
+[Open an issue](https://github.com/rathernotsay21/pagewright/issues) if something else goes wrong.
 
 ## Build from source
 

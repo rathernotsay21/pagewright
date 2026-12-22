@@ -2,6 +2,15 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.29 (2026-12-22)
+
+- Project Gutenberg books import better, checked with 30 of them, from Pride and Prejudice to Don Quixote. When Gutenberg cuts a long book into files, the end of a chapter no longer turns into a section of its own under the next chapter's name. Picture placeholders are gone (The Count of Monte Cristo had you type "20009m" and the like more than 400 times), short poems keep their own section, a heading by itself no longer makes a one-line page, and more kinds of contents lists are skipped.
+- Books already on your shelf keep the text they have. To get the better version of one, remove it, quit and reopen Pagewright, and add it again; if its chapters changed, its progress starts over.
+- While a page is paused, the keyboard can't get stuck in the text anymore. Tabbing into it, or clicking it, used to leave Tab and Esc doing nothing.
+- On Linux, the Orca screen reader now reads Settings and the other dialogs, which were silent before, and says when covers, chapters and other groups are a list, and how long it is.
+- What's in the library file and its backups is documented in docs/data-format.md, for anyone who wants to read their own data with another program.
+- Each release is now also tried on Ubuntu 26.04, Fedora 44 and Fedora 45 before it's published.
+
 ## 0.6.28 (2026-12-21)
 
 - Restoring a backup made on another computer no longer brings along library folders this computer doesn't have, which Pagewright then said it couldn't open every time it started. Folders you already used here stay, even on a drive that isn't plugged in.

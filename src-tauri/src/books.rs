@@ -106,6 +106,54 @@ fn insert_chapters(
     Ok(())
 }
 
+/// Whether every page typed since the last reset still starts and ends between words, as pages do.
+/// In a book whose chapters are split another way now, those places fall anywhere.
+fn pages_fit(
+    connection: &Connection,
+    id: i64,
+    chapters: &[NewChapter],
+) -> Result<bool, StorageError> {
+    let mut statement = connection.prepare(
+        "SELECT p.chapter, p.start, p.end FROM pages_typed p JOIN books b ON b.id = p.book_id
+         WHERE b.id = ?1 AND p.finished_at > b.progress_reset_at ORDER BY p.chapter",
+    )?;
+    let pages = statement
+        .query_map([id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+        .collect::<Result<Vec<(i64, i64, i64)>, _>>()?;
+    let mut current: Option<(i64, Vec<u16>)> = None;
+    for (position, start, end) in pages {
+        if current.as_ref().map(|(loaded, _)| *loaded) != Some(position) {
+            let Some(chapter) = usize::try_from(position)
+                .ok()
+                .and_then(|index| chapters.get(index))
+            else {
+                return Ok(false);
+            };
+            // Places in the text are counted the way the interface counts them: in UTF-16.
+            current = Some((position, chapter.text.encode_utf16().collect()));
+        }
+        let text = current.as_ref().map_or(&[][..], |(_, text)| text);
+        let (Ok(start), Ok(end)) = (usize::try_from(start), usize::try_from(end)) else {
+            return Ok(false);
+        };
+        let gap = |at: usize| {
+            text.get(at).map_or(true, |unit| {
+                char::from_u32(u32::from(*unit)).is_some_and(char::is_whitespace)
+            })
+        };
+        let whole = start < end
+            && end <= text.len()
+            && (start == 0 || gap(start - 1))
+            && !gap(start)
+            && !gap(end - 1)
+            && gap(end);
+        if !whole {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// Clears what removed books still hold: their text, cover, description and half-typed pages.
 /// Runs at launch, when Undo is no longer offered. The row stays, with title, author and hash,
 /// so the pages typed from it still count in stats and its id is never handed to another book.
@@ -148,7 +196,8 @@ impl Store {
                 params![id, book.source_path, book.source_url],
             )?;
             // A book removed in an earlier session had its text cleared: this copy brings it
-            // back, and its typing history (kept by id) lines up again because the file is the same.
+            // back, and its typing history (kept by id) lines up again because the file is the
+            // same. Unless this version splits it into other chapters: then the book starts over.
             let cleared: bool = transaction.query_row(
                 "SELECT NOT EXISTS (SELECT 1 FROM chapters WHERE book_id = ?1)",
                 [id],
@@ -160,6 +209,13 @@ impl Store {
                     params![id, book.description, book.cover, book.cover_type],
                 )?;
                 insert_chapters(&transaction, id, &book.chapters)?;
+                if !pages_fit(&transaction, id, &book.chapters)? {
+                    transaction.execute(
+                        "UPDATE books SET progress_reset_at = ?2, progress = 0, resume_chapter = 0,
+                            resume_offset = 0 WHERE id = ?1",
+                        params![id, now],
+                    )?;
+                }
             }
             transaction.commit()?;
             return Ok(Added { id, existing: true });
@@ -461,6 +517,61 @@ mod tests {
         assert_eq!(loaded.chapters.len(), 2);
         assert_eq!(store.book_cover(1).unwrap(), Some(vec![1, 2, 3]));
         assert_eq!(count("SELECT COUNT(*) FROM pages_typed"), 1);
+    }
+
+    #[test]
+    fn a_book_added_again_with_other_chapters_starts_over() {
+        // Offsets are in UTF-16, where 𝒜 takes two places.
+        let typed = |chapters: Vec<NewChapter>| {
+            let store = Store::in_memory();
+            let mut first = book("h1", None);
+            first.chapters[1].text = "𝒜lice was beginning\n\nto get tired".into();
+            store.add_book(&first, 100).unwrap();
+            store
+                .connection()
+                .unwrap()
+                .execute_batch(
+                    "INSERT INTO pages_typed (book_id, chapter, start, end, finished_at, active_ms,
+                        characters, correct, keystrokes, mistakes, wpm, raw_wpm, accuracy)
+                     VALUES (1, 1, 0, 20, 120, 1000, 9, 9, 9, 0, 50, 50, 1),
+                        (1, 1, 22, 34, 130, 1000, 9, 9, 9, 0, 50, 50, 1);
+                     UPDATE books SET progress = 1, resume_chapter = 1, resume_offset = 22;",
+                )
+                .unwrap();
+            store.set_book_removed(1, Some(150)).unwrap();
+            assert!(clear_removed(&mut store.connection().unwrap()).unwrap());
+            store.add_book(&NewBook { chapters, ..first }, 200).unwrap();
+            let connection = store.connection().unwrap();
+            connection
+                .query_row(
+                    "SELECT progress, resume_offset, progress_reset_at FROM books",
+                    [],
+                    |row| Ok((row.get::<_, f64>(0)?, row.get(1)?, row.get(2)?)),
+                )
+                .unwrap()
+        };
+        let chapter = |text: &str| NewChapter {
+            title: "One".into(),
+            skipped: false,
+            text: text.into(),
+        };
+        let same = "𝒜lice was beginning\n\nto get tired";
+        let kept: (f64, i64, i64) = (1.0, 22, 0);
+        let over: (f64, i64, i64) = (0.0, 0, 200);
+        assert_eq!(typed(vec![chapter("I."), chapter(same)]), kept);
+        // The chapter moved, its text changed, or it's gone.
+        assert_eq!(
+            typed(vec![
+                chapter(same),
+                chapter("Down the rabbit-hole, all alone.")
+            ]),
+            over
+        );
+        assert_eq!(
+            typed(vec![chapter("I."), chapter(&format!("One. {same}"))]),
+            over
+        );
+        assert_eq!(typed(vec![chapter(same)]), over);
     }
 
     #[test]

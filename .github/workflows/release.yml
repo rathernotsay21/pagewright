@@ -112,7 +112,8 @@ jobs:
           path: screens
           if-no-files-found: ignore
 
-  # Installs each Linux package on clean Debian and Fedora and checks the app opens.
+  # Installs each Linux package on clean Debian, Ubuntu and Fedora and checks the app opens: the
+  # oldest versions the release notes name, and the current ones.
   install-check:
     needs: linux
     runs-on: ubuntu-latest
@@ -124,8 +125,10 @@ jobs:
           - { image: 'debian:12', kind: deb }
           - { image: 'debian:13', kind: deb }
           - { image: 'ubuntu:24.04', kind: deb }
+          - { image: 'ubuntu:26.04', kind: deb }
           - { image: 'fedora:41', kind: rpm }
-          - { image: 'fedora:43', kind: rpm }
+          - { image: 'fedora:44', kind: rpm }
+          - { image: 'fedora:45', kind: rpm }
     container: ${{ matrix.image }}
     steps:
       - uses: actions/checkout@v7

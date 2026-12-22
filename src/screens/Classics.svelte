@@ -126,7 +126,7 @@
 {#snippet starterShelf(title: string, list: readonly Starter[])}
   <section class="group" aria-label={title}>
     <h3>{title}</h3>
-    <ul class="grid">
+    <ul class="grid" role="list">
       {#each list as starter (starter.file)}
         <li class="card">
           <span class="cover">
@@ -219,7 +219,7 @@
         <p class="note">No free books match “{browse.shown?.text}”.</p>
       {/if}
       {#if browse.books.length > 0}
-        <ul class="grid">
+        <ul class="grid" role="list">
           {#each browse.books as book (book.id)}
             <li
               class="card"

@@ -62,7 +62,7 @@ export function cleanBook(book: Book): Book {
 
 /** Lines Project Gutenberg adds to the books themselves. */
 const gutenbergLine =
-  /^new original cover art included with this e-?book is granted to the public domain\.?$/i;
+  /^(new original cover art included with this e-?book is granted to the public domain\.?|language: [a-z]+)$/i;
 
 /** A transcriber's notes at the end of a chapter, added by whoever made the ebook. */
 const transcriberHeading = /^transcriber[’']?s notes?:?$/i;
@@ -77,35 +77,72 @@ function withoutGutenbergNotes(chapter: Chapter): Chapter {
 
 /** "Chapter 4", "IV.", "Letter 2", "FEDERALIST No. 10": a heading, not a title page. */
 const numbered =
-  /^(?:(?:chapter|book|part|section|letter|stave|act|scene)\s+)?(?:[ivxlc]+|\d+)\b[.:]?(?:\s|$)|\bno\.\s*\d+/i;
+  /^(?:(?:chapter|book|part|sect(?:ion|\.)|letter|stave|act|scene)\s+)?(?:[ivxlc]+|\d+)\b[.:]?(?:\s|$)|\bno\.\s*\d+/i;
 
 /** A chapter long enough to be a real one, not a heading on a page of its own. */
 const real = 1000;
 const lengthOf = (chapter: Chapter) =>
   chapter.paragraphs.reduce((sum, paragraph) => sum + paragraph.length, 0);
+/** Letters and digits only, to compare a heading with a title. */
+const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const headingAlone = (chapter: Chapter) =>
+  plain(chapter.paragraphs.join('')) === plain(chapter.title);
+const ending = /^(the end|end|finis|fin|ende)\W*$/i;
+
+/** A list of the book's own chapters near its start, under a name `matterTitle` doesn't know. */
+function listsChapters(chapter: Chapter, titles: readonly string[]): boolean {
+  const lines = chapter.paragraphs.flatMap((paragraph) => paragraph.split('\n')).map(plain);
+  // The list can leave out the number: "Of the first sally" for "Chapter II. Of the first sally".
+  const listed = lines.filter((line) =>
+    titles.some((title) => title === line || (line.length >= 8 && title.endsWith(line))),
+  );
+  return lines.length >= 5 && listed.length > lines.length / 2;
+}
 
 /**
  * Ebooks often put a title page, or a part's name, in a file of its own, which would make a page
  * with one line to type. Title pages before the first real chapter are skipped; a heading on its
  * own later on is typed as the start of the chapter after it.
  */
-function tidyChapters(chapters: readonly Chapter[], bookTitle: string): Chapter[] {
+function tidyChapters(found: readonly Chapter[], bookTitle: string): Chapter[] {
+  const titles = found.map((chapter) => plain(chapter.title));
+  const chapters = found.map((chapter, index) =>
+    index < 10 && !chapter.skipped && listsChapters(chapter, titles)
+      ? { ...chapter, skipped: true }
+      : chapter,
+  );
   const firstReal = chapters.findIndex((chapter) => !chapter.skipped && lengthOf(chapter) >= real);
-  if (firstReal < 0) return [...chapters];
+  if (firstReal < 0) return chapters;
   const tidy = [...chapters];
   for (let index = tidy.length - 2; index >= 0; index -= 1) {
     const stub = tidy[index];
-    const next = tidy[index + 1];
+    let after = index + 1;
+    // In a collected works, a play's name can be followed by its own table of contents.
+    while (stub && headingAlone(stub) && tidy[after]?.skipped) after += 1;
+    const next = tidy[after];
     if (!stub || !next || stub.skipped || next.skipped) continue;
-    if (lengthOf(stub) >= 200 || lengthOf(next) < real) continue;
+    const before = tidy[index - 1];
+    if (before && !before.skipped && index > firstReal && ending.test(stub.paragraphs.join(''))) {
+      tidy.splice(index - 1, 2, {
+        ...before,
+        paragraphs: [...before.paragraphs, ...stub.paragraphs],
+      });
+      continue;
+    }
+    const division = /^(part|book|volume)\b/i.test(stub.title);
+    // "Section II" and its name on a line below; not a short poem, which is a section of its own.
+    const headingOnly =
+      headingAlone(stub) ||
+      (lengthOf(stub) < 200 && (division || (lengthOf(next) >= real && numbered.test(stub.title))));
+    if (!headingOnly) continue;
     // Before the first real chapter, only a numbered heading joins; anything else is a title page.
     if (index < firstReal && !numbered.test(stub.title)) continue;
-    const division = /^(part|book|volume)\b/i.test(stub.title);
-    tidy.splice(index, 2, {
+    tidy[after] = {
       ...next,
       title: division ? next.title : stub.title,
       paragraphs: [...stub.paragraphs, ...next.paragraphs],
-    });
+    };
+    tidy.splice(index, 1);
   }
   const start = tidy.findIndex((chapter) => !chapter.skipped && lengthOf(chapter) >= real);
   const titled = tidy.map((chapter, index) =>
@@ -113,9 +150,9 @@ function tidyChapters(chapters: readonly Chapter[], bookTitle: string): Chapter[
       ? { ...chapter, skipped: true }
       : chapter,
   );
-  // A short story in one unnamed section is named after the book.
+  // A short story in one unnamed section, or a book with no chapter list, is named after the book.
   const typed = titled.filter((chapter) => !chapter.skipped);
-  return typed.length === 1 && /^Section \d+$/.test(typed[0]?.title ?? '')
+  return typed.length === 1 && /^(Section \d+|Front matter)$/.test(typed[0]?.title ?? '')
     ? titled.map((chapter) => (chapter.skipped ? chapter : { ...chapter, title: bookTitle }))
     : titled;
 }
@@ -127,7 +164,7 @@ function gutenbergNote(chapter: Chapter): boolean {
 }
 
 const matterTitle =
-  /^(cover|title ?page|half ?title|copyright|contents|table of contents|toc|colophon|imprint|license|licen[cs]e|index|dedication|also by|about the (author|publisher)|the full project gutenberg license|uncopyright|endnotes|notes|footnotes|transcriber[’']?s notes?|(list of )?illustrations)\b/i;
+  /^(cover|title ?page|half ?title|copyright|(detailed )?contents|table of contents|table des mati[eè]res|inhalt(sverzeichnis)?(?=\W*$)|[ií]ndice|inhoud|toc|colophon|imprint|license|licen[cs]e|index|dedication|also by|about the (author|publisher)|the full project gutenberg license|uncopyright|endnotes|notes|footnotes|transcriber[’']?s notes?|(list of )?illustrations)\b/i;
 
 /** Likely front or back matter, skipped by default. */
 export function looksLikeMatter(title: string): boolean {
