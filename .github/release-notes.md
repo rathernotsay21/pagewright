@@ -40,7 +40,7 @@ The Windows setup program isn't signed yet. Pagewright is applying to SignPath F
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
-- Committers and reviewers: [rathernotsay21](https://github.com/rathernotsay21)
+- Committers and reviewers: [rathernotsay21](https://github.com/rathernotsay21), [jentran-trs](https://github.com/jentran-trs)
 - Approvers: [rathernotsay21](https://github.com/rathernotsay21)
 
 This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. [The full policy](https://github.com/OWNER_REPO#code-signing-policy) says when Pagewright goes online.

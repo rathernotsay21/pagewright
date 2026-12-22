@@ -192,7 +192,7 @@ The Windows setup program isn't signed yet. Pagewright is applying to SignPath F
 
 Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
-- Committers and reviewers: [rathernotsay21](https://github.com/rathernotsay21)
+- Committers and reviewers: [rathernotsay21](https://github.com/rathernotsay21), [jentran-trs](https://github.com/jentran-trs)
 - Approvers: [rathernotsay21](https://github.com/rathernotsay21)
 
 Only setup programs that this repository's [Release workflow](.github/workflows/release.yml) builds from a tagged version will be signed, and an approver approves each one by hand.
