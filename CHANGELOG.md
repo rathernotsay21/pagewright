@@ -2,6 +2,11 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.35 (2026-12-22)
+
+- Pagewright is packaged for the Microsoft Store, where it's called Pagewright Typing because the short name was taken. The Store signs that copy, so Windows doesn't warn about it, and keeps it up to date, so it has no update check of its own. It keeps a library of its own: the README says how to bring yours over.
+- What Pagewright keeps, and when it goes online, is written down in PRIVACY.md.
+
 ## 0.6.34 (2026-12-22)
 
 - A book's page stays inside the window when a chapter has a very long name, as in A Room with a View and A Christmas Carol. The name is cut short with an ellipsis; it used to push the page counts and the Skip buttons off the right edge.

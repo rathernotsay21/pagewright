@@ -44,9 +44,9 @@ pub fn from_store() -> bool {
 
 /// Where the library is kept.
 ///
-/// The Microsoft Store's copy uses its package's own folder. In the usual one, Windows would let a
-/// packaged app change files the setup program's copy left there but quietly put new ones
-/// elsewhere, which would part the library from SQLite's journal beside it.
+/// The Microsoft Store's copy uses its package's own folder. In the usual one, Windows lets a
+/// packaged app change files the setup program's copy left there but can quietly put new ones
+/// elsewhere, which could part the library from SQLite's journal beside it.
 pub fn data_folder(app: &AppHandle) -> tauri::Result<PathBuf> {
     #[cfg(windows)]
     if in_package() {

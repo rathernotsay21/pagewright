@@ -73,7 +73,7 @@ export interface MemoryPlatformOptions {
   readonly web?: 'online' | 'offline';
   /** A newer version for the update check to find. */
   readonly update?: string;
-  /** The Snap Store's copy, which leaves updates to the store. */
+  /** A store's copy (Snap Store or Microsoft Store), which leaves updates to the store. */
   readonly store?: boolean;
   /** Books already on the shelf, in the order they were added. */
   readonly books?: readonly NewBook[];
@@ -637,8 +637,8 @@ export function memoryOptionsFromLocation(
     ...(practice ? { practice } : {}),
     ...(offline ? { web: 'offline' as const } : {}),
     ...(update !== null ? { update } : {}),
-    // ?store=snap shows the app as the Snap Store's copy.
-    ...(params.get('store') === 'snap' ? { store: true } : {}),
+    // ?store=snap or ?store=microsoft shows the app as a store's copy.
+    ...(['snap', 'microsoft'].includes(params.get('store') ?? '') ? { store: true } : {}),
     ...(shelf > 0 ? { books: demoShelf(shelf) } : {}),
   };
 }
