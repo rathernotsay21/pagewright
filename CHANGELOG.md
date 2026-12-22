@@ -2,6 +2,10 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.37 (2026-12-22)
+
+- The note on Free classics is clearer for readers outside the US: some books may still be under copyright there, so check the laws where you live before downloading one, not only before sharing it.
+
 ## 0.6.36 (2026-12-22)
 
 - Five titles no longer come with Pagewright, because they are, or may be, still under copyright in countries outside the US: _A Room with a View_, _The Art of War_, _Peter Pan_, _Grimms' Fairy Tales_ and Einstein's _Relativity_. If you already added one, it stays in your library with its progress.

@@ -32,6 +32,7 @@ test('shows the starter shelf', async ({ page }) => {
       ),
     )
     .toBe(true);
+  await expect(page.getByText(/check the laws where you live before downloading/)).toBeVisible();
   await page.screenshot({ path: shot('classics.png') });
 });
 

@@ -295,8 +295,8 @@
   {/if}
 
   <p class="credit">
-    Free books from Project Gutenberg, in the public domain in the United States. Check the laws
-    where you live before sharing them.
+    Books from Project Gutenberg are free in the United States. Some books may still be under
+    copyright elsewhere, so check the laws where you live before downloading.
   </p>
 </div>
 
