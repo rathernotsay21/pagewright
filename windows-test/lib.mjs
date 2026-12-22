@@ -83,8 +83,12 @@ export const front = async () => key(`front ${ps('(Get-Process pagewright).MainW
 export async function openBook(page, name, text) {
   const path = join(books, `${name}.txt`);
   writeFileSync(path, `${text}\r\n\r\n${text}\r\n`);
-  spawn(exe, [path], { detached: true, stdio: 'ignore' }).unref();
-  await page.getByRole('heading', { name }).first().waitFor({ timeout: 20000 });
+  const second = spawn(exe, [path], { detached: true, stdio: 'ignore' });
+  second.unref();
+  await page.getByRole('heading', { name }).first().waitFor({ timeout: 12000 }).catch(async (error) => {
+    const left = await invoke(page, 'opened_files_take').catch(String);
+    throw new Error(`not opened: second copy exit ${second.exitCode}, copies ${ps('@(Get-Process pagewright).Count')}, waiting ${JSON.stringify(left)}, page ${(await page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300)} ${String(error).slice(0, 60)}`);
+  });
   await page.getByRole('button', { name: /^(Continue|Start typing)/ }).first().click();
   await page.getByRole('textbox', { name: 'Type the page' }).waitFor();
   await front();

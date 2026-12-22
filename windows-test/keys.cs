@@ -12,6 +12,8 @@ static class Keys {
   [DllImport("user32")] static extern uint MapVirtualKey(uint c, uint t);
   [DllImport("user32")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32")] static extern bool AttachThreadInput(uint a, uint b, bool on);
+  [DllImport("kernel32")] static extern uint GetCurrentThreadId();
   [DllImport("user32")] static extern bool ShowWindow(IntPtr h, int c);
   [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32")] static extern IntPtr GetKeyboardLayout(uint t);
@@ -96,7 +98,8 @@ static class Keys {
       }
     else if (c == "front") {
       var h = new IntPtr(long.Parse(a));
-      Send(K(0x12, false)); ShowWindow(h, 9); SetForegroundWindow(h); Send(K(0x12, true));
+      uint pid; uint them = GetWindowThreadProcessId(GetForegroundWindow(), out pid), me = GetCurrentThreadId();
+      AttachThreadInput(me, them, true); ShowWindow(h, 5); SetForegroundWindow(h); AttachThreadInput(me, them, false);
       Thread.Sleep(300);
       return (GetForegroundWindow() == h).ToString();
     } else if (c == "window") {

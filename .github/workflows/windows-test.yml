@@ -50,19 +50,20 @@ jobs:
         shell: powershell
         timeout-minutes: 15
         run: |
-          foreach ($l in 'zh-CN','ja-JP','ko-KR','vi-VN') { try { Add-WindowsCapability -Online -Name "Language.Basic~~~$l~0.0.1.0" -ErrorAction Stop | Out-String } catch { "$l $_" } }
           $list = New-WinUserLanguageList en-US; foreach ($l in 'vi-VN','zh-CN','ja-JP','ko-KR') { $list.Add($l) }; Set-WinUserLanguageList $list -Force
-          Get-WinUserLanguageList | Select-Object LanguageTag, InputMethodTips | Out-String
+          Get-WinUserLanguageList | ForEach-Object { "$($_.LanguageTag) $($_.InputMethodTips)" }
           Get-Process ctfmon, TextInputHost -ErrorAction SilentlyContinue | Out-String
           Invoke-WebRequest https://www.unikey.org/assets/release/unikey46RC2-230919-win64.zip -OutFile unikey.zip -UseBasicParsing; Expand-Archive unikey.zip unikey
           Get-ChildItem unikey -Recurse -Filter *.exe | Get-AuthenticodeSignature | Out-String
       - shell: powershell
-        timeout-minutes: 12
+        timeout-minutes: 25
         run: |
           Start-Process (Get-Item setup/*-setup.exe).FullName -ArgumentList /S -Wait
           npm install --prefix windows-test --no-save playwright-core
           $env:UNIKEY = (Get-ChildItem unikey -Recurse -Filter UniKeyNT.exe | Select-Object -First 1).FullName
           node windows-test/ime.mjs
+          Get-Process pagewright, UniKeyNT -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 3
+          node windows-test/narrator.mjs
       - if: always()
         shell: pwsh
         run: windows-test/print-screens.ps1

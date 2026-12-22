@@ -10,6 +10,12 @@ shot('start');
 await front();
 console.log('TIPS', (await key('tips')).split(' | ').join('\n     '));
 
+await step('Open With while running', async () => { await openBook(page, 'Plain', 'Cat.'); await leave(page); });
+await step('Open With after a tap of Alt', async () => {
+  await front(); await key('press alt'); await wait(500); shot('after-alt');
+  await openBook(page, 'Alt', 'Cat.'); await leave(page);
+});
+
 const tips = {
   telex: '042a {c2cb2cf0-af47-413e-9780-8bc3a3c16068} {5fb02ec5-0a77-4684-b4fa-def8a2195628}',
   pinyin: '0804 {81d4e9c9-1d3b-41bc-9e6c-4b40bf79e35e} {fa550b04-5ad7-411f-a5ac-ca038ec515d7}',
