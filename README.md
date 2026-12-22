@@ -66,6 +66,22 @@ macOS 13 or later, Apple silicon or Intel.
 
 You only do steps 3 and 4 once.
 
+#### If the icon shows in the Dock but no window opens
+
+macOS can lose your approval after **Open Anyway**. We've seen it happen after clicking **Use Password**. Pagewright then waits behind a check that never finishes, and reinstalling it the same way doesn't help.
+
+The steps below make macOS skip its check for the file you downloaded. Only do this with a `.dmg` from the [releases page](https://github.com/rathernotsay21/pagewright/releases).
+
+1. Quit Pagewright and eject the Pagewright disk in Finder.
+2. Open **Terminal** and run this on the download, not on the app in Applications:
+
+   ```sh
+   xattr -d com.apple.quarantine ~/Downloads/Pagewright_*.dmg
+   ```
+
+3. Open the `.dmg` again, drag Pagewright to Applications and choose **Replace**.
+4. Restart your Mac, then open Pagewright.
+
 ### Debian, Ubuntu and Pop!\_OS
 
 64-bit Intel or AMD. Debian 12, Ubuntu 22.04, Pop!\_OS 22.04 or later.
