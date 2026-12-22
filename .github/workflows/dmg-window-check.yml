@@ -1,0 +1,75 @@
+# Test only: builds the installer window around the released app and prints pictures of it.
+name: DMG window check
+on:
+  push:
+    branches: ['claude/project-thread-n24cgy']
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: npm ci
+      - run: npx tauri signer generate --ci -w "$RUNNER_TEMP/k" -p test >/dev/null
+      # Ad-hoc signed (signingIdentity "-" in tauri.conf.json) until the Apple Developer account exists.
+      # The update file is the app as a .tar.gz, with a .sig beside it.
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ runner.temp }}/k
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: test
+        with:
+          args: --target universal-apple-darwin --bundles app --config src-tauri/tauri.updater.conf.json
+      # Not Tauri's own DMG, whose window comes out plain here: see src-tauri/dmg/settings.py.
+      - name: Make the installer
+        run: |
+          version=$(node -p "require('./package.json').version")
+          bundle=src-tauri/target/universal-apple-darwin/release/bundle
+          scripts/mac-dmg.sh "$bundle/macos/Pagewright.app" "$bundle/dmg/Pagewright_${version}_universal.dmg"
+      - name: Name the update file after its version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          mkdir update
+          cd src-tauri/target/universal-apple-darwin/release/bundle/macos
+          cp Pagewright.app.tar.gz "$GITHUB_WORKSPACE/update/Pagewright_${version}_universal.app.tar.gz"
+          cp Pagewright.app.tar.gz.sig "$GITHUB_WORKSPACE/update/Pagewright_${version}_universal.app.tar.gz.sig"
+      - run: ls -l update src-tauri/target/universal-apple-darwin/release/bundle/*
+      # In this job rather than its own, because Mac runners are slow to come by.
+      - name: Check the app opens
+        run: scripts/mac-open-check.sh src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg macos
+      - name: Pictures
+        run: |
+          cat > w.swift <<'S'
+          import CoreGraphics
+          let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+          for w in all where w["kCGWindowLayer"] as? Int == 0 { print(w["kCGWindowOwnerName"] ?? "", w["kCGWindowNumber"] ?? "", w["kCGWindowBounds"] ?? "") }
+          S
+          shot() {
+            open src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg; sleep 12
+            swift w.swift
+            screencapture -x "$1.png"
+            sips -g pixelWidth -g pixelHeight "$1.png"
+            sips -s format jpeg -s formatOptions 70 "$1.png" --out "$1.jpg" >/dev/null
+            echo "BEGIN $1"; base64 -b 1000 -i "$1.jpg"; echo "END $1"
+            ls -laO /Volumes/Pagewright
+            hdiutil detach /Volumes/Pagewright
+          }
+          shot light
+          cat > dark.swift <<'S'
+          import Foundation
+          let sky = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_NOW)
+          typealias Set = @convention(c) (Bool) -> Void
+          unsafeBitCast(dlsym(sky, "SLSSetAppearanceThemeLegacy"), to: Set.self)(true)
+          S
+          swift dark.swift; sleep 5; defaults read -g AppleInterfaceStyle || true
+          shot dark
