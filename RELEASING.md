@@ -6,6 +6,8 @@
 
 The Release workflow (`.github/workflows/release.yml`) then builds the universal Mac DMG (`scripts/mac-dmg.sh`, with the window laid out in `src-tauri/dmg`), the `.deb`, the `.rpm` and the Windows setup program, opens the Mac app (`scripts/mac-open-check.sh`), installs, opens and uninstalls the Windows one (`scripts/windows-open-check.ps1`), installs and opens the Linux packages on Debian, Ubuntu and Fedora (`scripts/install-check.sh`), and publishes the release with `.github/release-notes.md`.
 
+The Mac app is built on an Intel Mac, because GitHub often has no Apple silicon one free. `macos-open-check` opens it on Apple silicon too, but publishing doesn't wait for that, so check its result after each release. If it was cancelled because no Mac was free, re-run it.
+
 Running the workflow by hand only builds the installers, as workflow artifacts; it publishes nothing.
 
 ## Updates
