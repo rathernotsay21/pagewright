@@ -18,13 +18,13 @@ test('shows the starter shelf', async ({ page }) => {
   await openClassics(page);
   await expect(
     starter(page).getByRole('region', { name: 'Books' }).getByRole('listitem'),
-  ).toHaveCount(30);
+  ).toHaveCount(26);
   await expect(
     starter(page).getByRole('region', { name: 'Papers' }).getByRole('listitem'),
-  ).toHaveCount(5);
-  // Cover art for 29 books and Relativity; the rest get generated covers.
+  ).toHaveCount(4);
+  // Cover art for 20 books; the rest get generated covers.
   const art = starter(page).locator('.cover img');
-  await expect(art).toHaveCount(30);
+  await expect(art).toHaveCount(20);
   await expect
     .poll(() =>
       art.evaluateAll((images) =>
@@ -40,7 +40,7 @@ test('adds a starter book with its proper title, then opens it', async ({ page }
   await page.getByRole('button', { name: 'Add Meditations' }).click();
   await page.getByRole('button', { name: 'Open Meditations' }).click({ timeout: 20_000 });
   await expect(page.getByRole('heading', { name: 'Meditations' })).toBeVisible();
-  await expect(page.getByText('Marcus Aurelius', { exact: true })).toBeVisible();
+  await expect(page.getByRole('paragraph').filter({ hasText: /^Marcus Aurelius$/ })).toBeVisible();
   await page.getByRole('button', { name: 'Book info' }).click();
   const info = page.getByRole('dialog', { name: 'Book info' });
   await expect(info).toContainText('Project Gutenberg ebook #2680');

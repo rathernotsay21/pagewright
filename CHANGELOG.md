@@ -2,6 +2,11 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.36 (2026-12-22)
+
+- Five titles no longer come with Pagewright, because they are, or may be, still under copyright in countries outside the US: _A Room with a View_, _The Art of War_, _Peter Pan_, _Grimms' Fairy Tales_ and Einstein's _Relativity_. If you already added one, it stays in your library with its progress.
+- _The Great Gatsby_, _The Picture of Dorian Gray_, _The Enchanted April_, _The Blue Castle_ and _Meditations_ now come with Pagewright's own covers, because the artwork on the old ones may be protected too. The starter shelf has 26 books and four papers.
+
 ## 0.6.35 (2026-12-22)
 
 - Pagewright is packaged for the Microsoft Store, where it's called Pagewright Typing because the short name was taken. The Store signs that copy, so Windows doesn't warn about it, and keeps it up to date, so it has no update check of its own. It keeps a library of its own: the README says how to bring yours over.

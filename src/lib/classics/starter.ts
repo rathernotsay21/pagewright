@@ -21,7 +21,10 @@ export interface Starter {
 
 const gutenberg = (id: number) => `https://www.gutenberg.org/ebooks/${String(id)}`;
 
-/** A Gutenberg book; `art` is false where its EPUB's cover is only Gutenberg's placeholder. */
+/**
+ * A Gutenberg book; `art` is false where its EPUB's cover is only Gutenberg's placeholder, or was
+ * taken out because the artwork may still be under copyright outside the US.
+ */
 const book = (file: string, title: string, author: string, id: number, art = true): Starter => ({
   file: `${file}.epub`,
   title,
@@ -39,9 +42,13 @@ export const welcomeBook = book(
   11,
 );
 
+/**
+ * Pagewright ships to every country, and Gutenberg clears its books for the US only. So a title is
+ * here only if its author, translator and any named artist died more than 70 years ago, the term in
+ * most countries. Check that before adding one: ARCHITECTURE.md has the rule and its exceptions.
+ */
 export const starters: readonly Starter[] = [
   welcomeBook,
-  book('peter-pan', 'Peter Pan', 'J. M. Barrie', 16),
   book('a-christmas-carol', 'A Christmas Carol', 'Charles Dickens', 46),
   book('sherlock-holmes', 'The Adventures of Sherlock Holmes', 'Arthur Conan Doyle', 1661),
   book(
@@ -51,13 +58,13 @@ export const starters: readonly Starter[] = [
     43,
   ),
   book('call-of-the-wild', 'The Call of the Wild', 'Jack London', 215),
-  book('the-great-gatsby', 'The Great Gatsby', 'F. Scott Fitzgerald', 64317),
+  book('the-great-gatsby', 'The Great Gatsby', 'F. Scott Fitzgerald', 64317, false),
   book('anne-of-green-gables', 'Anne of Green Gables', 'L. M. Montgomery', 45),
   book('pride-and-prejudice', 'Pride and Prejudice', 'Jane Austen', 1342),
   book('emma', 'Emma', 'Jane Austen', 158),
   book('frankenstein', 'Frankenstein', 'Mary Shelley', 84),
   book('dracula', 'Dracula', 'Bram Stoker', 345),
-  book('the-picture-of-dorian-gray', 'The Picture of Dorian Gray', 'Oscar Wilde', 174),
+  book('the-picture-of-dorian-gray', 'The Picture of Dorian Gray', 'Oscar Wilde', 174, false),
   book('romeo-and-juliet', 'Romeo and Juliet', 'William Shakespeare', 1513),
   book('little-women', 'Little Women', 'Louisa May Alcott', 37106),
   book('tom-sawyer', 'The Adventures of Tom Sawyer', 'Mark Twain', 74),
@@ -66,15 +73,12 @@ export const starters: readonly Starter[] = [
   book('the-secret-garden', 'The Secret Garden', 'Frances Hodgson Burnett', 113),
   book('the-time-machine', 'The Time Machine', 'H. G. Wells', 35),
   book('the-war-of-the-worlds', 'The War of the Worlds', 'H. G. Wells', 36),
-  book('a-room-with-a-view', 'A Room with a View', 'E. M. Forster', 2641),
-  book('the-enchanted-april', 'The Enchanted April', 'Elizabeth von Arnim', 16389),
-  book('the-blue-castle', 'The Blue Castle', 'L. M. Montgomery', 67979),
+  book('the-enchanted-april', 'The Enchanted April', 'Elizabeth von Arnim', 16389, false),
+  book('the-blue-castle', 'The Blue Castle', 'L. M. Montgomery', 67979, false),
   book('the-yellow-wallpaper', 'The Yellow Wallpaper', 'Charlotte Perkins Gilman', 1952),
   book('the-gift-of-the-magi', 'The Gift of the Magi', 'O. Henry', 7256, false),
-  book('grimms-fairy-tales', 'Grimms’ Fairy Tales', 'Jacob and Wilhelm Grimm', 2591),
-  book('meditations', 'Meditations', 'Marcus Aurelius', 2680),
+  book('meditations', 'Meditations', 'Marcus Aurelius', 2680, false),
   book('the-prince', 'The Prince', 'Niccolò Machiavelli', 1232),
-  book('the-art-of-war', 'The Art of War', 'Sun Tzu', 132),
   {
     file: 'bitcoin.pdf',
     title: 'Bitcoin: A Peer-to-Peer Electronic Cash System',
@@ -95,14 +99,6 @@ export const starters: readonly Starter[] = [
     author: 'Charles Darwin and Alfred Russel Wallace',
     kind: 'paper',
     sourceUrl: gutenberg(20750),
-  },
-  {
-    file: 'relativity.epub',
-    title: 'Relativity: The Special and General Theory',
-    author: 'Albert Einstein',
-    kind: 'paper',
-    sourceUrl: gutenberg(30155),
-    cover: 'relativity-cover.jpg',
   },
   {
     file: 'the-federalist-papers.epub',

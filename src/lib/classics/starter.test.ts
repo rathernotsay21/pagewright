@@ -12,7 +12,8 @@ describe('starter shelf', () => {
       starter.cover ? [starter.file, starter.cover] : [starter.file],
     );
     expect(listed.sort()).toEqual(files);
-    expect(starters.filter((starter) => starter.kind === 'book')).toHaveLength(30);
+    expect(starters.filter((starter) => starter.kind === 'book')).toHaveLength(26);
+    expect(starters.filter((starter) => starter.kind === 'paper')).toHaveLength(4);
   });
 
   it('names files so the app will open them', () => {
@@ -22,9 +23,22 @@ describe('starter shelf', () => {
     }
   });
 
-  it('gives every book but one placeholder its cover art', () => {
+  it('gives every book its cover art, but for a placeholder and art that isn’t cleared', () => {
     const plain = starters.filter((starter) => starter.kind === 'book' && !starter.cover);
-    expect(plain.map((starter) => starter.file)).toEqual(['the-gift-of-the-magi.epub']);
+    const names = plain.map((starter) => starter.file).sort();
+    expect(names).toEqual([
+      'meditations.epub',
+      'the-blue-castle.epub',
+      'the-enchanted-april.epub',
+      'the-gift-of-the-magi.epub',
+      'the-great-gatsby.epub',
+      'the-picture-of-dorian-gray.epub',
+    ]);
+    // The art is out of the files too, not only off the shelf. A ZIP lists its files' names as is.
+    for (const name of names) {
+      if (name === 'the-gift-of-the-magi.epub') continue;
+      expect(readFileSync(new URL(name, folder)).toString('latin1')).not.toMatch(/\.(jpe?g|png)/i);
+    }
     for (const { cover } of starters) {
       if (!cover) continue;
       const bytes = readFileSync(new URL(cover, folder));
