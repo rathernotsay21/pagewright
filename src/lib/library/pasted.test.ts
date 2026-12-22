@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fingerprint, readBook } from '../import/read-book';
+import { fingerprint } from '../import/fingerprint';
+import { readBook } from '../import/read-book';
 import { createMemoryPlatform } from '../platform/memory';
 import { addFile, type Reader } from './add';
 import { firstWords, PastedText, pastedText } from './pasted.svelte';
@@ -83,6 +84,21 @@ describe('PastedText', () => {
       title: 'Walking',
       author: 'Henry David Thoreau',
     });
+  });
+
+  it('is another book under another name, and the same one under the same name', async () => {
+    const memory = createMemoryPlatform({ os: 'linux', settings: {} });
+    const add = async (title: string) => {
+      const pasted = new PastedText(read);
+      pasted.start(walking);
+      pasted.title = title;
+      const added = await addFile(memory, read, pasted.file());
+      return added.kind;
+    };
+    expect(await add('')).toBe('added');
+    expect(await add('Walking')).toBe('added');
+    expect(await add('Walking')).toBe('existing');
+    expect(await add('')).toBe('existing');
   });
 
   it('counts the pages and words the book will have', async () => {

@@ -42,8 +42,10 @@ test('pasting on the library makes a book of the text', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Walking, Henry David Thoreau' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Adding books' })).toContainText('Added 1 book.');
 
-  // The same text again is the same book, so its page opens.
+  // The same text under the same name is the same book, so its page opens.
   await paste(page, walking);
+  await field(page, 'Title').fill('Walking');
+  await field(page, 'Author').fill('Henry David Thoreau');
   await button(page, 'Add to library').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Walking' })).toBeVisible();
 });

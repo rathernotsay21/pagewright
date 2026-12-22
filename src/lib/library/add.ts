@@ -1,4 +1,5 @@
 import { formatOf, type Book, type Format, type ImportProblem } from '../import/book';
+import { fingerprint } from '../import/fingerprint';
 import type { Imported } from '../import/importer';
 import { chapterText } from '../import/paginate';
 import type { BookFile, FileProblem, Platform } from '../platform/types';
@@ -104,7 +105,11 @@ export async function addFile(
       reason: explain(file.name, result.problem),
     };
   const format = formatOf(file.name) ?? 'txt';
-  const saved = await platform.addBook(toNewBook(result.book, hash, format, file));
+  const { title = '', author = '', named = false } = file.about ?? {};
+  const identity = named
+    ? await fingerprint(new TextEncoder().encode([hash, title, author].join('\n')))
+    : hash;
+  const saved = await platform.addBook(toNewBook(result.book, identity, format, file));
   if (!saved.ok)
     return {
       kind: 'problem',

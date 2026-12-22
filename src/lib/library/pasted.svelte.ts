@@ -88,7 +88,7 @@ export class PastedText {
     return {
       name: this.#name(),
       path: undefined,
-      about: { ...(title && { title }), ...(author && { author }) },
+      about: { ...(title && { title }), ...(author && { author }), named: !!(title || author) },
       read: () => Promise.resolve({ ok: true, value: bytes }),
     };
   }

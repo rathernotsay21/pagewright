@@ -41,6 +41,8 @@ export interface BookFile {
 export interface BookAbout {
   readonly title?: string;
   readonly author?: string;
+  /** The person typed this title or author: the same text under another name is another book. */
+  readonly named?: boolean;
   readonly sourceUrl?: string;
   /** Leave out the file's own cover (a placeholder), so the book gets a generated one. */
   readonly plainCover?: boolean;
