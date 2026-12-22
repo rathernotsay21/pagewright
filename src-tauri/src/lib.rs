@@ -381,7 +381,7 @@ fn paste(window: tauri::WebviewWindow) -> tauri::Result<()> {
         #[cfg(windows)]
         {
             use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
-            use windows_core::w;
+            use windows::core::w;
             // SAFETY: Tauri hands over its live WebView2 controller on the main thread, and both
             // strings are constants.
             unsafe {

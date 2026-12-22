@@ -8,6 +8,7 @@ import { relaunch } from '@tauri-apps/plugin-process';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { isCommand } from '../app/commands';
 import { formatOf } from '../import/book';
+import { luminance } from '../ui/contrast';
 import type {
   Added,
   BookSummary,
@@ -216,6 +217,10 @@ export async function createTauriPlatform(): Promise<Platform> {
       await Promise.allSettled([
         window.setBackgroundColor(color),
         getCurrentWebview().setBackgroundColor(color),
+        // Windows draws a light or dark title bar by the system's setting unless it's told.
+        ...(info.os === 'windows'
+          ? [window.setTheme(luminance(color) < 0.2 ? 'dark' : 'light')]
+          : []),
       ]);
     },
     onFullscreenChange: (handler) =>

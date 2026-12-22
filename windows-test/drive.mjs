@@ -76,15 +76,14 @@ if (mode === 'app') {
     const ms = Date.now() - started;
     const os = await page.evaluate(() => document.documentElement.dataset.os);
     if (os !== 'windows') throw new Error(`os is ${os}`);
-    await page.getByText("Alice's Adventures").first().waitFor();
+    await page.getByText(/Alice.s Adventures/).first().waitFor();
     await wait(2500);
     shot('1-library');
     return `${ms} ms, ${await page.evaluate(() => navigator.userAgent)}`;
   });
   await step('real keys type a page; F5, Ctrl+P and F7 do nothing', async () => {
-    await page.getByRole('button', { name: 'Type a sample page' }).click().catch(async () => {
-      await page.getByRole('button', { name: /Continue|Start typing/ }).first().click();
-    });
+    await page.getByRole('button', { name: /^Alice/ }).first().click();
+    await page.getByRole('button', { name: /^(Continue|Start typing)/ }).first().click();
     await page.getByRole('textbox', { name: 'Type the page' }).waitFor();
     await page.evaluate(() => (window.marker = 'same page'));
     const first = await page.evaluate(() => [...document.querySelectorAll('[data-i]')].slice(0, 40).map((s) => s.textContent).join(''));
@@ -200,7 +199,7 @@ if (mode === 'app') {
     await invoke(page, 'link_open', { url: 'https://www.gutenberg.org/ebooks/11' });
     await until('a browser', () => Number(ps(`@(Get-Process msedge,chrome,firefox -ErrorAction SilentlyContinue).Count`)) > before, 30000);
     await wait(3000); shot('8-link');
-    ps(`Get-Process msedge,chrome,firefox -ErrorAction SilentlyContinue | Stop-Process -Force`);
+    ps(`Get-Process msedge,chrome,firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; exit 0`);
   });
   await step('closing and reopening keeps the library, size and dark mode', async () => {
     await browser.close().catch(() => {});
@@ -208,8 +207,12 @@ if (mode === 'app') {
     await until('quit', () => running() === 0);
     ({ browser, page } = await launch([`${books}\\Sub\\Second Book.txt`]));
     await page.getByText('Second Book').first().waitFor({ timeout: 20000 });
+    await wait(1500); shot('9-dark-book');
+    await page.getByRole('button', { name: /^Start typing/ }).click(); await wait(1500); shot('10-dark-typing');
+    keys('{ESC}'); await wait(500); keys('^1'); await wait(300);
+    await page.keyboard.press('Control+1');
     await page.getByText('Third Book').first().waitFor({ timeout: 5000 });
-    await wait(2000); shot('9-dark');
+    await wait(1500); shot('11-dark-library');
     return page.evaluate(() => document.documentElement.dataset.theme);
   });
   await browser.close().catch(() => {});

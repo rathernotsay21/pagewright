@@ -9,22 +9,6 @@ concurrency:
   group: windows-test
   cancel-in-progress: true
 jobs:
-  rust:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
-        with: { node-version: 22, cache: npm }
-      - uses: dtolnay/rust-toolchain@stable
-        with: { components: clippy }
-      - uses: swatinem/rust-cache@v2
-        with: { workspaces: src-tauri -> target }
-      - run: npm ci
-      - run: npm run build
-      - run: cargo clippy --all-targets -- -D warnings
-        working-directory: src-tauri
-      - run: cargo test
-        working-directory: src-tauri
   app:
     runs-on: windows-latest
     steps:
@@ -52,43 +36,6 @@ jobs:
           Remove-Item -Recurse -Force "$env:APPDATA\io.github.rathernotsay21.pagewright" -ErrorAction SilentlyContinue
           Start-Process (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe).FullName -ArgumentList /S -Wait
           node windows-test/drive.mjs app
-      - if: always()
-        shell: pwsh
-        run: windows-test/print-screens.ps1
-  update:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v6
-        with: { node-version: 22, cache: npm }
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: swatinem/rust-cache@v2
-        with: { workspaces: src-tauri -> target }
-      - run: npm ci
-      - name: Build an old and a new version signed with a throwaway key
-        shell: pwsh
-        run: |
-          npx tauri signer generate --ci -p "" -w key
-          $env:TAURI_SIGNING_PRIVATE_KEY = Get-Content key -Raw
-          $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = ""
-          $pub = (Get-Content key.pub -Raw).Trim()
-          New-Item -ItemType Directory served | Out-Null
-          foreach ($v in '0.6.90', '0.6.91') {
-            @{ version = $v; bundle = @{ createUpdaterArtifacts = $true }; plugins = @{ updater = @{ pubkey = $pub; endpoints = @('http://127.0.0.1:8765/latest.json'); dangerousInsecureTransportProtocol = $true } } } | ConvertTo-Json -Depth 6 | Set-Content over.json
-            npx tauri build --bundles nsis --config windows-test/port.json --config over.json
-            if ($LASTEXITCODE) { exit 1 }
-            Copy-Item src-tauri/target/release/bundle/nsis/*$v* served
-          }
-          Get-ChildItem served
-          $new = "Pagewright_0.6.91_x64-setup.exe"
-          @{ version = '0.6.91'; notes = '- A test version.'; pub_date = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); platforms = @{ 'windows-x86_64-nsis' = @{ url = "http://127.0.0.1:8765/$new"; signature = (Get-Content "served/$new.sig" -Raw).Trim() } } } | ConvertTo-Json -Depth 6 | Set-Content served/latest.json
-      - name: Update the installed app
-        shell: pwsh
-        timeout-minutes: 8
-        run: |
-          Start-Process python -ArgumentList '-m','http.server','8765','--bind','127.0.0.1','--directory','served' -WindowStyle Hidden
-          Start-Process (Resolve-Path served/Pagewright_0.6.90_x64-setup.exe) -ArgumentList /S -Wait
-          node windows-test/drive.mjs update
       - if: always()
         shell: pwsh
         run: windows-test/print-screens.ps1

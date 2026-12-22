@@ -2,6 +2,7 @@
 //! opened with Pagewright from the file manager or Finder.
 
 use std::path::{Path, PathBuf};
+#[cfg(not(windows))]
 use std::process::Command;
 use std::sync::Mutex;
 
@@ -107,20 +108,36 @@ pub fn read_image(path: &Path) -> Result<(Vec<u8>, &'static str), FileError> {
     Ok((bytes, kind))
 }
 
-/// Shows a file selected in File Explorer.
+/// Shows a file selected in File Explorer. Asks Explorer through the shell: `explorer /select`
+/// opens the folder but can leave the file unselected.
 #[cfg(windows)]
 pub fn reveal(path: &Path) -> Result<(), FileError> {
-    use std::os::windows::process::CommandExt;
+    use windows::core::HSTRING;
+    use windows::Win32::System::Com::{
+        CoInitializeEx, CoTaskMemFree, CoUninitialize, COINIT_APARTMENTTHREADED,
+    };
+    use windows::Win32::UI::Shell::{ILCreateFromPathW, SHOpenFolderAndSelectItems};
     if !path.exists() {
         return Err(FileError::Missing);
     }
-    // Explorer reads its command line itself and wants only the path in quotes, which a Windows
-    // path can't contain. It reports failure even when it worked, so its result says nothing.
-    Command::new("explorer")
-        .raw_arg(format!("/select,\"{}\"", path.display()))
-        .spawn()
-        .map_err(|error| FileError::Failed(error.to_string()))?;
-    Ok(())
+    // SAFETY: COM is started for this thread and stopped again only if it started here, and the
+    // item list is checked, used and freed before that.
+    unsafe {
+        let started = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
+        let item = ILCreateFromPathW(&HSTRING::from(path));
+        let shown = if item.is_null() {
+            Err(FileError::Missing)
+        } else {
+            let shown = SHOpenFolderAndSelectItems(item, None, 0)
+                .map_err(|error| FileError::Failed(error.message()));
+            CoTaskMemFree(Some(item.cast()));
+            shown
+        };
+        if started {
+            CoUninitialize();
+        }
+        shown
+    }
 }
 
 /// Shows a file in the system's file manager, selected where the file manager allows.

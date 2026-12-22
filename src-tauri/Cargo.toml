@@ -33,9 +33,10 @@ webkit2gtk = { version = "3", features = ["v2_38"] }
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 
+# To ask the webview to paste and File Explorer to show a file, at the versions Tauri uses.
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
-windows-core = "0.62"
+windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell_Common"] }
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
