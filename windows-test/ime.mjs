@@ -1,0 +1,78 @@
+// Test only: Windows' own input methods, a keyboard with dead keys, and UniKey.
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { front, key, launch, leave, openBook, ps, results, shot, state, step, stopKeys, wait } from './lib.mjs';
+
+const { browser, page } = await launch();
+console.log('OS', ps('(Get-CimInstance Win32_OperatingSystem).Caption + " " + [Environment]::OSVersion.Version'), await page.evaluate(() => navigator.userAgent));
+await wait(3000);
+shot('start');
+await front();
+console.log('TIPS', (await key('tips')).split(' | ').join('\n     '));
+
+const tips = {
+  telex: '042a {c2cb2cf0-af47-413e-9780-8bc3a3c16068} {5fb02ec5-0a77-4684-b4fa-def8a2195628}',
+  pinyin: '0804 {81d4e9c9-1d3b-41bc-9e6c-4b40bf79e35e} {fa550b04-5ad7-411f-a5ac-ca038ec515d7}',
+  korean: '0412 {a028ae76-01b1-46c2-99c4-acd9858ae02f} {b5fe1f02-d5f2-4445-9c03-c568f23c99a1}',
+  japanese: '0411 {03b5835f-f03c-411b-9ce2-aa23e1171e36} {a76c93d9-5523-4e90-aafa-4db112f9ac76}',
+};
+const vietnamese = 'Trăm năm trong cõi người ta, những điều đau đớn.';
+const telex = 'type Trawm nawm trong coix nguwowif ta, nhuwxng ddieeuf ddau ddowns.';
+const cases = [
+  ['English', 'layout 00000409', 'The quick brown fox jumps.', ['type The quick brown fox jumps.']],
+  ['US International', 'layout 00020409', 'Le café “déjà” vu, it’s über.', [`type Le caf'e " d'ej\`a" vu, it' s "uber.`]],
+  ['Vietnamese Telex', `tip ${tips.telex}`, vietnamese, [telex]],
+  ['Pinyin', `tip ${tips.pinyin}`, '你好世界。我们学习。', ['type nihao', 'peek', 'type  shijie .women xuexi .']],
+  ['Korean', `tip ${tips.korean}`, '안녕하세요 한국어 책 가방.', ['press hangul', 'type dkssudgktpdy gksrnrdj cor rkqkd.']],
+  ['Japanese', `tip ${tips.japanese}`, '日本語を勉強します。', ['press ctrl+caps', 'type nihongowo', 'peek', 'type  ', 'press enter', 'type benkyousimasu.', 'type  ', 'press enter']],
+];
+const show = (s) => `\n   page  ${s.start}\n   marks ${s.marks}\n   log ${s.log.join(' ')}`;
+const judge = (s, text, note) => {
+  const want = [...text].length;
+  if (s.right !== want || s.wrong) throw new Error(`${s.right} right, ${s.fixed} fixed, ${s.wrong} wrong of ${want}\n   ${note}`);
+  return note;
+};
+
+for (const [name, method, text, moves] of cases)
+  await step(name, async () => {
+    await openBook(page, name, text);
+    const set = await key(method);
+    await wait(1200);
+    let note = `${set}; ${await key('active')}; ${await key('window')}`;
+    for (const move of moves) {
+      if (move !== 'peek') { await key(move); continue; }
+      await wait(500);
+      shot(`${name}-composing`);
+      const s = await state(page);
+      note += ` PEEK ${s.marks.slice(0, 40)} rest=${s.rest}`;
+    }
+    await wait(800);
+    shot(name);
+    const s = await state(page);
+    await key('layout 00000409');
+    await leave(page);
+    return judge(s, text, note + show(s));
+  });
+
+const unikey = process.env.UNIKEY;
+if (unikey && existsSync(unikey)) {
+  spawn(unikey, { detached: true, stdio: 'ignore' }).unref();
+  await wait(3000);
+  shot('unikey');
+  for (const gap of [45, 5])
+    await step(`UniKey, ${gap} ms between keys`, async () => {
+      await openBook(page, `UniKey ${gap}`, vietnamese);
+      await key(`gap ${gap}`);
+      await key(telex);
+      await key('gap 45');
+      await wait(800);
+      shot(`unikey-${gap}`);
+      const s = await state(page);
+      await leave(page);
+      return judge(s, vietnamese, show(s));
+    });
+}
+await browser.close().catch(() => {});
+stopKeys();
+console.log(`${results.filter(Boolean).length} passed, ${results.filter((r) => !r).length} failed`);
+process.exit(0);
