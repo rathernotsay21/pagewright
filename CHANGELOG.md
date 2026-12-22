@@ -2,6 +2,11 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.34 (2026-12-22)
+
+- A book's page stays inside the window when a chapter has a very long name, as in A Room with a View and A Christmas Carol. The name is cut short with an ellipsis; it used to push the page counts and the Skip buttons off the right edge.
+- Project Gutenberg's notes about its other editions of a book ("There are several editions of this ebook…") are no longer listed as a chapter. Books already on your shelf still list the note, skipped as before.
+
 ## 0.6.33 (2026-12-22)
 
 - Pagewright is packaged for the Ubuntu store (the Snap Store). The store keeps that copy up to date, so it has no update check of its own. Books on a USB stick or another drive need a permission first: the README has the command.

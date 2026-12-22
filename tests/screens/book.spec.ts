@@ -3,14 +3,14 @@ import { expect, test, type Page } from '@playwright/test';
 const shot = (name: string) => `test-results/screens/${name}`;
 const title = "Alice's Adventures in Wonderland";
 
-/** Adds Alice through Ctrl+O and opens its book page. */
-async function openAlice(page: Page, query = '') {
+/** Adds a book through Ctrl+O and opens its page. */
+async function openBook(page: Page, file: string, title: string, query = '') {
   await page.goto(`/?os=linux${query}`);
   // Listen before the check, so file-chooser catching is on before the key (see library.spec.ts).
   const chooser = page.waitForEvent('filechooser');
   await expect(page.getByRole('radio', { name: 'Library' })).toBeVisible();
   await page.keyboard.press('Control+O');
-  await (await chooser).setFiles('tests/fixtures/books/alice-gutenberg.txt');
+  await (await chooser).setFiles(file);
   await page
     .getByRole('region', { name: 'Adding books' })
     .getByRole('button', { name: 'Done' })
@@ -18,6 +18,9 @@ async function openAlice(page: Page, query = '') {
   await page.getByRole('button', { name: new RegExp(`^${title}`) }).click();
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
 }
+
+const openAlice = (page: Page, query = '') =>
+  openBook(page, 'tests/fixtures/books/alice-gutenberg.txt', title, query);
 
 /** Types the page on screen to its end, with one wrong letter near the start. */
 async function typePage(page: Page) {
@@ -45,6 +48,26 @@ test('the book page', async ({ page }) => {
   await page.getByRole('button', { name: 'Show pages of CHAPTER I. Down the Rabbit-Hole' }).click();
   await expect(page.getByRole('button', { name: 'Page 1, current' })).toBeVisible();
   await page.screenshot({ path: shot('book.png') });
+});
+
+test('a long chapter name is cut short instead of widening the page', async ({ page }) => {
+  // Chapter VI's name is 230 characters long.
+  await openBook(page, 'src-tauri/classics/a-room-with-a-view.epub', 'A Room with a View');
+  const parts = [
+    page.getByRole('heading', { name: 'A Room with a View' }),
+    page.getByRole('button', { name: /^Chapter VI The Reverend Arthur Beebe/ }),
+    page.getByRole('button', { name: /^Skip Chapter VI The Reverend Arthur Beebe/ }),
+  ];
+  for (const width of [1200, 720]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const part of parts) {
+      const box = await part.boundingBox();
+      if (!box) throw new Error('not on the page');
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+    }
+  }
+  await page.screenshot({ path: shot('book-long-chapter.png') });
 });
 
 test('typing pages records progress, and the results compare with the book average', async ({

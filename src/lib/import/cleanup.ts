@@ -50,6 +50,7 @@ export function cleanBook(book: Book): Book {
     chapters: tidyChapters(
       book.chapters
         .map(cleanChapter)
+        .filter((chapter) => !listsEditions(chapter))
         .map(withoutGutenbergNotes)
         .filter((chapter) => chapter.paragraphs.length > 0)
         .map((chapter) =>
@@ -64,13 +65,23 @@ export function cleanBook(book: Book): Book {
 const gutenbergLine =
   /^(new original cover art included with this e-?book is granted to the public domain\.?|language: [a-z]+)$/i;
 
+/**
+ * "There are several editions of this ebook in the Project Gutenberg collection", "THERE IS AN
+ * ILLUSTRATED EDITION OF THIS TITLE WHICH MAY VIEWED AT EBOOK [ #48320 ]".
+ */
+const otherEditions = /^there (?:are|is) [^.]{0,60}\beditions? of this (?:e-?book|title)\b/i;
+
+/** The note as a heading, with a table of the editions below it that means nothing on its own. */
+const listsEditions = (chapter: Chapter) =>
+  otherEditions.test(chapter.title) && lengthOf(chapter) < real;
+
 /** A transcriber's notes at the end of a chapter, added by whoever made the ebook. */
 const transcriberHeading = /^transcriber[’']?s notes?:?$/i;
 
 function withoutGutenbergNotes(chapter: Chapter): Chapter {
   const notes = chapter.paragraphs.findIndex((paragraph) => transcriberHeading.test(paragraph));
   const paragraphs = (notes < 0 ? chapter.paragraphs : chapter.paragraphs.slice(0, notes)).filter(
-    (paragraph) => !gutenbergLine.test(paragraph),
+    (paragraph) => !gutenbergLine.test(paragraph) && !otherEditions.test(paragraph),
   );
   return paragraphs.length === chapter.paragraphs.length ? chapter : { ...chapter, paragraphs };
 }
