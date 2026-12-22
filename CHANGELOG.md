@@ -2,6 +2,11 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.32 (2026-12-22)
+
+- Pagewright runs on Windows 10 and 11. The setup program installs it for your account without asking for an administrator, offers it in Open With for EPUB, PDF and TXT files without making it their default app, and new versions install themselves as on the Mac and Linux. It isn't signed yet, so Windows warns about it the first time: the README says what to click.
+- Each release is installed, opened and uninstalled on Windows before it's published.
+
 ## 0.6.31 (2026-12-22)
 
 - Any text can be a book now: copy an article, a poem or your own notes and paste it on the Library with Ctrl+V (⌘V on a Mac), or click Paste text. A window that looks like the page shows the text, asks for a title and author, and counts its pages. Add it to the library, or start typing right away. Without a title it's named after its first words.

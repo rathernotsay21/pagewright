@@ -44,8 +44,10 @@ jobs:
       - name: The release's open check
         shell: pwsh
         run: scripts/windows-open-check.ps1 (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe).FullName open-check
+      - run: npx tauri build --bundles nsis --config windows-test/port.json
       - name: Drive the app
         shell: pwsh
+        timeout-minutes: 12
         run: |
           Remove-Item -Recurse -Force "$env:APPDATA\io.github.rathernotsay21.pagewright" -ErrorAction SilentlyContinue
           Start-Process (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe).FullName -ArgumentList /S -Wait
@@ -73,7 +75,7 @@ jobs:
           New-Item -ItemType Directory served | Out-Null
           foreach ($v in '0.6.90', '0.6.91') {
             @{ version = $v; bundle = @{ createUpdaterArtifacts = $true }; plugins = @{ updater = @{ pubkey = $pub; endpoints = @('http://127.0.0.1:8765/latest.json'); dangerousInsecureTransportProtocol = $true } } } | ConvertTo-Json -Depth 6 | Set-Content over.json
-            npx tauri build --bundles nsis --config over.json
+            npx tauri build --bundles nsis --config windows-test/port.json --config over.json
             if ($LASTEXITCODE) { exit 1 }
             Copy-Item src-tauri/target/release/bundle/nsis/*$v* served
           }
@@ -82,6 +84,7 @@ jobs:
           @{ version = '0.6.91'; notes = '- A test version.'; pub_date = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); platforms = @{ 'windows-x86_64-nsis' = @{ url = "http://127.0.0.1:8765/$new"; signature = (Get-Content "served/$new.sig" -Raw).Trim() } } } | ConvertTo-Json -Depth 6 | Set-Content served/latest.json
       - name: Update the installed app
         shell: pwsh
+        timeout-minutes: 8
         run: |
           Start-Process python -ArgumentList '-m','http.server','8765','--bind','127.0.0.1','--directory','served' -WindowStyle Hidden
           Start-Process (Resolve-Path served/Pagewright_0.6.90_x64-setup.exe) -ArgumentList /S -Wait

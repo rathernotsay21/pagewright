@@ -1,0 +1,1 @@
+{"app": {"windows": [{"title": "Pagewright", "width": 1200, "height": 800, "minWidth": 900, "minHeight": 600, "backgroundColor": "#f6f0e8", "center": true, "create": false, "scrollBarStyle": "fluentOverlay", "generalAutofillEnabled": false, "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port=9222"}]}}

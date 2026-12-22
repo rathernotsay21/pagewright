@@ -1,6 +1,6 @@
 [package]
 name = "pagewright"
-version = "0.6.31"
+version = "0.6.32"
 description = "Turn any DRM-free ebook into typing practice."
 edition = "2021"
 rust-version = "1.80"
@@ -32,6 +32,10 @@ webkit2gtk = { version = "3", features = ["v2_38"] }
 # To ask the webview to paste, also at Tauri's own version.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

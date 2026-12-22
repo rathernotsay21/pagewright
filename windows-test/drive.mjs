@@ -11,7 +11,7 @@ mkdirSync('screens', { recursive: true });
 mkdirSync(join(books, 'Sub'), { recursive: true });
 const results = [];
 const ps = (script) =>
-  execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8' }).trim();
+  execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8', timeout: 60000 }).trim();
 const keys = (text) =>
   ps(`$s = New-Object -ComObject WScript.Shell; $null = $s.AppActivate('Pagewright'); Start-Sleep -Milliseconds 300; Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('${text.replaceAll("'", "''")}')`);
 const typeRaw = (text) => ps(`Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('${text.replaceAll("'", "''")}')`);
@@ -46,7 +46,14 @@ async function launch(args = []) {
     detached: true, stdio: 'ignore',
     env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9222' },
   }).unref();
-  const browser = await until('debugging port', () => chromium.connectOverCDP('http://127.0.0.1:9222'), 60000);
+  let browser;
+  try {
+    browser = await until('debugging port', () => chromium.connectOverCDP('http://127.0.0.1:9222'), 40000);
+  } catch (error) {
+    shot('no-port');
+    console.log(ps(`Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'pagewright|msedgewebview2' } | ForEach-Object { $_.CommandLine }`));
+    throw error;
+  }
   const page = await until('page', () => browser.contexts()[0]?.pages().find((p) => p.url().includes('tauri')));
   return { browser, page };
 }
@@ -55,6 +62,8 @@ const invoke = (page, command, args = {}) =>
 const text = (n) => `Chapter 1\n\nThe quick brown fox number ${n} jumps over the lazy dog. ` + 'It was a bright cold day in April. '.repeat(40);
 
 if (mode === 'app') {
+  ps(`Add-Type -AssemblyName System.Drawing; [System.Drawing.Icon]::ExtractAssociatedIcon('${exe}').ToBitmap().Save((Join-Path (Resolve-Path screens) 'icon-exe.jpg'), [System.Drawing.Imaging.ImageFormat]::Jpeg)`);
+  console.log(ps(`$s=New-Object -ComObject WScript.Shell; Get-ChildItem "$env:USERPROFILE\\Desktop\\*.lnk","$env:APPDATA\\Microsoft\\Windows\\Start Menu\\Programs\\*.lnk" | ForEach-Object { $_.FullName + ' -> ' + $s.CreateShortcut($_.FullName).TargetPath + ' icon ' + $s.CreateShortcut($_.FullName).IconLocation }`));
   writeFileSync(join(books, 'Café & 100% Fun.txt'), text(1).replaceAll('\n', '\r\n'));
   writeFileSync(join(books, 'Sub', 'Second Book.txt'), text(2));
   writeFileSync(join(books, 'Third Book.txt'), text(3));
@@ -127,6 +136,25 @@ if (mode === 'app') {
   await step('Show file in folder selects it in File Explorer', async () => {
     await invoke(page, 'file_reveal', { path: `${books}\\Café & 100% Fun.txt` });
     return until('Explorer selection', () => ps(`[Console]::OutputEncoding=[Text.Encoding]::UTF8; $w=(New-Object -ComObject Shell.Application).Windows(); foreach($x in $w){ foreach($i in $x.Document.SelectedItems()){ $i.Path } }`));
+  });
+  await step('Ctrl+V on the Library opens Paste text with the words', async () => {
+    ps(`(New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }`);
+    ps(`Set-Clipboard -Value 'It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.'`);
+    keys('^v');
+    const box = page.getByRole('dialog', { name: /Paste/ }).getByRole('textbox').first();
+    await box.waitFor({ timeout: 8000 }); await wait(500); shot('p1-ctrl-v');
+    const words = await page.getByRole('dialog', { name: /Paste/ }).locator('textarea').inputValue();
+    if (!words.includes('truth universally')) throw new Error(JSON.stringify(words));
+    await page.keyboard.press('Escape'); await wait(400);
+  });
+  await step('Paste text in the menu takes the clipboard', async () => {
+    ps(`Set-Clipboard -Value 'Call me Ishmael. Some years ago, never mind how long precisely, I thought I would sail about a little.'`);
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('menuitem', { name: /Paste text/ }).click();
+    await wait(1200); shot('p2-menu');
+    const words = await page.getByRole('dialog', { name: /Paste/ }).locator('textarea').inputValue();
+    if (!words.includes('Ishmael')) throw new Error(JSON.stringify(words));
+    await page.keyboard.press('Escape');
   });
   await step('book menu', async () => {
     ps(`(New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }`);

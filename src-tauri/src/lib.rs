@@ -376,6 +376,26 @@ fn paste(window: tauri::WebviewWindow) -> tauri::Result<()> {
                 let _: () = msg_send![view, paste: std::ptr::null_mut::<AnyObject>()];
             }
         }
+        // WebView2 has no paste of its own to call, but takes a key event that carries the
+        // browser's paste command. Best effort, as on the page's side.
+        #[cfg(windows)]
+        {
+            use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+            use windows_core::w;
+            // SAFETY: Tauri hands over its live WebView2 controller on the main thread, and both
+            // strings are constants.
+            unsafe {
+                let _ = webview.controller().CoreWebView2().and_then(|view| {
+                    view.CallDevToolsProtocolMethod(
+                        w!("Input.dispatchKeyEvent"),
+                        w!(r#"{"type":"rawKeyDown","commands":["paste"]}"#),
+                        &CallDevToolsProtocolMethodCompletedHandler::create(Box::new(
+                            |_, _| Ok(()),
+                        )),
+                    )
+                });
+            }
+        }
     })
 }
 
