@@ -58,6 +58,12 @@ parts:
       - pkg-config
     override-build: |
       craftctl set version="$(node -p "require('./package.json').version")"
+      # The GNOME extension points programs at the GNOME SDK's own libraries, C library included, and
+      # rustup and cargo crash with that one. Only the linker needs to find them.
+      unset LD_LIBRARY_PATH
+      export PATH="/usr/bin:$PATH"
+      sdk="${SNAPCRAFT_GNOME_SDK}usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR"
+      export RUSTFLAGS="-C link-arg=-Wl,-rpath-link=$sdk"
       rustup default stable
       npm ci
       # The .deb already has the program, its bundled classics, icons and desktop entry in their places.
