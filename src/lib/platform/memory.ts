@@ -490,6 +490,8 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
     },
     canReveal: false,
     revealFile: () => Promise.resolve(done),
+    // A browser page can't paste for the person; Ctrl+V still works.
+    paste: () => Promise.resolve(),
     onFilesDropped: (handlers) => {
       let depth = 0;
       const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;

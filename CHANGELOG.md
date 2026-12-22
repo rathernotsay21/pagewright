@@ -2,6 +2,11 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.31 (2026-12-22)
+
+- Any text can be a book now: copy an article, a poem or your own notes and paste it on the Library with Ctrl+V (⌘V on a Mac), or click Paste text. A window that looks like the page shows the text, asks for a title and author, and counts its pages. Add it to the library, or start typing right away. Without a title it's named after its first words.
+- A poem, song or list in a TXT file, or pasted, keeps its line breaks even when its lines are all about as long as each other. They used to run together into one paragraph.
+
 ## 0.6.30 (2026-12-22)
 
 - On the Mac, the installer's window shows what to do: drag Pagewright into Applications, then the three steps for opening it the first time, since macOS can't verify it yet.

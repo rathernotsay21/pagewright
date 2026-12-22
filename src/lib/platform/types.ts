@@ -178,6 +178,8 @@ export interface Platform {
   /** The system's folder dialog; undefined when cancelled or unavailable. */
   chooseFolder(): Promise<string | undefined>;
   booksInFolder(path: string): Promise<Outcome<BookFile[], FileProblem>>;
+  /** Pastes the clipboard into the field in use, as the system's own Paste does. */
+  paste(): Promise<void>;
   onFilesDropped(handlers: DropHandlers): Promise<() => void>;
   /** Files opened with Pagewright from the file manager or Finder, including any from launch. */
   onFilesOpened(handler: (files: BookFile[]) => void): Promise<() => void>;

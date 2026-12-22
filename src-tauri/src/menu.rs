@@ -6,6 +6,7 @@ use tauri::{AppHandle, Emitter, Runtime};
 /// Must match `commands` in src/lib/app/commands.ts.
 const COMMANDS: &[&str] = &[
     "import-books",
+    "paste-text",
     "add-library-folder",
     "find",
     "show-library",
@@ -53,6 +54,8 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
 
     let file = SubmenuBuilder::new(app, "File")
         .item(&item("import-books", "Add Books…", Some("CmdOrCtrl+O"))?)
+        // No shortcut shown: ⌘V is Edit › Paste, which does the same on the Library.
+        .item(&item("paste-text", "Paste Text…", None)?)
         .item(&item("add-library-folder", "Add Library Folder…", None)?)
         .separator()
         .close_window()

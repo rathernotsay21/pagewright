@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ClipboardList from '@lucide/svelte/icons/clipboard-list';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
   import Plus from '@lucide/svelte/icons/plus';
   import Search from '@lucide/svelte/icons/search';
@@ -22,6 +23,7 @@
       | undefined;
     oncontinue?: () => void;
     onimport: () => void;
+    onpaste: () => void;
     onfolders: () => void;
     onopen: (id: number) => void;
     /** Opens a book at its place and starts typing. */
@@ -40,6 +42,7 @@
     continuing,
     oncontinue,
     onimport,
+    onpaste,
     onfolders,
     onopen,
     ontype,
@@ -100,6 +103,7 @@
     {#snippet action()}
       <div class="actions">
         <button type="button" class="primary" onclick={onimport}>Choose books…</button>
+        <button type="button" class="secondary" onclick={onpaste}>Paste text</button>
         <button type="button" class="secondary" onclick={onsample}>Type a sample page</button>
       </div>
     {/snippet}
@@ -126,6 +130,9 @@
       <p class="count">{count}</p>
       <button type="button" class="secondary" onclick={onfolders}>
         <FolderOpen size={16} aria-hidden="true" /> Folders
+      </button>
+      <button type="button" class="secondary" onclick={onpaste}>
+        <ClipboardList size={16} aria-hidden="true" /> Paste text
       </button>
       <button type="button" class="primary" onclick={onimport}>
         <Plus size={16} aria-hidden="true" /> Add books
