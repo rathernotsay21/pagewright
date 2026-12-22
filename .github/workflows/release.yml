@@ -99,8 +99,10 @@ jobs:
           path: screens
           if-no-files-found: ignore
 
+  # On an Intel Mac, because GitHub's Apple silicon ones can take hours to come by. The app is
+  # universal either way.
   macos:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
@@ -147,13 +149,33 @@ jobs:
           name: pagewright-macos-update
           path: update/*
           if-no-files-found: error
-      # In this job rather than its own, because Mac runners are slow to come by.
+      # The Intel half of the app; macos-open-check opens the other.
       - name: Check the app opens
         run: scripts/mac-open-check.sh src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg macos
       - if: always()
         uses: actions/upload-artifact@v7
         with:
           name: install-check-macos
+          path: screens
+          if-no-files-found: ignore
+
+  # Opens the app on Apple silicon. Publishing doesn't wait for it, so a release isn't held up when
+  # GitHub has no such Mac free: look at its result after a release.
+  macos-open-check:
+    needs: macos
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: pagewright-macos-dmg
+          path: dmg
+      - name: Check the app opens
+        run: scripts/mac-open-check.sh dmg/*.dmg macos-arm64
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: install-check-macos-arm64
           path: screens
           if-no-files-found: ignore
 
