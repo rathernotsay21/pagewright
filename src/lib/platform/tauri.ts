@@ -133,7 +133,7 @@ async function fetchBytes(url: string, version: string): Promise<Outcome<Uint8Ar
 }
 
 /**
- * A copy installed some other way than from the release's .deb, .rpm or Mac app (a development
+ * A copy installed some other way than from the release's .deb, .rpm, Windows setup or Mac app (a development
  * build, say) finds no update meant for it. That isn't a failure to reach GitHub.
  */
 const noUpdateForThisCopy = (message: string) =>
@@ -178,6 +178,7 @@ async function installUpdate(
   } catch (error: unknown) {
     return { ok: false, error: { kind: 'failed', message: String(error) } };
   }
+  // Not reached on Windows: the app closes for the installer, which opens the new version itself.
   await relaunch();
   return { ok: true, value: null };
 }

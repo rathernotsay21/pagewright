@@ -107,7 +107,24 @@ pub fn read_image(path: &Path) -> Result<(Vec<u8>, &'static str), FileError> {
     Ok((bytes, kind))
 }
 
+/// Shows a file selected in File Explorer.
+#[cfg(windows)]
+pub fn reveal(path: &Path) -> Result<(), FileError> {
+    use std::os::windows::process::CommandExt;
+    if !path.exists() {
+        return Err(FileError::Missing);
+    }
+    // Explorer reads its command line itself and wants only the path in quotes, which a Windows
+    // path can't contain. It reports failure even when it worked, so its result says nothing.
+    Command::new("explorer")
+        .raw_arg(format!("/select,\"{}\"", path.display()))
+        .spawn()
+        .map_err(|error| FileError::Failed(error.to_string()))?;
+    Ok(())
+}
+
 /// Shows a file in the system's file manager, selected where the file manager allows.
+#[cfg(not(windows))]
 pub fn reveal(path: &Path) -> Result<(), FileError> {
     if !path.exists() {
         return Err(FileError::Missing);
@@ -155,6 +172,7 @@ pub fn reveal(path: &Path) -> Result<(), FileError> {
 }
 
 /// A `file://` URL, with the characters that would break a URL or the GVariant string escaped.
+#[cfg(not(windows))]
 fn url_of(path: &Path) -> String {
     let mut url = String::from("file://");
     for byte in path.to_string_lossy().bytes() {
@@ -176,6 +194,23 @@ pub fn books_in(folder: &Path) -> Result<Vec<PathBuf>, FileError> {
     Ok(found)
 }
 
+/// Hidden by a dot at the start of its name or, on Windows, by its hidden attribute, which also
+/// covers system folders such as a drive's recycle bin.
+fn is_hidden(entry: &std::fs::DirEntry) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
+        if entry
+            .metadata()
+            .is_ok_and(|data| data.file_attributes() & FILE_ATTRIBUTE_HIDDEN != 0)
+        {
+            return true;
+        }
+    }
+    entry.file_name().to_string_lossy().starts_with('.')
+}
+
 fn walk(folder: &Path, depth: usize, found: &mut Vec<PathBuf>) -> Result<(), FileError> {
     for entry in std::fs::read_dir(folder)? {
         if found.len() >= MOST_FILES {
@@ -183,7 +218,7 @@ fn walk(folder: &Path, depth: usize, found: &mut Vec<PathBuf>) -> Result<(), Fil
         }
         let Ok(entry) = entry else { continue };
         let path = entry.path();
-        let hidden = entry.file_name().to_string_lossy().starts_with('.');
+        let hidden = is_hidden(&entry);
         let Ok(kind) = entry.file_type() else {
             continue;
         };
@@ -300,7 +335,7 @@ mod tests {
                 path.strip_prefix(&root)
                     .unwrap()
                     .to_string_lossy()
-                    .into_owned()
+                    .replace('\\', "/")
             })
             .collect();
         assert_eq!(found, vec!["Fiction/Old/c.txt", "Fiction/b.PDF", "a.epub"]);
@@ -333,6 +368,27 @@ mod tests {
         std::fs::remove_dir_all(root).unwrap();
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn arguments_become_paths() {
+        let cwd = Path::new(r"C:\Users\Jo");
+        assert_eq!(
+            paths_from_args(
+                [
+                    "--flag".into(),
+                    r"Books\a.epub".into(),
+                    r"D:\My Books\b 100%25.pdf".into()
+                ],
+                cwd
+            ),
+            vec![
+                PathBuf::from(r"C:\Users\Jo\Books\a.epub"),
+                PathBuf::from(r"D:\My Books\b 100%25.pdf")
+            ]
+        );
+    }
+
+    #[cfg(not(windows))]
     #[test]
     fn arguments_become_paths() {
         let cwd = Path::new("/home/jo");
@@ -371,6 +427,7 @@ mod tests {
         assert_eq!(image_type(b"%PDF-1.7"), None);
     }
 
+    #[cfg(not(windows))]
     #[test]
     fn file_urls_escape_what_would_break_them() {
         assert_eq!(

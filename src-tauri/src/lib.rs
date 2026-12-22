@@ -36,6 +36,8 @@ fn app_info(app: AppHandle) -> AppInfo {
     AppInfo {
         os: if cfg!(target_os = "macos") {
             "macos"
+        } else if cfg!(windows) {
+            "windows"
         } else {
             "linux"
         },
@@ -370,6 +372,19 @@ fn show_composing_text(app: &tauri::App) {
     }
 }
 
+/// Opens the window with the browser's own shortcuts off. The Windows webview would otherwise act
+/// on F5 (reload), Ctrl+P (print), F7 and the like; the config file has no setting for it, so the
+/// window isn't made from the config alone (`create` is false in tauri.windows.conf.json).
+#[cfg(windows)]
+fn open_window(app: &tauri::App) -> tauri::Result<()> {
+    for config in &app.config().app.windows {
+        tauri::WebviewWindowBuilder::from_config(app.handle(), config)?
+            .browser_accelerator_keys(false)
+            .build()?;
+    }
+    Ok(())
+}
+
 pub fn run() {
     let builder = tauri::Builder::default()
         // First, so a second launch (Open With while running) hands its files to this window instead.
@@ -403,6 +418,8 @@ pub fn run() {
                 .push(files::paths_from_args(std::env::args().skip(1), &cwd));
             #[cfg(target_os = "linux")]
             show_composing_text(app);
+            #[cfg(windows)]
+            open_window(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

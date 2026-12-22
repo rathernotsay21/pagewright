@@ -37,18 +37,18 @@ const macOnly: readonly Shortcut[] = [
   { command: 'toggle-fullscreen', keys: ['f', 'F'], primary: true, control: true, label: 'F' },
 ];
 
-// Linux desktops use F11 for full screen, so that wins over a Ctrl translation of ⌃⌘F.
-const linuxOnly: readonly Shortcut[] = [
+// Linux desktops and Windows use F11 for full screen, so that wins over a Ctrl translation of ⌃⌘F.
+const otherOnly: readonly Shortcut[] = [
   { command: 'toggle-fullscreen', keys: ['F11'], primary: false, label: 'F11' },
 ];
 
 export function shortcutsFor(os: OS): readonly Shortcut[] {
-  return [...shared, ...(os === 'macos' ? macOnly : linuxOnly)].sort(
+  return [...shared, ...(os === 'macos' ? macOnly : otherOnly)].sort(
     (a, b) => commands.indexOf(a.command) - commands.indexOf(b.command),
   );
 }
 
-/** How a shortcut is written on each system: ⌃⌘F on a Mac, Ctrl+1 on Linux. */
+/** How a shortcut is written on each system: ⌃⌘F on a Mac, Ctrl+1 elsewhere. */
 export function describeShortcut(shortcut: Shortcut, os: OS): string {
   if (os === 'macos') {
     return (

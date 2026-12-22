@@ -79,12 +79,16 @@ pub fn open_link(url: &str) -> Result<(), FileError> {
     if !link_allowed(url) {
         return Err(FileError::Failed("That link can't be opened.".into()));
     }
-    let program = if cfg!(target_os = "macos") {
-        "open"
+    let mut command = if cfg!(target_os = "macos") {
+        Command::new("open")
+    } else if cfg!(windows) {
+        let mut command = Command::new("rundll32");
+        command.arg("url.dll,FileProtocolHandler");
+        command
     } else {
-        "xdg-open"
+        Command::new("xdg-open")
     };
-    Command::new(program)
+    command
         .arg(url)
         .spawn()
         .map_err(|error| FileError::Failed(error.to_string()))?;

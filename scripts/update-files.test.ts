@@ -77,6 +77,7 @@ describe('manifest', () => {
     'Pagewright_0.6.26_universal.app.tar.gz': 'mac-signature',
     'Pagewright_0.6.26_amd64.deb': 'deb-signature',
     'Pagewright-0.6.26-1.x86_64.rpm': 'rpm-signature',
+    'Pagewright_0.6.26_x64-setup.exe': 'exe-signature',
   };
 
   it('points each platform at its signed installer', () => {
@@ -91,8 +92,12 @@ describe('manifest', () => {
     expect(made.platforms['linux-x86_64-rpm']?.url).toBe(
       `${downloads}/Pagewright-0.6.26-1.x86_64.rpm`,
     );
-    // No plain linux-x86_64: an app installed some other way finds no update rather than a package.
-    expect(Object.keys(made.platforms)).toHaveLength(4);
+    expect(made.platforms['windows-x86_64-nsis']).toEqual({
+      url: `${downloads}/Pagewright_0.6.26_x64-setup.exe`,
+      signature: 'exe-signature',
+    });
+    // No plain linux-x86_64 or windows-x86_64: an app installed some other way finds no update rather than a package.
+    expect(Object.keys(made.platforms)).toHaveLength(5);
   });
 
   it('refuses to leave out an installer', () => {

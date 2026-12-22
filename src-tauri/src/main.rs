@@ -1,3 +1,6 @@
+// Without this, Windows opens a console window beside the app.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 fn main() {
     // With WebKitGTK's GPU drawing on, shrinking the window's height leaves the top of the page a
     // few frames behind, so a band under the title bar grows and shrinks over the toolbar. It has

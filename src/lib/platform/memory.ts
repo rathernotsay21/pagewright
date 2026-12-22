@@ -578,7 +578,7 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
 
 /**
  * Browser previews read their starting state from the address, e.g. `?os=linux&theme=ink`,
- * so every screen can be shown on either system and in any theme without the app shell.
+ * so every screen can be shown on any system and in any theme without the app shell.
  */
 export function memoryOptionsFromLocation(
   search: string,
@@ -587,11 +587,13 @@ export function memoryOptionsFromLocation(
   const params = new URLSearchParams(search);
   const requested = params.get('os');
   const os: OS =
-    requested === 'linux' || requested === 'macos'
+    requested === 'linux' || requested === 'macos' || requested === 'windows'
       ? requested
       : userAgent.includes('Mac OS X')
         ? 'macos'
-        : 'linux';
+        : userAgent.includes('Windows NT')
+          ? 'windows'
+          : 'linux';
   const settings: Record<string, string> = {};
   const theme = params.get('theme');
   if (theme !== null) settings['theme'] = JSON.stringify(theme);

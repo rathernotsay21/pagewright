@@ -12,7 +12,7 @@ import type {
 } from '../library/types';
 import type { Earned, RunFinished, Tally, Typed, WeakSpots } from '../stats/types';
 
-export type OS = 'macos' | 'linux';
+export type OS = 'macos' | 'linux' | 'windows';
 
 export type StorageError =
   | { readonly kind: 'unavailable'; readonly message: string }
@@ -179,14 +179,14 @@ export interface Platform {
   chooseFolder(): Promise<string | undefined>;
   booksInFolder(path: string): Promise<Outcome<BookFile[], FileProblem>>;
   onFilesDropped(handlers: DropHandlers): Promise<() => void>;
-  /** Files opened with Pagewright from the file manager or Finder, including any from launch. */
+  /** Files opened with Pagewright from the file manager, File Explorer or Finder, including any from launch. */
   onFilesOpened(handler: (files: BookFile[]) => void): Promise<() => void>;
 
   /** Asks for a picture and makes it the book's cover; false when the person cancels. */
   chooseCover(bookId: number): Promise<Outcome<boolean, FileProblem>>;
   /** False where the file manager can't be reached (the browser preview). */
   readonly canReveal: boolean;
-  /** Shows a book's file selected in the file manager or Finder. */
+  /** Shows a book's file selected in the file manager, File Explorer or Finder. */
   revealFile(path: string): Promise<Outcome<null, FileProblem>>;
 
   /** A free classic bundled with the app (src-tauri/classics), by file name. */
