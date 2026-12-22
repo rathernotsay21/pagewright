@@ -16,7 +16,7 @@
   <a href="#install">How to install</a>
 </p>
 
-![Typing the first page of Alice's Adventures in Wonderland. Typed text is dark and the rest is grey, one mistyped letter is marked in red, and the top bar shows 104 wpm and 99% accuracy.](docs/screenshots/typing.webp)
+![Typing the first page of Alice's Adventures in Wonderland, letter by letter. A mistyped letter turns red and is fixed with Backspace. At the end of a page, a card shows 101 wpm, 99% accuracy, the time and the missed words.](docs/screenshots/typing-demo.gif)
 
 ## Type real books
 
