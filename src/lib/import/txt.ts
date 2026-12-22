@@ -54,11 +54,30 @@ function wrapWidth(lines: readonly string[]): number {
   return p90 > 120 ? Infinity : p90;
 }
 
+/** How many of a block's lines end early: a wrapped line ends only where the next word won't fit. */
+function earlyBreaks(block: readonly string[], width: number): number {
+  return block.slice(1).filter((line, index) => {
+    const [nextWord = ''] = line.trimStart().split(/\s/, 1);
+    return (block[index] ?? '').trimEnd().length + 1 + nextWord.length <= width;
+  }).length;
+}
+
+/** Lines narrower than this are more likely verse than wrapped prose. */
+const proseWidth = 55;
+
+/** Whether the line breaks are the writer's own (a poem, lyrics, a list) rather than wrapping. */
+function brokenByHand(blocks: readonly (readonly string[])[], width: number): boolean {
+  const breaks = blocks.reduce((sum, block) => sum + block.length - 1, 0);
+  const early = blocks.reduce((sum, block) => sum + earlyBreaks(block, width), 0);
+  return breaks > 0 && early / breaks > (width < proseWidth ? 0.3 : 0.6);
+}
+
 const indentOf = (line: string) => line.length - line.trimStart().length;
 
 /**
  * Turns hard-wrapped text into paragraphs. Blank lines separate paragraphs; single line breaks
- * become spaces, except in verse: runs of short, similarly indented lines keep their breaks.
+ * become spaces, except in verse: runs of short, similarly indented lines keep their breaks,
+ * and so does a text whose breaks are all its writer's own.
  */
 export function unwrap(text: string): string[] {
   const lines = text.split('\n');
@@ -76,12 +95,16 @@ export function unwrap(text: string): string[] {
 
   if (width === Infinity) return blocks.flat().map((line) => line.trim());
 
+  const byHand = brokenByHand(blocks, width);
   return blocks.map((lines) => {
     const body = lines.slice(0, -1);
+    // Prose beside a lot of verse still shows as wrapped: line after line, none ends early.
+    const wrapped = width >= proseWidth && body.length >= 3 && earlyBreaks(lines, width) === 0;
     const verse =
-      lines.length > 1 &&
-      body.every((line) => line.trimEnd().length < width * 0.75) &&
-      Math.max(...lines.map(indentOf)) - Math.min(...lines.map(indentOf)) <= 4;
+      (byHand && !wrapped) ||
+      (lines.length > 1 &&
+        body.every((line) => line.trimEnd().length < width * 0.75) &&
+        Math.max(...lines.map(indentOf)) - Math.min(...lines.map(indentOf)) <= 4);
     return verse
       ? lines.map((line) => line.trim()).join('\n')
       : lines.map((line) => line.trim()).join(' ');

@@ -21,7 +21,7 @@
   // Linux apps keep their menu in a toolbar button instead of a menu bar. The button shows only
   // outside a page being typed, so text size and page moves live in the typing bar and shortcuts.
   const groups: readonly (readonly Command[])[] = [
-    ['import-books', 'add-library-folder', 'find'],
+    ['import-books', 'paste-text', 'add-library-folder', 'find'],
     ['show-library', 'show-recent', 'show-classics', 'show-test', 'show-stats'],
     ['toggle-dark-mode', 'toggle-fullscreen'],
     ['show-settings', 'show-shortcuts', 'show-about'],

@@ -1,6 +1,7 @@
 /** Everything the menus and shortcuts can ask the app to do. The macOS menu (src-tauri/src/menu.rs) uses the same ids. */
 export const commands = [
   'import-books',
+  'paste-text',
   'add-library-folder',
   'find',
   'show-library',
@@ -49,6 +50,7 @@ export const sectionCommands: Record<Section, Command> = {
 
 export const commandLabels: Record<Command, string> = {
   'import-books': 'Add books…',
+  'paste-text': 'Paste text…',
   'add-library-folder': 'Add library folder…',
   find: 'Find in library',
   'show-library': 'Library',

@@ -2,7 +2,8 @@ import { deflateSync, strToU8, zipSync, type Zippable } from 'fflate';
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { paginate } from './paginate';
-import { fingerprint, readBook } from './read-book';
+import { fingerprint } from './fingerprint';
+import { readBook } from './read-book';
 import { fixture } from './fixtures';
 
 /** Plain-looking prose from the Alice fixture's words, shuffled so it compresses like a real book. */

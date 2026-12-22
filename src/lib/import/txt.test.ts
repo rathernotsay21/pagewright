@@ -59,6 +59,41 @@ describe('unwrap', () => {
     const line = 'word '.repeat(40).trim();
     expect(unwrap(`${line}\n${line}`)).toEqual([line, line]);
   });
+
+  it('keeps every line break of a poem on its own', () => {
+    const sonnet = [
+      'Shall I compare thee to a summer’s day?',
+      'Thou art more lovely and more temperate:',
+      'Rough winds do shake the darling buds of May,',
+      'And summer’s lease hath all too short a date;',
+      'Sometime too hot the eye of heaven shines,',
+      'And often is his gold complexion dimm’d;',
+      'And every fair from fair sometime declines,',
+      'By chance or nature’s changing course untrimm’d;',
+    ].join('\n');
+    expect(unwrap(sonnet)).toEqual([sonnet]);
+  });
+
+  it('keeps the lines of a list', () => {
+    const steps = [
+      'Soak the beans overnight.',
+      'Bring them to the boil in fresh water with a bay leaf, then simmer for an hour.',
+      'Salt at the end.',
+      'Serve with bread.',
+    ].join('\n');
+    expect(unwrap(steps)).toEqual([steps]);
+  });
+
+  it('joins narrow wrapped columns', () => {
+    const column = [
+      'It was the best of times, it was the',
+      'worst of times, it was the age of',
+      'wisdom, it was the age of foolishness,',
+      'it was the epoch of belief, it was the',
+      'epoch of incredulity.',
+    ];
+    expect(unwrap(column.join('\n'))).toEqual([column.join(' ')]);
+  });
 });
 
 describe('headingOf', () => {

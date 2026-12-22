@@ -10,9 +10,14 @@
     actions?: Snippet;
     /** Room for rows with a description and a control, as in Settings. */
     wide?: boolean;
+    /**
+     * The children lay out the whole window, buttons included. A click outside doesn't close it:
+     * selecting text can end there.
+     */
+    page?: boolean;
   }
 
-  let { title, open, onclose, children, actions, wide = false }: Props = $props();
+  let { title, open, onclose, children, actions, wide = false, page = false }: Props = $props();
   let dialog: HTMLDialogElement | undefined = $state();
 
   // The native dialog element brings focus trapping, Esc to close and the top layer.
@@ -25,7 +30,7 @@
 
 <dialog
   bind:this={dialog}
-  class={{ wide }}
+  class={{ wide, sheet: page }}
   aria-label={title}
   oncancel={onclose}
   onclose={() => {
@@ -35,12 +40,15 @@
     if (open && dialog && !dialog.open) onclose();
   }}
   onclick={(event) => {
-    if (event.target === dialog) onclose();
+    if (event.target === dialog && !page) onclose();
   }}
 >
   <!-- Built as the dialog opens. WebKitGTK leaves labels and named sections that were in a closed
        dialog out of its accessibility tree for good, so Orca would say nothing inside. -->
-  {#if open}
+  {#if open && page}
+    <h2 class="visually-hidden">{title}</h2>
+    {@render children()}
+  {:else if open}
     <div class="body">
       <h2>{title}</h2>
       {@render children()}
@@ -68,6 +76,16 @@
 
   dialog.wide {
     width: min(520px, calc(100vw - var(--space-7)));
+  }
+
+  dialog.sheet {
+    width: min(680px, calc(100vw - var(--space-7)));
+    overflow: hidden;
+  }
+
+  /* A click on its blank space focuses the dialog itself, which needs no ring. */
+  dialog:focus {
+    outline: none;
   }
 
   dialog[open] {

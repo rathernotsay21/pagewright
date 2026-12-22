@@ -32,6 +32,8 @@
   import { starterFile, welcomeBook } from './lib/classics/starter';
   import { Importer } from './lib/import/importer';
   import ImportPanel from './lib/library/ImportPanel.svelte';
+  import PasteDialog from './lib/library/PasteDialog.svelte';
+  import { PastedText, pastedText } from './lib/library/pasted.svelte';
   import { averageOf } from './lib/library/progress';
   import { readingPages, samePlace } from './lib/library/reading';
   import { Shelf } from './lib/library/shelf.svelte';
@@ -89,6 +91,7 @@
   const importer = new Importer();
   // svelte-ignore state_referenced_locally
   const shelf = new Shelf(platform, (name, bytes) => importer.read(name, bytes));
+  const pasted = new PastedText((name, bytes) => importer.read(name, bytes));
   // svelte-ignore state_referenced_locally
   const browse = new Browse(gutenbergCatalog(platform));
   // svelte-ignore state_referenced_locally
@@ -191,18 +194,56 @@
 
   /**
    * Adds books and shows the library. A single book opened with Pagewright opens its page,
-   * and so does a file that is already on the shelf.
+   * and so does a file that is already on the shelf. Returns whether every file was added.
    */
-  async function addBooks(files: readonly BookFile[], origin: 'chosen' | 'dropped' | 'opened') {
-    if (files.length === 0) return;
+  async function addBooks(
+    files: readonly BookFile[],
+    origin: 'chosen' | 'dropped' | 'opened' | 'pasted' | 'pasted to type',
+  ): Promise<boolean> {
+    if (files.length === 0) return true;
     if (view.kind !== 'typing') showSection('library');
     const outcomes = await shelf.add(files);
     const [only] = outcomes;
-    if (outcomes.length !== 1 || !only || only.kind === 'problem') return;
-    if (only.kind === 'existing' || origin === 'opened') {
+    if (outcomes.length !== 1 || !only || only.kind === 'problem')
+      return outcomes.every((outcome) => outcome.kind !== 'problem');
+    const typing = origin === 'pasted to type';
+    if (only.kind === 'existing' || origin === 'opened' || typing) {
       shelf.dismissOutcomes();
-      await openBook(only.id);
+      await openBook(only.id, typing);
     }
+    return true;
+  }
+
+  /** Adds the text in the paste window as a book. If that fails, the text stays in the window. */
+  async function addPasted(then: 'show' | 'type') {
+    dialog = 'none';
+    if (await addBooks([pasted.file()], then === 'type' ? 'pasted to type' : 'pasted'))
+      pasted.start();
+  }
+
+  /** Paste text in the menu: the window opens and takes the clipboard, as Ctrl+V would. */
+  async function pasteFromMenu() {
+    pasted.start();
+    dialog = 'paste';
+    await tick();
+    await platform.paste();
+  }
+
+  /** Pasting on the Library starts a book; in a text field it's an ordinary paste. */
+  const pasteStartsBook = (target: EventTarget | null) =>
+    view.kind === 'sections' &&
+    section === 'library' &&
+    dialog === 'none' &&
+    !document.querySelector('dialog[open]') &&
+    !(target instanceof HTMLInputElement);
+
+  function onpaste(event: ClipboardEvent) {
+    if (!pasteStartsBook(event.target)) return;
+    const text = pastedText(event.clipboardData);
+    if (text === undefined) return;
+    event.preventDefault();
+    pasted.start(text);
+    dialog = 'paste';
   }
 
   /** A first launch puts Alice on the empty shelf, once, so there's a book to open right away. */
@@ -497,6 +538,9 @@
       case 'import-books':
         void chooseBooks();
         break;
+      case 'paste-text':
+        void pasteFromMenu();
+        break;
       case 'add-library-folder':
         void addFolder();
         break;
@@ -575,7 +619,7 @@
   }
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} {onpaste} />
 
 <div class="app">
   {#if view.kind !== 'typing' && view.kind !== 'run'}
@@ -689,6 +733,7 @@
           if (current) typePage(reading.continuePage);
         }}
         onimport={() => void chooseBooks()}
+        onpaste={() => (dialog = 'paste')}
         onfolders={() => (dialog = 'folders')}
         onopen={(id: number) => void openBook(id)}
         ontype={(id: number) => void openBook(id, true)}
@@ -758,6 +803,14 @@
     <p>Drop to add to your library</p>
   </div>
 {/if}
+
+<PasteDialog
+  open={dialog === 'paste'}
+  {pasted}
+  pageLength={settings.pageLength}
+  onadd={(then: 'show' | 'type') => void addPasted(then)}
+  onclose={() => (dialog = 'none')}
+/>
 
 <AppDialogs
   bind:dialog

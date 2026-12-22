@@ -41,6 +41,8 @@ export interface BookFile {
 export interface BookAbout {
   readonly title?: string;
   readonly author?: string;
+  /** The person typed this title or author: the same text under another name is another book. */
+  readonly named?: boolean;
   readonly sourceUrl?: string;
   /** Leave out the file's own cover (a placeholder), so the book gets a generated one. */
   readonly plainCover?: boolean;
@@ -178,6 +180,8 @@ export interface Platform {
   /** The system's folder dialog; undefined when cancelled or unavailable. */
   chooseFolder(): Promise<string | undefined>;
   booksInFolder(path: string): Promise<Outcome<BookFile[], FileProblem>>;
+  /** Pastes the clipboard into the field in use, as the system's own Paste does. */
+  paste(): Promise<void>;
   onFilesDropped(handlers: DropHandlers): Promise<() => void>;
   /** Files opened with Pagewright from the file manager or Finder, including any from launch. */
   onFilesOpened(handler: (files: BookFile[]) => void): Promise<() => void>;

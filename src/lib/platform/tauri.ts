@@ -316,6 +316,8 @@ export async function createTauriPlatform(): Promise<Platform> {
     openLink: (url) => callFiles<null>('link_open', { url }),
     checkForUpdate,
     installUpdate,
+    // Best effort: if it's refused, the field is still there to paste into by hand.
+    paste: () => invoke<undefined>('paste').catch(() => undefined),
     onFilesDropped: (handlers) =>
       getCurrentWebview().onDragDropEvent((event) => {
         const { payload } = event;

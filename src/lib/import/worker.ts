@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
-import { readBook, fingerprint } from './read-book';
+import { fingerprint } from './fingerprint';
+import { readBook } from './read-book';
 import type { WorkerReply, WorkerRequest } from './protocol';
 
 // pdf.js normally starts its own worker; inside this one it runs in place.

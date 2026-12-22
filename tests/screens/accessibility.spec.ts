@@ -27,6 +27,26 @@ test('the library, its menu and Settings', async ({ page }) => {
   await expectNoProblems(page);
 });
 
+test('the paste window, in light and dark', async ({ page }) => {
+  await page.goto('/?os=linux&welcome=alice');
+  await expect(page.getByRole('button', { name: /^Alice/ })).toBeVisible();
+  for (const dark of [false, true]) {
+    if (dark) {
+      await page.getByRole('button', { name: 'Menu' }).click();
+      await page.getByRole('menuitemcheckbox', { name: 'Dark mode' }).click();
+    }
+    await page.getByRole('button', { name: 'Paste text' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Paste text as a book' });
+    await expect(sheet).toBeVisible();
+    await expectNoProblems(page);
+    await page.keyboard.type('The sun is but a morning star.');
+    await expect(sheet).toContainText('1 page, 7 words');
+    await expectNoProblems(page);
+    if (dark) await page.screenshot({ path: 'test-results/screens/paste-text-dark.png' });
+    await sheet.getByRole('button', { name: 'Cancel' }).click();
+  }
+});
+
 test('each section, in light and dark', async ({ page }) => {
   await page.goto('/?os=linux&welcome=alice&practice=demo');
   for (const dark of [false, true]) {
