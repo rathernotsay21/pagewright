@@ -14,4 +14,6 @@ Installed copies find new versions through `latest.json`, which the workflow wri
 
 The update files are signed with the release key: the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. The app trusts only the matching public key in `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`), and each build checks its signatures against that key, so a mismatched key fails the build instead of shipping updates nobody can install. Keep the private key and its password backed up: if they are lost, copies already installed can't take another update until they are reinstalled by hand with a new key.
 
-Signing is switched on only for release builds (`--config src-tauri/tauri.updater.conf.json`), so `npm run tauri build` works without the key.
+This is separate from Windows code signing, which the setup program doesn't have yet. The code signing policy is in both `README.md` and `.github/release-notes.md`, because SignPath Foundation wants it on the home page and the download page: change them together.
+
+Signing updates is switched on only for release builds (`--config src-tauri/tauri.updater.conf.json`), so `npm run tauri build` works without the key.

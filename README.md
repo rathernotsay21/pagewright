@@ -93,6 +93,8 @@ Windows 10 or 11, 64-bit.
 
 If Windows blocks the file and there is no **Run anyway**, Smart App Control is on. It refuses apps that aren't signed and can't make an exception for one app, so Pagewright only runs there with it turned off (Windows Security › App & browser control). That lowers your computer's protection for every app, so think twice before turning it off for this one.
 
+To uninstall Pagewright, open Windows Settings › Apps and find it in the list. Your library stays on the computer unless you tick **Delete the application data**.
+
 ### Debian, Ubuntu and Pop!\_OS
 
 64-bit Intel or AMD. Debian 12, Ubuntu 22.04, Pop!\_OS 22.04 or later.
@@ -135,6 +137,8 @@ Settings › Your data can back up your library to a file, restore one, and show
 
 Pagewright goes online only when you use Free classics: to search Project Gutenberg, show the covers of the results, and download a book you pick. If you turn on **Check for updates** (it starts off), it also asks GitHub once a day for the newest release's `latest.json`, and downloads a new version only when you click Install. It sends no analytics and has no account. Classics on the starter shelf come with the app and need no connection.
 
+On Windows, Pagewright's window is drawn by Microsoft's WebView2, which comes with Windows 11. If it's missing, the setup program downloads it from Microsoft. WebView2 can send diagnostic data about itself to Microsoft, under [Microsoft's privacy statement](https://privacy.microsoft.com/privacystatement); Windows Settings › Privacy & security › Diagnostics & feedback limits how much.
+
 ## Keyboard and screen readers
 
 Everything works from the keyboard, and Ctrl+/ (⌘/ on a Mac) lists the shortcuts. While you type a page, Esc pauses it, and Tab then reaches the buttons.
@@ -145,6 +149,7 @@ On Linux, the app has been tried with the Orca screen reader. Press Insert+Z onc
 
 - Linux computers with an NVIDIA graphics card haven't been tested. Pagewright draws without the graphics card on Linux, whichever one you have, so it doesn't depend on its driver.
 - Books you added before version 0.6.29 keep the text and chapters they were added with. To get the better chapters for a Project Gutenberg book, remove it, quit and reopen Pagewright, and add it again. If its chapters changed, its progress starts over; your stats keep every page.
+- On Windows, input methods for languages such as Vietnamese or Japanese haven't been tried yet.
 
 [Open an issue](https://github.com/rathernotsay21/pagewright/issues) if something else goes wrong.
 
@@ -174,6 +179,19 @@ cd src-tauri && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
 How releases are made: see [RELEASING.md](RELEASING.md).
+
+## Code signing policy
+
+The Windows setup program isn't signed yet. Pagewright is applying to SignPath Foundation, which signs open-source software for free. If it's accepted:
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Committers and reviewers: [rathernotsay21](https://github.com/rathernotsay21)
+- Approvers: [rathernotsay21](https://github.com/rathernotsay21)
+
+Only setup programs that this repository's [Release workflow](.github/workflows/release.yml) builds from a tagged version will be signed, and an approver approves each one by hand.
+
+**Privacy:** this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. [Your data](#your-data) says when Pagewright goes online and what WebView2 does on Windows.
 
 ## Credits
 
