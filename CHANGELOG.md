@@ -2,6 +2,11 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.30 (2026-12-22)
+
+- On the Mac, the installer's window shows what to do: drag Pagewright into Applications, then the three steps for opening it the first time, since macOS can't verify it yet.
+- The Mac app's smallest icon, as Finder shows it in title bars and lists on a non-Retina screen, was coloured noise. It's the book again.
+
 ## 0.6.29 (2026-12-22)
 
 - Project Gutenberg books import better, checked with 30 of them, from Pride and Prejudice to Don Quixote. When Gutenberg cuts a long book into files, the end of a chapter no longer turns into a section of its own under the next chapter's name. Picture placeholders are gone (The Count of Monte Cristo had you type "20009m" and the like more than 400 times), short poems keep their own section, a heading by itself no longer makes a one-line page, and more kinds of contents lists are skipped.

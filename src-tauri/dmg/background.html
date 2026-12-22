@@ -1,0 +1,110 @@
+<!doctype html>
+<!-- The Mac installer window's background. Finder draws the two icons, their names and the title bar
+     on top, at the places settings.py gives. After a change here, run
+     node scripts/dmg-background.ts, which draws background.png and background@2x.png. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Pagewright installer window</title>
+    <style>
+      @font-face {
+        font-family: 'Instrument Sans';
+        font-weight: 100 900;
+        src: url('../../src/lib/ui/fonts/instrument-sans-latin-wght-normal.woff2') format('woff2');
+      }
+      @font-face {
+        font-family: 'Literata';
+        font-weight: 200 900;
+        src: url('../../src/lib/ui/fonts/literata-latin-wght-normal.woff2') format('woff2');
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      /* 440 px are in the window; the rest is spare, for title bars of another height. */
+      body {
+        position: relative;
+        width: 660px;
+        height: 480px;
+        background: #f6f0e8;
+        color: #2a1f19;
+        font: 13px/1.45 'Instrument Sans';
+      }
+      h1 {
+        padding-top: 28px;
+        text-align: center;
+        font: 600 22px/1.3 'Literata';
+      }
+      svg {
+        position: absolute;
+        top: 149px;
+        left: 276px;
+      }
+      footer {
+        position: absolute;
+        inset: 284px 0 0;
+        padding: 16px 40px;
+        border-top: 1px solid #e0d5c7;
+        background: #fffaf4;
+        color: #5f5045;
+      }
+      h2 {
+        margin-bottom: 12px;
+        font: 500 13px/1.3 'Instrument Sans';
+      }
+      ol {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 28px;
+        list-style: none;
+      }
+      b {
+        display: block;
+        margin-bottom: 5px;
+        color: #9a4527;
+        font: 600 15px/1.3 'Literata';
+      }
+      strong {
+        display: block;
+        margin-bottom: 5px;
+        color: #2a1f19;
+        font: 600 14px/1.35 'Instrument Sans';
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Drag Pagewright into Applications</h1>
+    <svg
+      width="108"
+      height="20"
+      fill="none"
+      stroke="#9a4527"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <path d="M2 10H105M97 3l8 7-8 7" />
+    </svg>
+    <footer>
+      <h2>The first time you open it</h2>
+      <ol>
+        <li>
+          <b>1</b>
+          <strong>Open Pagewright</strong>
+          macOS says it can’t verify it. Click Done.
+        </li>
+        <li>
+          <b>2</b>
+          <strong>Open System Settings</strong>
+          Go to Privacy &amp; Security and scroll down.
+        </li>
+        <li>
+          <b>3</b>
+          <strong>Click Open Anyway</strong>
+          It’s next to Pagewright. You only do this once.
+        </li>
+      </ol>
+    </footer>
+  </body>
+</html>

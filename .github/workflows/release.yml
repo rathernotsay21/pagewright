@@ -82,7 +82,13 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          args: --target universal-apple-darwin --bundles app,dmg --config src-tauri/tauri.updater.conf.json
+          args: --target universal-apple-darwin --bundles app --config src-tauri/tauri.updater.conf.json
+      # Not Tauri's own DMG, whose window comes out plain here: see src-tauri/dmg/settings.py.
+      - name: Make the installer
+        run: |
+          version=$(node -p "require('./package.json').version")
+          bundle=src-tauri/target/universal-apple-darwin/release/bundle
+          scripts/mac-dmg.sh "$bundle/macos/Pagewright.app" "$bundle/dmg/Pagewright_${version}_universal.dmg"
       - uses: actions/upload-artifact@v7
         with:
           name: pagewright-macos-dmg
