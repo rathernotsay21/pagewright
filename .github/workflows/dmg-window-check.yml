@@ -1,0 +1,40 @@
+# Test only: builds the installer window around the released app and prints pictures of it.
+name: DMG window check
+on:
+  push:
+    branches: ['claude/project-thread-n24cgy']
+permissions:
+  contents: read
+jobs:
+  window:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get the released app
+        run: |
+          curl -sSfL -o old.dmg https://github.com/rathernotsay21/pagewright/releases/download/v0.6.28/Pagewright_0.6.28_universal.dmg
+          hdiutil attach -readonly -nobrowse -mountpoint /tmp/old old.dmg
+          ditto /tmp/old/Pagewright.app app/Pagewright.app
+          hdiutil detach /tmp/old
+      - run: python3 --version && time scripts/mac-dmg.sh app/Pagewright.app out/Pagewright_test_universal.dmg && ls -l old.dmg out
+      - run: scripts/mac-open-check.sh out/*.dmg macos
+      - name: Pictures
+        run: |
+          cat > w.swift <<'S'
+          import CoreGraphics
+          let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+          for w in all where w["kCGWindowLayer"] as? Int == 0 { print(w["kCGWindowOwnerName"] ?? "", w["kCGWindowNumber"] ?? "", w["kCGWindowBounds"] ?? "") }
+          S
+          shot() {
+            open out/*.dmg; sleep 12
+            swift w.swift
+            screencapture -x "$1.png"
+            sips -g pixelWidth -g pixelHeight "$1.png"
+            sips -s format jpeg -s formatOptions 70 "$1.png" --out "$1.jpg" >/dev/null
+            echo "BEGIN $1"; base64 -b 1000 -i "$1.jpg"; echo "END $1"
+            ls -laO /Volumes/Pagewright
+            hdiutil detach /Volumes/Pagewright
+          }
+          shot light
+          defaults write -g AppleInterfaceStyle Dark; killall Finder; sleep 5
+          shot dark
