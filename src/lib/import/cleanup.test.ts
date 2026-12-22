@@ -43,6 +43,10 @@ describe('looksLikeMatter', () => {
   it.each([
     'Contents',
     'Table of Contents',
+    'DETAILED CONTENTS.',
+    'TABLE DES MATIÈRES',
+    'Inhaltsverzeichnis',
+    'Índice',
     'Copyright',
     'Colophon',
     'Index',
@@ -51,9 +55,12 @@ describe('looksLikeMatter', () => {
   ])('%s is front or back matter', (title) => {
     expect(looksLikeMatter(title)).toBe(true);
   });
-  it.each(['Chapter 1', 'Down the Rabbit-Hole', 'Indexing the Stars'])('%s is not', (title) => {
-    expect(looksLikeMatter(title)).toBe(false);
-  });
+  it.each(['Chapter 1', 'Down the Rabbit-Hole', 'Indexing the Stars', 'Inhalt der Flasche 7'])(
+    '%s is not',
+    (title) => {
+      expect(looksLikeMatter(title)).toBe(false);
+    },
+  );
 });
 
 describe('Gutenberg ebooks', () => {
@@ -93,6 +100,75 @@ describe('Gutenberg ebooks', () => {
     expect(chapters[1]?.paragraphs[0]).toBe('PART TWO');
   });
 
+  it('types a heading alone with what follows, however short, and past a contents list', () => {
+    const chapters = book([
+      { title: 'Sonnets', paragraphs: [long('beauty')] },
+      { title: 'THE END', paragraphs: ['THE END'] },
+      { title: 'HAMLET', paragraphs: ['HAMLET'] },
+      { title: 'Contents', paragraphs: ['Contents', 'ACT I'], skipped: true },
+      { title: 'Dramatis Personæ', paragraphs: ['Dramatis Personæ', 'HAMLET, Prince of Denmark'] },
+      { title: 'ACT I', paragraphs: ['ACT I', long('ghost')] },
+    ]);
+    expect(chapters.map((chapter) => [chapter.title, chapter.paragraphs.length])).toEqual([
+      ['Sonnets', 2],
+      ['Contents', 2],
+      ['HAMLET', 3],
+      ['ACT I', 2],
+    ]);
+    expect(chapters[0]?.paragraphs.at(-1)).toBe('THE END');
+  });
+
+  it('keeps a short poem as a section of its own', () => {
+    const chapters = book([
+      { title: 'Song', paragraphs: ['Song', long('grass')] },
+      { title: 'To You', paragraphs: ['To You', 'Stranger, why should you not speak to me?'] },
+      { title: 'Shut Not Your Doors', paragraphs: ['Shut Not Your Doors', long('library')] },
+      { title: 'Thou Reader', paragraphs: ['Thou Reader', 'Therefore for thee these chants.'] },
+      { title: 'BOOK II', paragraphs: ['BOOK II', 'Starting from Paumanok'] },
+      { title: '1', paragraphs: ['1', 'Starting from fish-shape Paumanok where I was born,'] },
+    ]);
+    expect(chapters.map((chapter) => chapter.title)).toEqual([
+      'Song',
+      'To You',
+      'Shut Not Your Doors',
+      'Thou Reader',
+      '1',
+    ]);
+    expect(chapters.at(-1)?.paragraphs[0]).toBe('BOOK II');
+  });
+
+  it('skips a list of the chapters under a name of its own', () => {
+    const chapters = book([
+      {
+        title: 'por Miguel de Cervantes Saavedra',
+        paragraphs: [
+          'por Miguel de Cervantes Saavedra',
+          'Prólogo',
+          'Que trata de la condición del famoso hidalgo',
+          'De la primera salida que hizo',
+          'De la graciosa manera que tuvo',
+          'De lo que le sucedió',
+        ],
+      },
+      { title: 'PRÓLOGO', paragraphs: [long('lector')] },
+      {
+        title: 'Capítulo primero. Que trata de la condición del famoso hidalgo',
+        paragraphs: [long('lugar')],
+      },
+      { title: 'Capítulo II. De la primera salida que hizo', paragraphs: [long('salida')] },
+      { title: 'Capítulo III. De la graciosa manera que tuvo', paragraphs: [long('venta')] },
+      { title: 'Capítulo IV. De lo que le sucedió', paragraphs: [long('caballero')] },
+    ]);
+    expect(chapters.map((chapter) => chapter.skipped)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+
   it('leaves out notes Project Gutenberg and transcribers add', () => {
     const chapters = book([
       {
@@ -115,5 +191,10 @@ describe('Gutenberg ebooks', () => {
       { title: 'Section 2', paragraphs: [long('magi')] },
     ]);
     expect(chapters.at(-1)?.title).toBe('The Book');
+    // No chapter list at all, as in Project Gutenberg's older Chinese books.
+    const whole = book([
+      { title: 'Front matter', paragraphs: ['Language: Chinese', long('西遊西遊')] },
+    ]);
+    expect(whole).toEqual([{ title: 'The Book', paragraphs: [long('西遊西遊')], skipped: false }]);
   });
 });

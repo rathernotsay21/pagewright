@@ -205,7 +205,7 @@
 
   <section aria-labelledby="chapters-heading">
     <h2 id="chapters-heading">Chapters</h2>
-    <ol class="chapters">
+    <ol class="chapters" role="list">
       {#each book.chapters as chapter, index (index)}
         {const numbers = $derived(chapterPages[index] ?? [])}
         {const typedHere = $derived(numbers.filter((page) => done[page - 1]).length)}
@@ -260,7 +260,7 @@
             </button>
           </div>
           {#if expanded && !chapter.skipped}
-            <ol class="grid" aria-label={`Pages of ${chapter.title}`}>
+            <ol class="grid" role="list" aria-label={`Pages of ${chapter.title}`}>
               {#each numbers as page (page)}
                 {const state = $derived(
                   page === resume ? 'current' : done[page - 1] ? 'done' : 'new',

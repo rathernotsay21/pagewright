@@ -1,3 +1,4 @@
+import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { importEpub, resolvePath } from './epub';
 import { bookOf, fixture, outline } from './fixtures';
@@ -48,6 +49,23 @@ describe('extractText', () => {
       new Set(),
     );
     expect(file.paragraphs).toEqual(['Word and more.', 'Last.']);
+  });
+
+  it("leaves out what Gutenberg's picture-free ebooks put in a picture's place", () => {
+    const file = extractText(
+      html(
+        '<h2><span id="img_images_ch2.jpg">He rode a black horse. CHAPTER II.</span></h2>' +
+          '<p><span id="img_images_m.jpg">M</span>R. BENNET was among the earliest.</p>' +
+          '<div class="fig"><span id="img_images_20009m.jpg">20009m </span><br/></div>' +
+          '<div><span id="img_images_i1.jpg">[Illustration: Edmond Dantès]</span></div><p>Last.</p>',
+      ),
+      new Set(),
+    );
+    expect(file.paragraphs).toEqual([
+      'He rode a black horse. CHAPTER II.',
+      'MR. BENNET was among the earliest.',
+      'Last.',
+    ]);
   });
 
   it('marks table-of-contents anchors, even inside headings', () => {
@@ -119,6 +137,38 @@ describe('importEpub', () => {
     const text = JSON.stringify(book.chapters);
     expect(text).not.toMatch(/Project Gutenberg|\[Pg \d+\]/);
     expect(outline(book)).toMatchSnapshot();
+  });
+
+  it('ends a chapter where it ends when Gutenberg cut the book into files by size', () => {
+    const page = (body: string) => strToU8(`<html><body>${body}</body></html>`);
+    const erst = 'Als Gregor Samsa eines Morgens aus unruhigen Träumen erwachte.';
+    const rest =
+      'Und so brach er denn hervor, er wußte wirklich nicht, was er zuerst retten sollte.';
+    const link = (order: number, title: string, src: string) =>
+      `<navPoint playOrder="${String(order)}"><navLabel><text>${title}</text></navLabel><content src="${src}"/></navPoint>`;
+    const epub = zipSync({
+      'META-INF/container.xml': strToU8(
+        '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>',
+      ),
+      'book.opf': strToU8(
+        '<package><metadata><title>Die Verwandlung</title></metadata><manifest>' +
+          '<item id="a" href="a.xhtml" media-type="application/xhtml+xml"/>' +
+          '<item id="b" href="b.xhtml" media-type="application/xhtml+xml"/>' +
+          '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>' +
+          '</manifest><spine toc="ncx"><itemref idref="a"/><itemref idref="b"/></spine></package>',
+      ),
+      'toc.ncx': strToU8(
+        `<ncx><navMap>${link(1, 'I.', 'a.xhtml#c1')}${link(2, 'II.', 'a.xhtml#c2')}${link(3, 'III.', 'b.xhtml#c3')}</navMap></ncx>`,
+      ),
+      'a.xhtml': page(`<h2 id="c1">I.</h2><p>${erst}</p><h2 id="c2">II.</h2><p>${erst}</p>`),
+      'b.xhtml': page(`<p>${rest}</p><h2 id="c3">III.</h2><p>${erst}</p>`),
+    });
+    const { chapters } = bookOf(importEpub(epub, 'pg22367.epub'));
+    expect(chapters.map((chapter) => [chapter.title, chapter.paragraphs])).toEqual([
+      ['I.', ['I.', erst]],
+      ['II.', ['II.', erst, rest]],
+      ['III.', ['III.', erst]],
+    ]);
   });
 
   it('explains a DRM-locked book instead of importing it', () => {

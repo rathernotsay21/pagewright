@@ -133,6 +133,35 @@ test('pausing stops the clock and keeps the place', async ({ page }) => {
   await expect(char(page, 7)).toHaveAttribute('data-s', 'correct');
 });
 
+test('the keyboard is never stuck in the page while paused', async ({ page }) => {
+  await openSample(page);
+  await typeText(page, 'CHA');
+  await page.keyboard.press('Escape');
+  const resume = page.getByRole('button', { name: 'Resume' });
+  await expect(resume).toBeFocused();
+  // Tab goes round every button and comes back, without stopping in the text.
+  const visited: string[] = [];
+  for (let presses = 0; presses < 12; presses += 1) {
+    await page.keyboard.press('Tab');
+    visited.push(
+      await page.evaluate(() => {
+        const at = document.activeElement;
+        return at?.getAttribute('aria-label') ?? at?.textContent.trim() ?? '';
+      }),
+    );
+    if (visited.at(-1) === 'Resume') break;
+  }
+  expect(visited).toEqual(expect.arrayContaining(['Typing settings', 'Library', 'Resume']));
+  expect(visited).not.toContain('Type the page');
+  // Nor does a click on the text take the keys while they do nothing there.
+  await page.locator('.page').click();
+  await expect(page.locator('textarea')).not.toBeFocused();
+  await resume.click();
+  await expect(page.getByRole('textbox', { name: 'Type the page' })).toBeFocused();
+  await typeText(page, 'P');
+  await expect(char(page, 3)).toHaveAttribute('data-s', 'correct');
+});
+
 test('text size is in the typing settings', async ({ page }) => {
   await openSample(page);
   await page.getByRole('button', { name: 'Typing settings' }).click();

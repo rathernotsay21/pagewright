@@ -46,7 +46,7 @@
     <h2 id="achievements">Achievements</h2>
     <p class="meta">{earnedCount} of {achievements.length} earned</p>
   </header>
-  <ul class="badges">
+  <ul class="badges" role="list">
     {#each achievements as achievement (achievement.id)}
       {const at = $derived(earnedAt.get(achievement.id))}
       {const progress = $derived(at === undefined ? toward[achievement.id] : undefined)}

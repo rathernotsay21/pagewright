@@ -28,7 +28,7 @@
       {#if pairs.length === 0}
         <p class="hint">Type a few more pages to see these.</p>
       {:else}
-        <ol class="pairs">
+        <ol class="pairs" role="list">
           {#each pairs as pair (pair.pair)}
             <li
               title="Average time from the first letter to the second, over {pair.attempts} times typed"

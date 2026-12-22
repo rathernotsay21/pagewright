@@ -91,3 +91,18 @@ test('focus returns where it was', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden();
   await expect(menu).toBeFocused();
 });
+
+test('a closed dialog holds nothing', async ({ page }) => {
+  // WebKitGTK loses labels and named sections that were in a dialog before it opened, and Orca
+  // then says nothing for the switches in Settings. So dialogs are filled as they open.
+  await page.goto('/?os=linux');
+  const inside = page.locator('dialog:not([open]) *');
+  await expect(page.getByRole('tab').or(page.getByRole('radio')).first()).toBeVisible();
+  await expect(inside).toHaveCount(0);
+  await page.keyboard.press('Control+,');
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await expect(settings.getByRole('switch', { name: /^Dark mode/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await expect(inside).toHaveCount(0);
+});

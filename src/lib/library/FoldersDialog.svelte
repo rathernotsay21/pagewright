@@ -17,7 +17,7 @@
 <Dialog title="Library folders" {open} {onclose}>
   <p class="lead">New books in these folders join your library each time Pagewright starts.</p>
   {#if folders.length > 0}
-    <ul>
+    <ul role="list">
       {#each folders as folder (folder)}
         <li>
           <span class="path" title={folder}>{folder}</span>
