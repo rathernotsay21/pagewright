@@ -4,7 +4,7 @@ Pagewright follows semantic versioning.
 
 ## 0.6.37 (2026-12-22)
 
-- The note on Free classics is clearer for readers outside the US: some books may still be under copyright there, so check the laws where you live before downloading one, not only before sharing it.
+- The note on Free classics is now just under the search box, where it shows before you download anything, and it's clearer for readers outside the US: some books may still be under copyright there, so check the laws where you live before downloading one, not only before sharing it.
 
 ## 0.6.36 (2026-12-22)
 

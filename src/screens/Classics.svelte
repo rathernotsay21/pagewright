@@ -187,6 +187,10 @@
       Search
     </button>
   </form>
+  <p class="credit">
+    Books from Project Gutenberg are free in the United States. Some books may still be under
+    copyright elsewhere, so check the laws where you live before downloading.
+  </p>
 
   {#if searching}
     <section
@@ -293,11 +297,6 @@
       </button>.
     </p>
   {/if}
-
-  <p class="credit">
-    Books from Project Gutenberg are free in the United States. Some books may still be under
-    copyright elsewhere, so check the laws where you live before downloading.
-  </p>
 </div>
 
 <style>
@@ -495,8 +494,8 @@
     min-height: 40px;
   }
 
+  /* Close under the search it's about. */
   .credit {
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--color-line);
+    margin-top: calc(var(--space-3) - var(--space-6));
   }
 </style>
