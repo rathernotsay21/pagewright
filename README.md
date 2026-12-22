@@ -44,7 +44,7 @@ Click a cover to open the book's page. **Continue** picks up where you left off.
 
 ![Free classics: a search box for Project Gutenberg and the starter shelf of classic book covers, each with an Add button.](docs/screenshots/classics.webp)
 
-**Free classics** (Ctrl+3, ⌘3 on a Mac) has a starter shelf of 30 classics and five famous papers that come with Pagewright. Click **Add** on any of them, no connection needed. Above it, search Project Gutenberg's free books by title or author and language, and click **Add** to download one into your library. Book info links each free book to its source page.
+**Free classics** (Ctrl+3, ⌘3 on a Mac) has a starter shelf of 26 classics and four famous papers that come with Pagewright. Click **Add** on any of them, no connection needed. Above it, search Project Gutenberg's free books by title or author and language, and click **Add** to download one into your library. Book info links each free book to its source page.
 
 ## Watch yourself improve
 

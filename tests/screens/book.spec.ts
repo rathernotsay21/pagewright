@@ -51,12 +51,12 @@ test('the book page', async ({ page }) => {
 });
 
 test('a long chapter name is cut short instead of widening the page', async ({ page }) => {
-  // Chapter VI's name is 230 characters long.
-  await openBook(page, 'src-tauri/classics/a-room-with-a-view.epub', 'A Room with a View');
+  // No. 49's name is 148 characters long.
+  await openBook(page, 'src-tauri/classics/the-federalist-papers.epub', 'The Federalist Papers');
   const parts = [
-    page.getByRole('heading', { name: 'A Room with a View' }),
-    page.getByRole('button', { name: /^Chapter VI The Reverend Arthur Beebe/ }),
-    page.getByRole('button', { name: /^Skip Chapter VI The Reverend Arthur Beebe/ }),
+    page.getByRole('heading', { name: 'The Federalist Papers' }),
+    page.getByRole('button', { name: /^FEDERALIST No\. 49\. Method of Guarding/ }),
+    page.getByRole('button', { name: /^Skip FEDERALIST No\. 49\. Method of Guarding/ }),
   ];
   for (const width of [1200, 720]) {
     await page.setViewportSize({ width, height: 800 });
