@@ -65,6 +65,44 @@ fn copy_into(connection: &Connection, path: &Path) -> Result<(), StorageError> {
     })
 }
 
+fn setting(connection: &Connection, key: &str) -> Result<Option<String>, StorageError> {
+    Ok(connection
+        .query_row("SELECT value FROM settings WHERE key = ?1", [key], |row| {
+            row.get(0)
+        })
+        .optional()?)
+}
+
+/// The library folders setting; a value that can't be read counts as none.
+fn library_folders(connection: &Connection) -> Result<Vec<String>, StorageError> {
+    Ok(setting(connection, "libraryFolders")?
+        .and_then(|json| serde_json::from_str(&json).ok())
+        .unwrap_or_default())
+}
+
+/// Drops the library folders of a backup made on another computer, which would be reported as
+/// missing at every start. A folder this library already used stays even when it's missing, since
+/// it may be on a drive that isn't plugged in.
+fn forget_missing_folders(
+    connection: &Connection,
+    folders_before: &[String],
+) -> Result<(), StorageError> {
+    let restored = library_folders(connection)?;
+    let kept: Vec<&String> = restored
+        .iter()
+        .filter(|folder| folders_before.contains(folder) || Path::new(folder).is_dir())
+        .collect();
+    if kept.len() < restored.len() {
+        let json = serde_json::to_string(&kept)
+            .map_err(|error| StorageError::Failed(error.to_string()))?;
+        connection.execute(
+            "UPDATE settings SET value = ?1 WHERE key = 'libraryFolders'",
+            [json],
+        )?;
+    }
+    Ok(())
+}
+
 impl Store {
     pub fn back_up(&self, to: &Path) -> Result<BackupSummary, StorageError> {
         let connection = self.connection()?;
@@ -106,13 +144,8 @@ impl Store {
     ) -> Result<BackupSummary, StorageError> {
         let summary = Self::inspect_backup(from)?;
         let mut connection = self.connection()?;
-        let last_backup: Option<String> = connection
-            .query_row(
-                "SELECT value FROM settings WHERE key = 'lastBackupAt'",
-                [],
-                |row| row.get(0),
-            )
-            .optional()?;
+        let last_backup = setting(&connection, "lastBackupAt")?;
+        let folders_before = library_folders(&connection)?;
         // The copy goes to its partial name first: `from` may be the copy kept last time.
         let kept = partial_path(keep_current_at);
         copy_into(&connection, &kept)?;
@@ -129,6 +162,10 @@ impl Store {
                  WHERE CAST(excluded.value AS INTEGER) > CAST(settings.value AS INTEGER)",
                 [last_backup],
             )?;
+        }
+        // Undo puts the library back exactly as it was; only a backup can come from elsewhere.
+        if from != keep_current_at {
+            forget_missing_folders(&connection, &folders_before)?;
         }
         std::fs::rename(&kept, keep_current_at).map_err(|error| {
             StorageError::Failed(format!(
@@ -225,6 +262,37 @@ mod tests {
             store.load_settings().unwrap()["lastBackupAt"],
             "1800000000000"
         );
+    }
+
+    #[test]
+    fn restoring_forgets_folders_that_are_only_on_the_other_computer() {
+        let folder = Folder::new("backup-folders");
+        let here = folder.join("here");
+        std::fs::create_dir_all(&here).unwrap();
+        let here = here.to_str().unwrap();
+        let as_setting = |folders: &[&str]| serde_json::to_string(folders).unwrap();
+
+        // The other computer's library, with a folder both computers have and one only it has.
+        let other = Store::open(&folder.join("other.sqlite3"));
+        let from_other = as_setting(&["/Users/other/Books", "/unplugged/Books", here]);
+        other.save_setting("libraryFolders", &from_other).unwrap();
+        let backup = folder.join("backup.sqlite3");
+        other.back_up(&backup).unwrap();
+
+        // This library already used a folder on a drive that isn't plugged in now.
+        let store = Store::open(&folder.join("library.sqlite3"));
+        let before = as_setting(&["/unplugged/Books", "/unplugged/Papers"]);
+        store.save_setting("libraryFolders", &before).unwrap();
+        let kept = folder.join("library-before-restore.sqlite3");
+        store.restore(&backup, &kept).unwrap();
+        assert_eq!(
+            store.load_settings().unwrap()["libraryFolders"],
+            as_setting(&["/unplugged/Books", here])
+        );
+
+        // Undo brings every folder back, plugged in or not.
+        store.restore(&kept, &kept).unwrap();
+        assert_eq!(store.load_settings().unwrap()["libraryFolders"], before);
     }
 
     #[test]

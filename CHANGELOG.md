@@ -2,6 +2,12 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.28 (2026-12-21)
+
+- Restoring a backup made on another computer no longer brings along library folders this computer doesn't have, which Pagewright then said it couldn't open every time it started. Folders you already used here stay, even on a drive that isn't plugged in.
+- Each release now opens the Mac app on a Mac before it's published, as it already did for Linux, so a version that doesn't open can't go out.
+- Importing and memory are measured too, in docs/speed.md. A 3 MB book imports in well under a second.
+
 ## 0.6.27 (2026-12-21)
 
 - A big library opens quickly. With 300 books, the Library used to wait for every cover before it showed (about 1.3 s on Linux); now it waits only for the first screen's covers and reads the rest behind them (about 0.65 s). Switching back to the Library is quicker too.
