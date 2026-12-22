@@ -86,19 +86,20 @@ if (mode === 'app') {
     await page.getByRole('button', { name: /^(Continue|Start typing)/ }).first().click();
     await page.getByRole('textbox', { name: 'Type the page' }).waitFor();
     await page.evaluate(() => (window.marker = 'same page'));
-    const first = await page.evaluate(() => [...document.querySelectorAll('[data-i]')].slice(0, 40).map((s) => s.textContent).join(''));
-    const sent = first.replace(/[^A-Za-z ,.'].*$/s, '').slice(0, 24);
-    keys(sent.replace(/[+^%~(){}[\]]/g, '{$&}'));
-    await wait(500);
+    // The page's first 40 characters, with Return where a line ends.
+    const chars = await page.evaluate(() => [...document.querySelectorAll('[data-i]')].slice(0, 40).map((s) => (s.classList.contains('break') ? '{ENTER}' : s.textContent)));
+    const sent = { length: chars.length };
+    keys(chars.map((c) => (/^[+^%~(){}[\]]$/.test(c) ? `{${c}}` : c)).join(''));
+    await wait(800);
     const right = await page.locator("[data-s='correct']").count();
-    if (right !== sent.length) throw new Error(`typed ${JSON.stringify(sent)}, ${right} right`);
+    if (right !== sent.length) throw new Error(`typed ${JSON.stringify(chars.join(''))}, ${right} right`);
     keys('{F5}'); keys('^p'); keys('{F7}'); keys('{F3}'); await wait(1500);
     shot('2-typing');
     if ((await page.evaluate(() => window.marker)) !== 'same page') throw new Error('the page reloaded');
     if ((await page.locator("[data-s='correct']").count()) !== sent.length) throw new Error('typed letters changed');
     keys('^{BACKSPACE}'); await wait(300);
     if ((await page.locator("[data-s='correct']").count()) >= sent.length) throw new Error('Ctrl+Backspace did nothing');
-    return JSON.stringify(sent);
+    return JSON.stringify(chars.join(''));
   });
   await step('F11 full screen and back, Ctrl+2 and Ctrl+1', async () => {
     const h = () => page.evaluate(() => innerHeight);
@@ -132,10 +133,19 @@ if (mode === 'app') {
     if (found.length !== 3) throw new Error(JSON.stringify(found));
     return JSON.stringify(found);
   });
-  await step('Show file in folder selects it in File Explorer', async () => {
-    await invoke(page, 'file_reveal', { path: `${books}\\Café & 100% Fun.txt` });
-    return until('Explorer selection', () => ps(`[Console]::OutputEncoding=[Text.Encoding]::UTF8; $w=(New-Object -ComObject Shell.Application).Windows(); foreach($x in $w){ foreach($i in $x.Document.SelectedItems()){ $i.Path } }`));
-  });
+  const selected = () => ps(`[Console]::OutputEncoding=[Text.Encoding]::UTF8; $w=(New-Object -ComObject Shell.Application).Windows(); foreach($x in $w){ foreach($i in $x.Document.SelectedItems()){ $i.Path } }`);
+  const closeExplorer = async () => { ps(`(New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }`); await wait(2500); };
+  const cafe = `${books}\\Café & 100% Fun.txt`, third = `${books}\\Third Book.txt`;
+  for (const [name, path, close, how] of [
+    ['first window', cafe, false, 'app'], ['window already open', third, true, 'app'], ['new window again', cafe, true, 'app'],
+    ['explorer /select', third, true, 'explorer'],
+  ])
+    await step(`Show file in folder, ${name}`, async () => {
+      if (how === 'app') await invoke(page, 'file_reveal', { path });
+      else ps(`Start-Process explorer -ArgumentList '/select,"${path}"'`);
+      try { const got = await until('Explorer selection', selected, 9000); if (got !== path) throw new Error(got); shot(`e-${name.replace(/\W+/g, '-')}`); return got; }
+      finally { if (close) await closeExplorer(); }
+    });
   await step('Ctrl+V on the Library opens Paste text with the words', async () => {
     ps(`(New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() }`);
     ps(`Set-Clipboard -Value 'It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.'`);

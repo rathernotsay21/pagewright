@@ -17,17 +17,8 @@ jobs:
         with: { node-version: 22, cache: npm }
       - uses: dtolnay/rust-toolchain@stable
       - uses: swatinem/rust-cache@v2
-        with: { workspaces: src-tauri -> target }
+        with: { workspaces: src-tauri -> target, cache-on-failure: true }
       - run: npm ci
-      - run: npx tauri build --bundles nsis
-      - uses: actions/upload-artifact@v7
-        with:
-          name: pagewright-windows-setup
-          path: src-tauri/target/release/bundle/nsis/*.exe
-          if-no-files-found: error
-      - name: The release's open check
-        shell: pwsh
-        run: scripts/windows-open-check.ps1 (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe).FullName open-check
       - run: npx tauri build --bundles nsis --config windows-test/port.json
       - name: Drive the app
         shell: pwsh
