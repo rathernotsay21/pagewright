@@ -154,7 +154,8 @@ test('the keyboard is never stuck in the page while paused', async ({ page }) =>
   expect(visited).toEqual(expect.arrayContaining(['Typing settings', 'Library', 'Resume']));
   expect(visited).not.toContain('Type the page');
   // Nor does a click on the text take the keys while they do nothing there.
-  await page.locator('.page').click();
+  // On the first line, since the pause card covers the middle.
+  await char(page, 0).click();
   await expect(page.locator('textarea')).not.toBeFocused();
   await resume.click();
   await expect(page.getByRole('textbox', { name: 'Type the page' })).toBeFocused();
