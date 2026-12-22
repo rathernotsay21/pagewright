@@ -108,8 +108,8 @@ pub fn read_image(path: &Path) -> Result<(Vec<u8>, &'static str), FileError> {
     Ok((bytes, kind))
 }
 
-/// Shows a file selected in File Explorer. Asks Explorer through the shell: `explorer /select`
-/// opens the folder but can leave the file unselected.
+/// Shows a file selected in File Explorer. Asks through the shell, which says when it couldn't:
+/// `explorer /select` reports failure even when it worked.
 #[cfg(windows)]
 pub fn reveal(path: &Path) -> Result<(), FileError> {
     use windows::core::HSTRING;
