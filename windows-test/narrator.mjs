@@ -1,6 +1,6 @@
 // Test only: walks the app with Narrator on and reads back what it said (Narrator+Ctrl+X copies it).
 import { spawn } from 'node:child_process';
-import { front, key, launch, openBook, ps, results, shot, step, stopKeys, wait } from './lib.mjs';
+import { front, key, launch, openBook, ps, results, shot, step, stopKeys, wait, within } from './lib.mjs';
 
 for (const [path, name] of [['QuickStart', 'SkipQuickStart'], ['NoRoam', 'WinEnterLaunchEnabled']])
   ps(`New-Item 'HKCU:\\Software\\Microsoft\\Narrator\\${path}' -Force | Out-Null; Set-ItemProperty 'HKCU:\\Software\\Microsoft\\Narrator\\${path}' ${name} 1 -Type DWord`);
@@ -69,7 +69,7 @@ await step('Classics search', async () => {
 await step('Stats', async () => { await press('ctrl+5', 2500); await walk('tab', 14); shot('narrator-stats'); });
 await key('press insert+ctrl+win+n').catch(() => {});
 ps(`Stop-Process -Name Narrator -Force -ErrorAction SilentlyContinue; exit 0`);
-await browser.close().catch(() => {});
+await within(3000, "closing", browser.close()).catch(() => {});
 stopKeys();
 console.log(`${results.filter(Boolean).length} passed, ${results.filter((r) => !r).length} failed`);
 process.exit(0);

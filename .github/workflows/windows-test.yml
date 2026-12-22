@@ -56,7 +56,7 @@ jobs:
           Invoke-WebRequest https://www.unikey.org/assets/release/unikey46RC2-230919-win64.zip -OutFile unikey.zip -UseBasicParsing; Expand-Archive unikey.zip unikey
           Get-ChildItem unikey -Recurse -Filter *.exe | Get-AuthenticodeSignature | Out-String
       - shell: powershell
-        timeout-minutes: 25
+        timeout-minutes: 30
         run: |
           Start-Process (Get-Item setup/*-setup.exe).FullName -ArgumentList /S -Wait
           npm install --prefix windows-test --no-save playwright-core

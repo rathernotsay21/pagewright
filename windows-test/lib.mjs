@@ -56,9 +56,12 @@ export const shot = (name) => {
   }
 };
 export const results = [];
+/** Fails instead of waiting for ever when the app stops answering. */
+export const within = (ms, what, promise) =>
+  Promise.race([promise, wait(ms).then(() => { throw new Error(`no answer in ${ms} ms: ${what}`); })]);
 export async function step(name, run) {
   try {
-    const note = (await run()) ?? '';
+    const note = (await within(150000, name, run())) ?? '';
     results.push(true);
     console.log(`PASS ${name} ${note}`);
   } catch (error) {

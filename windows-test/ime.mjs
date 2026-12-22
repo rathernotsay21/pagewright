@@ -1,7 +1,7 @@
 // Test only: Windows' own input methods, a keyboard with dead keys, and UniKey.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { front, key, launch, leave, openBook, ps, results, shot, state, step, stopKeys, wait } from './lib.mjs';
+import { front, key, launch, leave, openBook, ps, results, shot, state, step, stopKeys, wait, within } from './lib.mjs';
 
 const { browser, page } = await launch();
 console.log('OS', ps('(Get-CimInstance Win32_OperatingSystem).Caption + " " + [Environment]::OSVersion.Version'), await page.evaluate(() => navigator.userAgent));
@@ -11,10 +11,6 @@ await front();
 console.log('TIPS', (await key('tips')).split(' | ').join('\n     '));
 
 await step('Open With while running', async () => { await openBook(page, 'Plain', 'Cat.'); await leave(page); });
-await step('Open With after a tap of Alt', async () => {
-  await front(); await key('press alt'); await wait(500); shot('after-alt');
-  await openBook(page, 'Alt', 'Cat.'); await leave(page);
-});
 
 const tips = {
   telex: '042a {c2cb2cf0-af47-413e-9780-8bc3a3c16068} {5fb02ec5-0a77-4684-b4fa-def8a2195628}',
@@ -78,7 +74,21 @@ if (unikey && existsSync(unikey)) {
       return judge(s, vietnamese, show(s));
     });
 }
-await browser.close().catch(() => {});
+for (const tap of ['shift+alt', 'alt', 'f10'])
+  await step(`typing goes on after ${tap}`, async () => {
+    const text = 'The cat sat.';
+    await key('press esc esc'); await openBook(page, `After ${tap.replace('+', ' ')}`, text);
+    await key('type The '); await key(`press ${tap}`); await wait(1500);
+    shot(`after-${tap}`);
+    const frozen = await within(3000, 'the page', state(page)).then(() => 'answers', () => 'FROZEN');
+    await key('type cat sat.'); await wait(800);
+    const s = await within(5000, 'the page after more keys', state(page));
+    const note = `${frozen} after the tap ${show(s)}`;
+    await leave(page);
+    if (frozen === 'FROZEN') throw new Error(note);
+    return judge(s, text, note);
+  });
+await within(3000, 'closing', browser.close()).catch(() => {});
 stopKeys();
 console.log(`${results.filter(Boolean).length} passed, ${results.filter((r) => !r).length} failed`);
 process.exit(0);

@@ -69,7 +69,7 @@ static class Keys {
       case "shift": return 0x10; case "ctrl": return 0x11; case "alt": return 0x12; case "altgr": return 0xA5; case "win": return 0x5B;
       case "caps": return 0x14; case "insert": return 0x2D; case "delete": return 0x2E; case "home": return 0x24; case "end": return 0x23;
       case "left": return 0x25; case "up": return 0x26; case "right": return 0x27; case "down": return 0x28;
-      case "hangul": return 0x15; case "f6": return 0x75; case "f12": return 0x7B;
+      case "hangul": return 0x15; case "f6": return 0x75; case "f10": return 0x79; case "f12": return 0x7B;
     }
     return (ushort)(us[n[0]] & 255);
   }
