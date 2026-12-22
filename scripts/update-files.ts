@@ -76,12 +76,14 @@ export function changelogNotes(changelog: string, version: string): string {
 
 /**
  * Which updater platform each installer serves. The universal Mac app runs on both
- * architectures. Linux apps installed from a .deb or .rpm look for their own kind first.
+ * architectures. Linux apps installed from a .deb or .rpm, and Windows ones from the setup
+ * program, look for their own kind first.
  */
 const kinds = [
   { suffix: '.app.tar.gz', platforms: ['darwin-aarch64', 'darwin-x86_64'] },
   { suffix: '.deb', platforms: ['linux-x86_64-deb'] },
   { suffix: '.rpm', platforms: ['linux-x86_64-rpm'] },
+  { suffix: '-setup.exe', platforms: ['windows-x86_64-nsis'] },
 ];
 
 interface Platform {

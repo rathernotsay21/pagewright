@@ -303,6 +303,8 @@ mod tests {
         Store::open(&path).save_setting("theme", "\"ink\"").unwrap();
         let reopened = Store::open(&path);
         assert_eq!(reopened.load_settings().unwrap()["theme"], "\"ink\"");
+        // Windows won't delete a file that's still open.
+        drop(reopened);
         std::fs::remove_dir_all(folder).unwrap();
     }
 

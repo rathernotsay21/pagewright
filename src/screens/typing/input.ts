@@ -44,7 +44,7 @@ interface Modifiers {
 /**
  * Backspace is read from `keydown`, because the hidden field is always empty and WebKitGTK
  * (the Linux app) sends no `beforeinput` when there is nothing in the field to delete.
- * Ctrl+Backspace (Linux) or Option+Backspace (Mac) deletes back to the start of the word.
+ * Ctrl+Backspace (Linux and Windows) or Option+Backspace (Mac) deletes back to the start of the word.
  */
 export function interpretKey(
   key: string,

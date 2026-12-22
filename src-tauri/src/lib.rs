@@ -36,6 +36,8 @@ fn app_info(app: AppHandle) -> AppInfo {
     AppInfo {
         os: if cfg!(target_os = "macos") {
             "macos"
+        } else if cfg!(windows) {
+            "windows"
         } else {
             "linux"
         },
@@ -374,6 +376,26 @@ fn paste(window: tauri::WebviewWindow) -> tauri::Result<()> {
                 let _: () = msg_send![view, paste: std::ptr::null_mut::<AnyObject>()];
             }
         }
+        // WebView2 has no paste of its own to call, but takes a key event that carries the
+        // browser's paste command. Best effort, as on the page's side.
+        #[cfg(windows)]
+        {
+            use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
+            use windows::core::w;
+            // SAFETY: Tauri hands over its live WebView2 controller on the main thread, and both
+            // strings are constants.
+            unsafe {
+                let _ = webview.controller().CoreWebView2().and_then(|view| {
+                    view.CallDevToolsProtocolMethod(
+                        w!("Input.dispatchKeyEvent"),
+                        w!(r#"{"type":"rawKeyDown","commands":["paste"]}"#),
+                        &CallDevToolsProtocolMethodCompletedHandler::create(Box::new(
+                            |_, _| Ok(()),
+                        )),
+                    )
+                });
+            }
+        }
     })
 }
 
@@ -391,6 +413,19 @@ fn show_composing_text(app: &tauri::App) {
             }
         });
     }
+}
+
+/// Opens the window with the browser's own shortcuts off. The Windows webview would otherwise act
+/// on F5 (reload), Ctrl+P (print), F7 and the like; the config file has no setting for it, so the
+/// window isn't made from the config alone (`create` is false in tauri.windows.conf.json).
+#[cfg(windows)]
+fn open_window(app: &tauri::App) -> tauri::Result<()> {
+    for config in &app.config().app.windows {
+        tauri::WebviewWindowBuilder::from_config(app.handle(), config)?
+            .browser_accelerator_keys(false)
+            .build()?;
+    }
+    Ok(())
 }
 
 pub fn run() {
@@ -426,6 +461,8 @@ pub fn run() {
                 .push(files::paths_from_args(std::env::args().skip(1), &cwd));
             #[cfg(target_os = "linux")]
             show_composing_text(app);
+            #[cfg(windows)]
+            open_window(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

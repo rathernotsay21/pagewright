@@ -597,12 +597,14 @@ mod tests {
             store.set_book_removed(1, Some(150)).unwrap();
         }
         // The next launch: the app keeps its connection open, so nothing else checkpoints.
-        let _running = Store::open(&path);
+        let running = Store::open(&path);
         for file in ["library.sqlite3", "library.sqlite3-wal"] {
             let bytes = std::fs::read(folder.join(file)).unwrap_or_default();
             let text = String::from_utf8_lossy(&bytes);
             assert!(!text.contains("straight on till morning"), "{file}");
         }
+        // Windows won't delete a file that's still open.
+        drop(running);
         std::fs::remove_dir_all(folder).unwrap();
     }
 

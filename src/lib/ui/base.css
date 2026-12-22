@@ -70,3 +70,8 @@ button {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* Windows' web view draws a search field's clear button in browser blue. */
+:root[data-os='windows'] ::-webkit-search-cancel-button {
+  filter: grayscale(1);
+}

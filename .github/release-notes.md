@@ -5,6 +5,13 @@ Typing practice from your own books. Download the installer for your computer be
 1. Download `Pagewright_VERSION_universal.dmg`, open it and drag Pagewright to Applications.
 2. This build isn't signed by Apple yet, so the first time you open Pagewright, macOS says it can't verify it. Click **Done**, then open **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to Pagewright. You only need to do this once.
 
+## Windows (10 or 11, 64-bit)
+
+1. Download `Pagewright_VERSION_x64-setup.exe`. If your browser says the file isn't commonly downloaded, choose to keep it.
+2. Open it. This build isn't signed yet, so Windows says **Windows protected your PC**. Click **More info**, then **Run anyway**.
+
+If there is no **Run anyway**, Smart App Control is on, and it doesn't allow unsigned apps: see [the README](https://github.com/OWNER_REPO/blob/TAG/README.md#windows).
+
 ## Debian, Ubuntu and Pop!\_OS (64-bit Intel/AMD)
 
 Download `Pagewright_VERSION_amd64.deb` and double-click it to install it with your software store, or run this in a terminal from the download folder:
