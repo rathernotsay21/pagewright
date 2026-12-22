@@ -97,6 +97,7 @@
   onreveal={() => void data.revealDataFolder()}
   onswitchback={() => void data.switchBack()}
   onresetstats={() => (dialog = 'reset-stats')}
+  updatesItself={platform.updatesItself}
   checkForUpdates={settings.checkForUpdates}
   update={updateState}
   oncheckforupdates={onchooseupdates}

@@ -2415,7 +2415,7 @@ dependencies = [
 
 [[package]]
 name = "pagewright"
-version = "0.6.32"
+version = "0.6.33"
 dependencies = [
  "objc2",
  "rusqlite",
@@ -2433,6 +2433,7 @@ dependencies = [
  "webkit2gtk",
  "webview2-com",
  "windows",
+ "zbus",
 ]
 
 [[package]]
