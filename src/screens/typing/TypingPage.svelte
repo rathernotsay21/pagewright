@@ -263,10 +263,11 @@
     style:--h="{caret.height}px"
     aria-hidden="true"
   ></div>
+  <!-- Above the line, because input methods open their list of choices under it. -->
   {#if composingRest}
     <span
       class="composing"
-      style:transform="translate({caret.x}px, {caret.y + caret.height}px)"
+      style:transform="translate({caret.x}px, calc({caret.y}px - 100%))"
       aria-hidden="true"
     >
       {composingRest}
@@ -278,6 +279,8 @@
     class="field"
     disabled={!accepting}
     style:transform="translate({caret.x}px, {caret.y}px)"
+    style:--x="{caret.x}px"
+    style:--h="{caret.height}px"
     aria-label="Type the page"
     aria-describedby="leave-page"
     autocomplete="off"
@@ -370,7 +373,7 @@
     position: absolute;
     top: 0;
     left: 0;
-    margin-top: 0.2em;
+    margin-top: -0.2em;
     padding: 0.05em 0.35em;
     border-radius: 0.3em;
     background: var(--color-surface);
@@ -429,17 +432,23 @@
     animation: blink 1s step-end infinite;
   }
 
+  /* As tall as the line and wide enough for the text being composed: input methods open their list
+     of choices right under the text in this field, and it mustn't cover the line being typed. */
   .field {
     position: absolute;
     top: 0;
     left: 0;
-    width: 1px;
-    height: 1em;
+    width: max(1em, calc(100% - var(--x)));
+    height: var(--h);
     padding: 0;
     border: 0;
+    font: inherit;
+    line-height: var(--h);
+    white-space: pre;
     opacity: 0;
     resize: none;
     overflow: hidden;
+    pointer-events: none;
   }
 
   @keyframes blink {

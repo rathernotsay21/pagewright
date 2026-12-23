@@ -64,7 +64,16 @@ test('pinyin waits beside the caret until it is converted', async ({ page }) => 
   // Over Latin text, any Latin preedit is judged; Chinese text isn't in the fixture, so check the
   // bubble with kana, which can't be judged against Latin letters.
   await compose(cdp, 'とら');
-  await expect(page.locator('.composing')).toHaveText('とら');
+  const bubble = page.locator('.composing');
+  await expect(bubble).toHaveText('とら');
+  // The input method's list of choices opens under the field, so the field reaches the bottom of
+  // the line and the bubble stays above it.
+  const line = await char(page, 0).boundingBox();
+  const field = await page.getByRole('textbox', { name: 'Type the page' }).boundingBox();
+  const above = await bubble.boundingBox();
+  if (!line || !field || !above) throw new Error('not on screen');
+  expect(field.y + field.height).toBeCloseTo(line.y + line.height, 0);
+  expect(above.y + above.height).toBeLessThanOrEqual(line.y);
   await page.screenshot({ path: shot('ime-composing-bubble.png') });
   await cdp.send('Input.insertText', { text: 'とら' });
   await expect(page.locator('.composing')).toHaveCount(0);
