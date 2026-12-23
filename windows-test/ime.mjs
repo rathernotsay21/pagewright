@@ -96,7 +96,7 @@ for (const [name, exe] of [['UniKey', process.env.UNIKEY], ['OpenKey', process.e
   await wait(4000); shot(`${name} started`);
   try { console.log(name, about(process_)); } catch (e) { console.log(name, String(e).slice(0, 600)); }
   const ways = [['typed', () => key(telex)], ['after Ctrl+Shift', async () => { await key('press ctrl+shift'); await wait(500); await key(telex); }]];
-  if (process.env.VM) ways.push(['plugged in', () => plugged(telex.slice(5))], ['plugged in after Ctrl+Shift', async () => { await key('press ctrl+shift'); await wait(500); await plugged(telex.slice(5)); }]);
+  if (process.env.VM) ways.push(['plugged in', () => plugged(telex.slice(5))]);
   for (const [way, send] of ways) {
     await step(`${name} search box, ${way}`, async () => {
       await front(); await page.keyboard.press('Control+1'); await page.keyboard.press('Control+f'); await wait(400);
@@ -106,14 +106,14 @@ for (const [name, exe] of [['UniKey', process.env.UNIKEY], ['OpenKey', process.e
       return value;
     });
   }
-  await step(`${name} on a page`, async () => {
-    await front(); await openBook(page, `${name} page`, vietnamese);
+  for (const plug of process.env.VM ? [false, true] : [false]) await step(`${name} on a page${plug ? ', plugged in' : ''}`, async () => {
+    await front(); await openBook(page, `${name} page${plug ? ' plugged in' : ''}`, vietnamese);
     await page.evaluate(() => {
       window.seen = []; const field = document.activeElement; const t0 = performance.now();
       for (const type of ['keydown', 'beforeinput', 'compositionstart', 'compositionend'])
         field.addEventListener(type, (e) => window.seen.push(`${Math.round(performance.now() - t0)}/${Math.round(e.timeStamp - t0)} ${type[0]} ${e.key ?? e.inputType} ${e.data ?? ''}`), true);
     });
-    await (process.env.VM ? plugged(telex.slice(5)) : key(telex)); await wait(800); shot(`${name} page`);
+    await (plug ? plugged(telex.slice(5)) : key(telex)); await wait(800); shot(`${name} page`);
     console.log('SEEN', (await page.evaluate(() => window.seen)).join(' ; '));
     const s = await state(page);
     await leave(page);
