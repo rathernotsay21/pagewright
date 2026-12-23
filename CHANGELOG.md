@@ -2,6 +2,16 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.38 (2026-12-22)
+
+Fixes from trying input methods, the Narrator screen reader and Windows 10:
+
+- On Windows, pressing Alt, F10 or Shift+Alt (which switches keyboard languages) no longer freezes the page until the next key, or loses that key.
+- UniKey, OpenKey and similar Vietnamese typing programs no longer cause false mistakes. They change a letter ("a" to "ă") by pressing Backspace themselves, and the plain letter used to count as a mistake.
+- Chinese and Japanese punctuation can be typed with an input method: "。" and "，" used to count as mistakes where the book has them, or were skipped.
+- The list of characters an input method offers opens under the line you're typing instead of over it, and the letters you've typed so far show above the line.
+- When a page ends, screen readers read your speed, accuracy, time and mistakes, not only the button.
+
 ## 0.6.37 (2026-12-22)
 
 - The note on Free classics is now just under the search box, where it shows before you download anything, and it's clearer for readers outside the US: some books may still be under copyright there, so check the laws where you live before downloading one, not only before sharing it.
