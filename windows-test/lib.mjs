@@ -1,6 +1,6 @@
 // Test only: starts the installed app, reads it through the web view's debugging port and presses real keys.
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -46,6 +46,14 @@ export const key = (line) =>
     answers.push(r);
     presser.stdin.write(`${line}\n`, 'utf8');
   });
+/** The same keys as a keyboard plugged into the virtual machine would send them (see vm/press.sh). */
+export async function plugged(text) {
+  const share = '\\\\host.lan\\Data';
+  rmSync(`${share}\\pressed`, { force: true });
+  writeFileSync(`${share}\\press.part`, text);
+  renameSync(`${share}\\press.part`, `${share}\\press.txt`);
+  await until('the plugged keys', () => existsSync(`${share}\\pressed`), 60000);
+}
 export const stopKeys = () => presser.kill();
 
 export const shot = (name) => {

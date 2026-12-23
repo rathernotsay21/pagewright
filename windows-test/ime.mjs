@@ -1,7 +1,7 @@
 // Test only: Windows' own input methods, a keyboard with dead keys, and UniKey.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { front, key, launch, leave, openBook, ps, results, shot, state, step, stopKeys, wait, within } from './lib.mjs';
+import { front, key, launch, leave, openBook, plugged, ps, results, shot, state, step, stopKeys, wait, within } from './lib.mjs';
 
 const { browser, page } = await launch();
 console.log('OS', ps('(Get-CimInstance Win32_OperatingSystem).Caption + " " + [Environment]::OSVersion.Version'), await page.evaluate(() => navigator.userAgent));
@@ -86,19 +86,27 @@ const unikey = process.env.UNIKEY;
 if (unikey && existsSync(unikey)) {
   spawn(unikey, { detached: true, stdio: 'ignore' }).unref();
   await wait(3000);
-  shot('unikey');
-  for (const gap of [45, 5])
-    await step(`UniKey, ${gap} ms between keys`, async () => {
-      await front(); await openBook(page, `UniKey ${gap}`, vietnamese);
-      await key(`gap ${gap}`);
-      await key(telex);
-      await key('gap 45');
-      await wait(800);
-      shot(`unikey-${gap}`);
+  const dialog = ps(`(Get-Process UniKeyNT).MainWindowHandle`);
+  console.log('UniKey window', dialog, await key(`front ${dialog}`), await key('window'), await key('press enter'));
+  await wait(1000);
+  const ways = [['45 ms', () => key(telex)], ['5 ms', async () => { await key('gap 5'); await key(telex); await key('gap 45'); }]];
+  if (process.env.VM) ways.push(['a plugged-in keyboard', () => plugged(telex.slice(5))]);
+  for (const [way, send] of ways) {
+    await step(`UniKey in Notepad, ${way}`, async () => {
+      spawn('notepad.exe', { detached: true, stdio: 'ignore' }).unref();
+      await wait(2500); await send(); await wait(800);
+      const text = await key('text');
+      ps('Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force; exit 0');
+      return text;
+    });
+    await step(`UniKey, ${way}`, async () => {
+      await front(); await openBook(page, `UniKey ${way}`, vietnamese);
+      await send(); await wait(800); shot(`unikey ${way}`);
       const s = await state(page);
       await leave(page);
       return judge(s, vietnamese, show(s));
     });
+  }
 }
 for (const tap of ['shift+alt', 'alt', 'f10'])
   await step(`typing goes on after ${tap}`, async () => {

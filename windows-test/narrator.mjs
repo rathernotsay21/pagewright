@@ -10,7 +10,11 @@ ps('Start-Process narrator.exe');
 await wait(9000);
 shot('narrator-start');
 console.log('windows', ps(`Get-Process | Where-Object MainWindowTitle | ForEach-Object { $_.ProcessName + ': ' + $_.MainWindowTitle }`).replaceAll('\r\n', ' | '));
-ps(`Get-Process | Where-Object { $_.MainWindowTitle -match 'Narrator' -and $_.ProcessName -notmatch 'pagewright' } | ForEach-Object { (New-Object -ComObject WScript.Shell).AppActivate($_.Id) } | Out-Null; exit 0`);
+for (const h of ps(`Get-Process Narrator | ForEach-Object { [string]$_.MainWindowHandle }`).split(/\s+/).filter((x) => x && x !== '0')) {
+  console.log('greeting', h, await key(`front ${h}`), await key('press alt+d'), await key('press enter'));
+  await wait(1500);
+}
+shot('narrator-ready');
 await front();
 
 const focused = () => page.evaluate(() => {
@@ -38,7 +42,7 @@ await step('Narrator speaks', async () => {
 });
 await step('Library with Tab', async () => { await walk('tab', 9); shot('narrator-library'); });
 await step('Library in scan mode, by heading and by item', async () => {
-  await press('caps+space'); await walk('h', 3); await walk('down', 8); await press('caps+space');
+  await press('caps+space'); await press('ctrl+home'); await walk('h', 3); await press('ctrl+home'); await walk('down', 8); await press('caps+space');
 });
 await step('book page', async () => {
   await openBook(page, 'Narrator', 'The quick brown fox jumps over the lazy dog.');
@@ -66,7 +70,10 @@ await step('Classics search', async () => {
   await press('ctrl+3', 2500); await press('ctrl+f'); await key('type peter rabbit'); await press('enter', 7000); await walk('tab', 4); shot('narrator-classics');
 });
 await step('Stats', async () => { await press('ctrl+5', 2500); await walk('tab', 14); shot('narrator-stats'); });
-await key('press insert+ctrl+win+n').catch(() => {});
+await step('everything it said', async () => {
+  await key('press insert+alt+x'); await wait(4000); shot('narrator-recap');
+  return ps(`Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes; $root=[System.Windows.Automation.AutomationElement]::RootElement; foreach($w in $root.FindAll('Children',[System.Windows.Automation.Condition]::TrueCondition)){ if($w.Current.Name -match 'recap|Narrator'){ '## ' + $w.Current.Name; foreach($e in $w.FindAll('Descendants',[System.Windows.Automation.Condition]::TrueCondition)){ $e.Current.ControlType.ProgrammaticName + ' ' + $e.Current.Name; $p=$null; if($e.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern,[ref]$p)){ $p.DocumentRange.GetText(20000) } } } }`, 90000).slice(-14000);
+});
 ps(`Stop-Process -Name Narrator -Force -ErrorAction SilentlyContinue; exit 0`);
 await within(3000, "closing", browser.close()).catch(() => {});
 stopKeys();

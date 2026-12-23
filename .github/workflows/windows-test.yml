@@ -93,12 +93,13 @@ jobs:
             -e VERSION=10e -e DISK_SIZE=40G -e RAM_SIZE=10G -e CPU_CORES=4 -e AUDIO=Y \
             -v ~/vm/storage:/storage -v ~/vm/oem:/oem -v ~/vm/shared:/shared dockurr/windows
           docker image inspect dockurr/windows --format '{{index .RepoDigests 0}}'
+          bash windows-test/vm/press.sh &
           for i in $(seq 1 150); do
             sleep 30
             [ -e ~/vm/shared/done ] && break
             docker ps -q --filter name=win | grep -q . || { echo stopped; break; }
             [ $((i % 6)) = 0 ] && { docker logs --tail 2 win; df -h / | tail -1; ls ~/vm/shared; }
-            [ $((i % 20)) = 0 ] && { docker exec win bash -c 'echo "screendump /storage/s.ppm" | (nc -w2 localhost 7100 || true)' >/dev/null || true; sleep 2; sudo convert ~/vm/storage/s.ppm -resize 900x -quality 60 /tmp/s.jpg 2>/dev/null && echo "IMG:vm-$i:$(base64 -w0 /tmp/s.jpg)"; }
+            [ $((i % 20)) = 0 ] && { docker exec win bash -c 'echo "screendump /storage/s.ppm" | cat > /dev/tcp/localhost/7100' || true; sleep 2; sudo convert ~/vm/storage/s.ppm -resize 900x -quality 60 /tmp/s.jpg 2>/dev/null && echo "IMG:vm-$i:$(base64 -w0 /tmp/s.jpg)"; }
           done
           docker logs win | tail -40
           echo ---- ; cat ~/vm/shared/log.txt || true

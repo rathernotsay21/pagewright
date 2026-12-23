@@ -14,6 +14,7 @@ try {
   Write-Host "Installed in $(((Get-Date) - $t).TotalSeconds) s"
   Show-WebView
   $env:TEST_OUT = 'C:\screens'
+  $env:VM = '1'
   $env:UNIKEY = 'C:\OEM\unikey\UniKeyNT.exe'
   $list = New-WinUserLanguageList en-US; foreach ($l in 'vi-VN', 'zh-CN', 'ja-JP', 'ko-KR') { $list.Add($l) }; Set-WinUserLanguageList $list -Force
   Get-WinUserLanguageList | ForEach-Object { "$($_.LanguageTag) $($_.InputMethodTips)" } | Out-Host
