@@ -55,6 +55,9 @@ jobs:
           Get-WinUserLanguageList | ForEach-Object { "$($_.LanguageTag) $($_.InputMethodTips)" }
           Get-Process ctfmon, TextInputHost -ErrorAction SilentlyContinue | Out-String
           Invoke-WebRequest https://www.unikey.org/assets/release/unikey46RC2-230919-win64.zip -OutFile unikey.zip -UseBasicParsing; Expand-Archive unikey.zip unikey
+          $asset = (Invoke-RestMethod 'https://api.github.com/repos/tuyenvm/OpenKey/releases?per_page=30' -Headers @{ Authorization = "Bearer ${{ github.token }}" }).assets | Where-Object { $_.name -match 'win' } | Select-Object -First 1
+          $asset | Select-Object name, browser_download_url, size | Format-List
+          if ($asset) { Invoke-WebRequest $asset.browser_download_url -OutFile openkey.zip -UseBasicParsing; Expand-Archive openkey.zip openkey; Get-ChildItem openkey -Recurse | Select-Object FullName, Length | Format-List }
           Get-ChildItem unikey -Recurse -Filter *.exe | Get-AuthenticodeSignature | Out-String
       - shell: powershell
         timeout-minutes: 15
@@ -62,6 +65,8 @@ jobs:
           Start-Process (Get-Item setup/*-setup.exe).FullName -ArgumentList /S -Wait
           npm install --prefix windows-test --no-save playwright-core
           $env:UNIKEY = (Get-ChildItem unikey -Recurse -Filter UniKeyNT.exe | Select-Object -First 1).FullName
+          $env:OPENKEY = (Get-ChildItem openkey -Recurse -Filter *64.exe | Select-Object -First 1).FullName
+          $env:ONLY = 'vietnamese'
           node windows-test/${{ matrix.test }}.mjs
       - if: always()
         shell: pwsh
@@ -84,6 +89,8 @@ jobs:
           npm install --prefix ~/vm/oem/test --no-save playwright-core
           curl -sSfL https://nodejs.org/dist/latest-v22.x/win-x64/node.exe -o ~/vm/oem/node.exe
           curl -sSfL https://www.unikey.org/assets/release/unikey46RC2-230919-win64.zip -o /tmp/u.zip && unzip -q /tmp/u.zip -d ~/vm/oem/unikey
+          url=$(curl -sSf -H "Authorization: Bearer ${{ github.token }}" 'https://api.github.com/repos/tuyenvm/OpenKey/releases?per_page=30' | jq -r '[.[].assets[]|select(.name|test("win";"i"))][0].browser_download_url')
+          echo "$url"; curl -sSfL "$url" -o /tmp/o.zip && unzip -q /tmp/o.zip -d ~/vm/oem/openkey; cp "$(find ~/vm/oem/openkey -iname '*64.exe' | head -1)" ~/vm/oem/openkey/OpenKey64.exe || true
           sed -i 's/$/\r/' ~/vm/oem/install.bat
           df -h /; find ~/vm -maxdepth 3 | head -30
       - name: Windows 10

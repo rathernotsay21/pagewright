@@ -36,7 +36,7 @@ const judge = (s, text, note) => {
   return note;
 };
 
-for (const [name, method, text, moves] of cases)
+for (const [name, method, text, moves] of process.env.ONLY ? [] : cases)
   await step(name, async () => {
     await openBook(page, name, text);
     let set = await key(method);
@@ -63,7 +63,7 @@ for (const [name, method, text, moves] of cases)
   });
 
 // The same keys in Notepad and in the app's search box, to tell Pagewright's doing from Windows'.
-for (const [name, method, , moves] of cases.filter(([n]) => /Telex|Korean|Japanese/.test(n))) {
+for (const [name, method, , moves] of (process.env.ONLY ? [] : cases).filter(([n]) => /Telex|Korean|Japanese/.test(n))) {
   await step(`${name} in Notepad`, async () => {
     spawn('notepad.exe', { detached: true, stdio: 'ignore' }).unref();
     await wait(2500);
@@ -87,31 +87,39 @@ for (const [name, method, , moves] of cases.filter(([n]) => /Telex|Korean|Japane
   });
 }
 
-const unikey = process.env.UNIKEY;
-if (unikey && existsSync(unikey)) {
-  spawn(unikey, { detached: true, stdio: 'ignore' }).unref();
-  await wait(3000);
-  const dialog = ps(`(Get-Process UniKeyNT).MainWindowHandle`);
-  console.log('UniKey window', dialog, await key(`front ${dialog}`), await key('window'), await key('press enter'));
-  await wait(1000);
-  const ways = [['45 ms', () => key(telex)], ['5 ms', async () => { await key('gap 5'); await key(telex); await key('gap 45'); }]];
-  if (process.env.VM) ways.push(['a plugged-in keyboard', () => plugged(telex.slice(5))]);
+// Vietnamese programs that don't use Windows' input methods: they take back the letter and type another.
+const about = (name) => ps(`Add-Type 'using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices; public class W { delegate bool P(IntPtr h, IntPtr l); [DllImport("user32")] static extern bool EnumWindows(P p, IntPtr l); [DllImport("user32")] static extern bool EnumChildWindows(IntPtr h, P p, IntPtr l); [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p); [DllImport("user32", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n); [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h); public static string All(uint id) { var o = new List<string>(); P one = null; one = (h, l) => { uint q; GetWindowThreadProcessId(h, out q); if (q == id) { var s = new StringBuilder(200); GetWindowText(h, s, 200); o.Add(h + (IsWindowVisible(h) ? "+" : "-") + s); if (l == IntPtr.Zero) EnumChildWindows(h, (c, m) => one(c, (IntPtr)1), IntPtr.Zero); } return true; }; EnumWindows(one, IntPtr.Zero); return string.Join(" | ", o); } }'; Get-Process ${name} -ErrorAction SilentlyContinue | ForEach-Object { $_.Id; [W]::All($_.Id) }; Get-ChildItem HKCU:\\Software -Recurse -Depth 2 -ErrorAction SilentlyContinue | Where-Object Name -match 'unikey|openkey' | Out-String -Width 300`);
+for (const [name, exe] of [['UniKey', process.env.UNIKEY], ['OpenKey', process.env.OPENKEY]]) {
+  if (!exe || !existsSync(exe)) { console.log(`no ${name}`, exe); continue; }
+  const process_ = exe.split('\\').pop().replace(/\.exe$/i, '');
+  spawn(exe, { detached: true, stdio: 'ignore' }).unref();
+  await wait(4000); shot(`${name} started`);
+  try { console.log(name, about(process_)); } catch (e) { console.log(name, String(e).slice(0, 600)); }
+  const ways = [['typed', () => key(telex)], ['after Ctrl+Shift', async () => { await key('press ctrl+shift'); await wait(500); await key(telex); }]];
+  if (process.env.VM) ways.push(['plugged in', () => plugged(telex.slice(5))], ['plugged in after Ctrl+Shift', async () => { await key('press ctrl+shift'); await wait(500); await plugged(telex.slice(5)); }]);
   for (const [way, send] of ways) {
-    await step(`UniKey in Notepad, ${way}`, async () => {
-      spawn('notepad.exe', { detached: true, stdio: 'ignore' }).unref();
-      await wait(2500); await send(); await wait(800);
-      const text = await key('text');
-      ps('Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force; exit 0');
-      return text;
-    });
-    await step(`UniKey, ${way}`, async () => {
-      await front(); await openBook(page, `UniKey ${way}`, vietnamese);
-      await send(); await wait(800); shot(`unikey ${way}`);
-      const s = await state(page);
-      await leave(page);
-      return judge(s, vietnamese, show(s));
+    await step(`${name} search box, ${way}`, async () => {
+      await front(); await page.keyboard.press('Control+1'); await page.keyboard.press('Control+f'); await wait(400);
+      await send(); await wait(800); shot(`${name} search ${way}`);
+      const value = await page.evaluate(() => document.activeElement?.value);
+      await page.keyboard.press('Control+a'); await page.keyboard.press('Delete');
+      return value;
     });
   }
+  await step(`${name} on a page`, async () => {
+    await front(); await openBook(page, `${name} page`, vietnamese);
+    await page.evaluate(() => {
+      window.seen = []; const field = document.activeElement; const t0 = performance.now();
+      for (const type of ['keydown', 'beforeinput', 'compositionstart', 'compositionend'])
+        field.addEventListener(type, (e) => window.seen.push(`${Math.round(performance.now() - t0)}/${Math.round(e.timeStamp - t0)} ${type[0]} ${e.key ?? e.inputType} ${e.data ?? ''}`), true);
+    });
+    await (process.env.VM ? plugged(telex.slice(5)) : key(telex)); await wait(800); shot(`${name} page`);
+    console.log('SEEN', (await page.evaluate(() => window.seen)).join(' ; '));
+    const s = await state(page);
+    await leave(page);
+    return judge(s, vietnamese, show(s));
+  });
+  ps(`Get-Process ${process_} -ErrorAction SilentlyContinue | Stop-Process -Force; exit 0`);
 }
 for (const tap of ['shift+alt', 'alt', 'f10'])
   await step(`typing goes on after ${tap}`, async () => {

@@ -53,6 +53,7 @@ export async function plugged(text) {
   writeFileSync(`${share}\\press.part`, text);
   renameSync(`${share}\\press.part`, `${share}\\press.txt`);
   await until('the plugged keys', () => existsSync(`${share}\\pressed`), 60000);
+  await wait(text.length * 120 + 3000); // the share can show an old `pressed` for a while
 }
 export const stopKeys = () => presser.kill();
 

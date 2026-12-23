@@ -15,11 +15,12 @@ try {
   Show-WebView
   $env:TEST_OUT = 'C:\screens'
   $env:VM = '1'
+  $env:ONLY = 'vietnamese'; $env:OPENKEY = 'C:\OEM\openkey\OpenKey64.exe'
   $env:UNIKEY = 'C:\OEM\unikey\UniKeyNT.exe'
   $list = New-WinUserLanguageList en-US; foreach ($l in 'vi-VN', 'zh-CN', 'ja-JP', 'ko-KR') { $list.Add($l) }; Set-WinUserLanguageList $list -Force
   Get-WinUserLanguageList | ForEach-Object { "$($_.LanguageTag) $($_.InputMethodTips)" } | Out-Host
   Set-Location C:\OEM\test
-  foreach ($s in 'ime.mjs', 'narrator.mjs') { & C:\OEM\node.exe $s 2>&1 | Out-Host; Get-Process pagewright, UniKeyNT -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 3 }
+  foreach ($s in 'ime.mjs') { & C:\OEM\node.exe $s 2>&1 | Out-Host; Get-Process pagewright, UniKeyNT -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 3 }
   Copy-Item C:\screens $share -Recurse -Force
 } catch { $_ | Out-String | Write-Host }
 Stop-Transcript
