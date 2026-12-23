@@ -39,8 +39,13 @@ const judge = (s, text, note) => {
 for (const [name, method, text, moves] of cases)
   await step(name, async () => {
     await openBook(page, name, text);
-    const set = await key(method);
+    let set = await key(method);
     await wait(1200);
+    // Windows 10 downloads the Japanese input method when the language is added.
+    for (let i = 0; name === 'Japanese' && process.env.VM && i < 12; i++) {
+      if (/-> open=1/.test(await key('native'))) break;
+      await wait(8000); await key('layout 00000409'); set = await key(method); await wait(1000);
+    }
     let note = `${set}; ${await key('active')}; ${await key('window')}`;
     for (const move of moves) {
       if (move !== 'peek') { const said = await key(move); if (said !== 'ok') note += ` [${move}: ${said}]`; continue; }
