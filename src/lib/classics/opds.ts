@@ -35,10 +35,10 @@ const linkOf = (link: Element): OpdsLink => ({
   href: attribute(link, 'href') ?? '',
 });
 
-/** Reads an OPDS 1 feed. Anything that isn't one gives an empty feed. */
-export function parseOpds(xml: string): OpdsFeed {
+/** Reads an OPDS 1 feed. Anything that isn't one, such as an error page, gives undefined. */
+export function parseOpds(xml: string): OpdsFeed | undefined {
   const feed = findFirst(parseXml(xml), 'feed');
-  if (!feed) return { entries: [], next: undefined };
+  if (!feed) return undefined;
   const children = elements(feed.children);
   const entries = children
     .filter((element) => localName(element) === 'entry')

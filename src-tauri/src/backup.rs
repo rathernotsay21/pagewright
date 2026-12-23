@@ -65,6 +65,14 @@ fn copy_into(connection: &Connection, path: &Path) -> Result<(), StorageError> {
     })
 }
 
+/// Whether `path` is the open library's own file, however it's written.
+fn is_library(connection: &Connection, path: &Path) -> bool {
+    let library = connection
+        .path()
+        .and_then(|library| std::fs::canonicalize(library).ok());
+    library.is_some() && library == std::fs::canonicalize(path).ok()
+}
+
 fn setting(connection: &Connection, key: &str) -> Result<Option<String>, StorageError> {
     Ok(connection
         .query_row("SELECT value FROM settings WHERE key = ?1", [key], |row| {
@@ -106,12 +114,25 @@ fn forget_missing_folders(
 impl Store {
     pub fn back_up(&self, to: &Path) -> Result<BackupSummary, StorageError> {
         let connection = self.connection()?;
+        // Moving a copy over the open file would leave SQLite writing to the file it replaced,
+        // and the next launch would find a library that can't be read.
+        if is_library(&connection, to) {
+            return Err(StorageError::Failed(
+                "That's the library Pagewright is using. Save the backup under another name."
+                    .into(),
+            ));
+        }
         copy_into(&connection, to)?;
         summarize(&connection, to)
     }
 
     /// Checks that `path` is a backup this version can restore, and says what is in it.
-    pub fn inspect_backup(path: &Path) -> Result<BackupSummary, StorageError> {
+    pub fn inspect_backup(&self, path: &Path) -> Result<BackupSummary, StorageError> {
+        if is_library(&*self.connection()?, path) {
+            return Err(StorageError::Failed(
+                "That's the library Pagewright is using, not a backup of it.".into(),
+            ));
+        }
         let connection = Connection::open_with_flags(
             path,
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -142,7 +163,7 @@ impl Store {
         from: &Path,
         keep_current_at: &Path,
     ) -> Result<BackupSummary, StorageError> {
-        let summary = Self::inspect_backup(from)?;
+        let summary = self.inspect_backup(from)?;
         let mut connection = self.connection()?;
         let last_backup = setting(&connection, "lastBackupAt")?;
         let folders_before = library_folders(&connection)?;
@@ -243,7 +264,7 @@ mod tests {
         assert_eq!(store.restore(&kept, &kept).unwrap().books, 2);
         assert_eq!(titles(&store), 2);
         assert_eq!(store.load_settings().unwrap()["theme"], "\"sepia\"");
-        assert_eq!(Store::inspect_backup(&kept).unwrap().books, 1);
+        assert_eq!(store.inspect_backup(&kept).unwrap().books, 1);
         assert!(!partial_path(&kept).exists());
     }
 
@@ -303,7 +324,7 @@ mod tests {
         store.back_up(&backup).unwrap();
         add_book(&store, "a");
         assert_eq!(store.back_up(&backup).unwrap().books, 1);
-        assert_eq!(Store::inspect_backup(&backup).unwrap().books, 1);
+        assert_eq!(store.inspect_backup(&backup).unwrap().books, 1);
     }
 
     #[test]
@@ -326,7 +347,7 @@ mod tests {
             .unwrap();
         for file in [&text, &other, &folder.join("missing.sqlite3")] {
             assert_eq!(
-                Store::inspect_backup(file).unwrap_err().to_string(),
+                store.inspect_backup(file).unwrap_err().to_string(),
                 "That file isn't a Pagewright backup.",
                 "{}",
                 file.display()
@@ -335,6 +356,30 @@ mod tests {
         }
         assert_eq!(titles(&store), 1);
         assert!(!kept.exists());
+    }
+
+    #[test]
+    fn the_library_itself_is_never_a_backup() {
+        let folder = Folder::new("backup-itself");
+        let library = folder.join("library.sqlite3");
+        let store = Store::open(&library);
+        add_book(&store, "a");
+        let kept = folder.join("kept.sqlite3");
+
+        // Written another way, it's still the same file.
+        std::fs::create_dir(folder.join("other")).unwrap();
+        for path in [&library, &folder.join("other/../library.sqlite3")] {
+            for refused in [store.back_up(path), store.restore(path, &kept)] {
+                let error = refused.unwrap_err().to_string();
+                assert!(error.contains("the library Pagewright is using"), "{error}");
+            }
+        }
+        assert!(!kept.exists());
+
+        // What is typed next still reaches the file the app opens next time.
+        add_book(&store, "b");
+        drop(store);
+        assert_eq!(titles(&Store::open(&library)), 2);
     }
 
     #[test]
@@ -347,7 +392,8 @@ mod tests {
             .unwrap()
             .pragma_update(None, "user_version", current_schema_version() + 1)
             .unwrap();
-        assert!(Store::inspect_backup(&backup)
+        assert!(store
+            .inspect_backup(&backup)
             .unwrap_err()
             .to_string()
             .contains("newer version"));

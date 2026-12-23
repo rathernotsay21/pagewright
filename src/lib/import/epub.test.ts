@@ -171,6 +171,34 @@ describe('importEpub', () => {
     ]);
   });
 
+  it('reads a contents list whose links have a stray "%"', () => {
+    const link = (title: string, src: string) =>
+      `<navPoint><navLabel><text>${title}</text></navLabel><content src="${src}"/></navPoint>`;
+    const epub = zipSync({
+      'META-INF/container.xml': strToU8(
+        '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>',
+      ),
+      'book.opf': strToU8(
+        '<package><metadata><title>Percents</title></metadata><manifest>' +
+          '<item id="a" href="a.xhtml" media-type="application/xhtml+xml"/>' +
+          '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>' +
+          '</manifest><spine toc="ncx"><itemref idref="a"/></spine></package>',
+      ),
+      'toc.ncx': strToU8(
+        `<ncx><navMap>${link('Half', 'a.xhtml#50%')}${link('All', 'a.xhtml#100%')}</navMap></ncx>`,
+      ),
+      'a.xhtml': strToU8(
+        '<html><body><h2 id="50%">Half</h2><p>The glass was half full.</p>' +
+          '<h2 id="100%">All</h2><p>Then it was full to the brim.</p></body></html>',
+      ),
+    });
+    const { chapters } = bookOf(importEpub(epub, 'percents.epub'));
+    expect(chapters.map((chapter) => [chapter.title, chapter.paragraphs])).toEqual([
+      ['Half', ['Half', 'The glass was half full.']],
+      ['All', ['All', 'Then it was full to the brim.']],
+    ]);
+  });
+
   it('explains a DRM-locked book instead of importing it', () => {
     expect(importEpub(fixture('drm-locked.epub'), 'locked.epub')).toEqual({
       ok: false,

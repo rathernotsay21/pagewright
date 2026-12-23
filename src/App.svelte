@@ -56,8 +56,7 @@
 
   // svelte-ignore state_referenced_locally
   let settings = $state(initialSettings);
-  // svelte-ignore state_referenced_locally
-  let notice = $state(storageProblem);
+  let notice: string | undefined = $state();
   /** Longest the library waits at launch for the last book to load, in ms. */
   const launchWait = 800;
   let section: Section = $state('library');
@@ -98,6 +97,8 @@
   const starterArt = new StarterArt(platform);
   // svelte-ignore state_referenced_locally
   const data = new LibraryData(platform, (problem) => (notice = problem));
+  /** Shown across the top of the window. */
+  const problem = $derived(notice ?? storageProblem ?? shelf.problem);
   // After a restore the app reloads; this says what it did, with Undo.
   data.announce();
   // svelte-ignore state_referenced_locally
@@ -262,10 +263,10 @@
   async function addFolder() {
     const folder = await platform.chooseFolder();
     if (folder === undefined) return;
+    showSection('library');
     if (!settings.libraryFolders.includes(folder)) {
       await update('libraryFolders', [...settings.libraryFolders, folder]);
     }
-    showSection('library');
     await scanFolders([folder]);
   }
 
@@ -290,6 +291,7 @@
 
   /** Opens a book's page, or with `typing`, its next page to type. */
   async function openBook(id: number, typing = false) {
+    clearProblems();
     const loaded = await shelf.open(id);
     if (!loaded) return;
     reading.open(loaded);
@@ -499,7 +501,17 @@
     if (!view.sample) reading.remember(page);
   }
 
+  /**
+   * A problem stays up until the reader goes somewhere else. One that lasts all session stays:
+   * a data file that can't be opened, or books that can't be listed.
+   */
+  function clearProblems() {
+    notice = undefined;
+    if (shelf.loaded) shelf.problem = undefined;
+  }
+
   function showSection(next: Section) {
+    clearProblems();
     section = next;
     view = { kind: 'sections' };
     if (next === 'recent') void loadRecent();
@@ -633,8 +645,8 @@
       oncommand={run}
     />
   {/if}
-  {#if notice ?? shelf.problem}
-    <p class="notice" role="status">{notice ?? shelf.problem}</p>
+  {#if problem}
+    <p class="notice" role="status">{problem}</p>
   {/if}
   <main>
     {#if view.kind === 'sections'}

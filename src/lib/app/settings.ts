@@ -14,7 +14,6 @@ export const themeLooks: { readonly [T in Theme]: { label: string; page: string;
   terminal: { label: 'Terminal', page: '#0a0d0a', ink: '#4af07a' },
 };
 
-/** Terminal types in a mono font whatever reading font is chosen. */
 /** Choosing a theme also picks its font in the Font menu, where it can still be changed. */
 export const themeFonts: { readonly [T in Theme]: ReadingFont } = {
   paper: 'instrument-sans',

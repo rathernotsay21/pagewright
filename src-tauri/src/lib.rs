@@ -320,8 +320,11 @@ async fn library_back_up(
 }
 
 #[tauri::command]
-async fn backup_inspect(path: PathBuf) -> Result<BackupSummary, StorageError> {
-    Store::inspect_backup(&path)
+async fn backup_inspect(
+    store: State<'_, Store>,
+    path: PathBuf,
+) -> Result<BackupSummary, StorageError> {
+    store.inspect_backup(&path)
 }
 
 #[tauri::command]
