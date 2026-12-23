@@ -39,6 +39,10 @@ export const firstScreen = 48;
 /** How many covers past the first screen are read at once, behind it. */
 const coversTogether = 4;
 
+/** Said when the library file can't be read, since restoring a backup is the way out. */
+export const damagedLibrary =
+  'Your library file is damaged, so nothing will be saved for now. To replace it with a backup, open Settings › Your data › Restore. The damaged file will be kept.';
+
 /** The library's books and everything that changes them: adding, removing, folder scans. */
 export class Shelf {
   books: BookSummary[] = $state.raw([]);
@@ -73,7 +77,10 @@ export class Shelf {
   async refresh(): Promise<void> {
     const listed = await this.#platform.listBooks();
     if (!listed.ok) {
-      this.problem = `Pagewright couldn’t list your books: ${listed.error.message}`;
+      this.problem =
+        listed.error.kind === 'damaged'
+          ? damagedLibrary
+          : `Pagewright couldn’t list your books: ${listed.error.message}`;
       return;
     }
     this.books = listed.value;

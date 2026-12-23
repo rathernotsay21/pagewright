@@ -5,8 +5,8 @@
   interface Props {
     /** The backup picked, or undefined while the dialog is closed. */
     backup: ChosenBackup | undefined;
-    /** Books on the shelf now, which the backup replaces. */
-    books: number;
+    /** Books on the shelf now, which the backup replaces; undefined if they can't be read. */
+    books: number | undefined;
     onrestore: (backup: ChosenBackup) => void;
     onclose: () => void;
   }
@@ -40,10 +40,17 @@
       <p class="holds">{holds}</p>
     </div>
   </div>
-  <p>
-    It replaces the library you have now ({count(books, 'book', 'books')}). Pagewright keeps a copy
-    of it, and Settings can switch back.
-  </p>
+  {#if books === undefined}
+    <p>
+      It replaces the library you have now, which Pagewright can’t read. That file is kept in the
+      data folder under another name.
+    </p>
+  {:else}
+    <p>
+      It replaces the library you have now ({count(books, 'book', 'books')}). Pagewright keeps a
+      copy of it, and Settings can switch back.
+    </p>
+  {/if}
   {#snippet actions()}
     <button type="submit" class="quiet">Cancel</button>
     <button

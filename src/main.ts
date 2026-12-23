@@ -1,6 +1,7 @@
 import { mount } from 'svelte';
 import App from './App.svelte';
 import { defaultSettings, parseSettings } from './lib/app/settings';
+import { damagedLibrary } from './lib/library/shelf.svelte';
 import { createPlatform } from './lib/platform';
 import { blockSystemMenu } from './lib/ui/contextmenu';
 import './lib/ui/fonts.css';
@@ -22,6 +23,8 @@ mount(App, {
     initialSettings: stored.ok ? parseSettings(stored.value) : defaultSettings,
     storageProblem: stored.ok
       ? undefined
-      : 'Pagewright couldn’t open its data file, so changes won’t be saved this time.',
+      : stored.error.kind === 'damaged'
+        ? damagedLibrary
+        : 'Pagewright couldn’t open its data file, so changes won’t be saved this time.',
   },
 });

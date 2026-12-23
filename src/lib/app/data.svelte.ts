@@ -13,7 +13,13 @@ export const noteMs = 10000;
 const restoredKey = 'pagewright:restored';
 
 type Restored =
-  { readonly undone: false; readonly madeAt: number | null } | { readonly undone: true };
+  | {
+      readonly undone: false;
+      readonly madeAt: number | null;
+      /** The damaged library's new name, where the restore replaced one. */
+      readonly damagedKept: string | null;
+    }
+  | { readonly undone: true };
 
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
@@ -113,7 +119,8 @@ export class LibraryData {
       this.#report(`Pagewright couldn’t restore that backup: ${restored.error.message}`);
       return;
     }
-    this.#leave({ undone: false, madeAt: backup.summary.madeAt });
+    const { damagedKept } = restored.value;
+    this.#leave({ undone: false, madeAt: backup.summary.madeAt, damagedKept });
   }
 
   /** Puts back the library the last restore replaced. */
@@ -150,6 +157,12 @@ export class LibraryData {
     }
     const from =
       restored.madeAt === null ? 'the backup' : `the ${day.format(restored.madeAt)} backup`;
+    if (restored.damagedKept !== null) {
+      this.show({
+        message: `Restored ${from}. The damaged library is in the data folder as ${restored.damagedKept}.`,
+      });
+      return;
+    }
     this.show({
       message: `Restored ${from}.`,
       action: { label: 'Undo', run: () => void this.switchBack() },

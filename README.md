@@ -139,7 +139,7 @@ Everything lives in one SQLite file, `library.sqlite3`, in the app data folder:
 
 The Ubuntu store's and the Microsoft Store's copies each keep a library of their own. To bring your books and progress over from the `.deb` or the setup program's copy, back up there and restore the backup in the store's copy. Windows deletes the Microsoft Store copy's library when you uninstall it, so back up first if you want to keep it.
 
-Settings › Your data can back up your library to a file, restore one, and show the data folder. A backup is a plain SQLite file too, which other programs can open: [docs/data-format.md](docs/data-format.md) says what's in it.
+Settings › Your data can back up your library to a file, restore one, and show the data folder. Restoring works even when the library file is damaged: the damaged one stays in the data folder as `library-damaged.sqlite3`. A backup is a plain SQLite file too, which other programs can open: [docs/data-format.md](docs/data-format.md) says what's in it.
 
 Pagewright goes online only when you use Free classics: to search Project Gutenberg, show the covers of the results, and download a book you pick. If you turn on **Check for updates** (it starts off), it also asks GitHub once a day for the newest release's `latest.json`, and downloads a new version only when you click Install. It sends no analytics and has no account. Classics on the starter shelf come with the app and need no connection.
 

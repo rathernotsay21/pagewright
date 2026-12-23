@@ -60,6 +60,33 @@ test('Reset statistics asks first, then starts the stats over', async ({ page })
   await expect(page.getByText('Finish a page or take a typing test')).toBeVisible();
 });
 
+test('a damaged library says how to restore a backup, and is kept', async ({ page }) => {
+  await page.goto('/?os=linux&library=damaged');
+  const problem = page.getByRole('status').filter({ hasText: 'Your library file is damaged' });
+  await expect(problem).toBeVisible();
+  await page.screenshot({ path: shot('library-damaged.png') });
+  // It lasts, so it stays up from section to section.
+  await page.keyboard.press('Control+2');
+  await page.keyboard.press('Control+1');
+  await expect(problem).toBeVisible();
+
+  await page.keyboard.press('Control+Comma');
+  await page
+    .getByRole('dialog', { name: 'Settings' })
+    .getByRole('button', { name: 'Restore…' })
+    .click();
+  const confirm = page.getByRole('dialog', { name: 'Restore this backup?' });
+  await expect(confirm).toContainText('which Pagewright can’t read');
+  await page.screenshot({ path: shot('settings-restore-damaged.png') });
+  await confirm.getByRole('button', { name: 'Restore', exact: true }).click();
+
+  // There's no library to switch back to, so no Undo.
+  const restored = page.getByRole('status').filter({ hasText: /^Restored the .+ backup\./ });
+  await expect(restored).toContainText('in the data folder as library-damaged.sqlite3');
+  await expect(restored.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+  await page.screenshot({ path: shot('library-damaged-restored.png') });
+});
+
 test('Restoring a backup asks first, then offers Undo', async ({ page }) => {
   await page.goto('/?os=linux');
   await page.keyboard.press('Control+Comma');

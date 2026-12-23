@@ -25,6 +25,23 @@ describe('backupName', () => {
 });
 
 describe('LibraryData', () => {
+  it('says where a damaged library went after a restore, with nothing to undo', async () => {
+    const { storage, reload } = setUp();
+    const platform = createMemoryPlatform({ os: 'linux', damaged: true });
+    expect(await platform.loadSettings()).toMatchObject({ error: { kind: 'damaged' } });
+    const data = new LibraryData(platform, () => {}, reload, storage);
+    await data.choose();
+    if (data.chosen) await data.restore(data.chosen);
+    expect((await platform.loadSettings()).ok).toBe(true);
+
+    const after = new LibraryData(platform, () => {}, reload, storage);
+    after.announce();
+    expect(after.note?.message).toMatch(
+      /^Restored the .+ backup\. The damaged library is in the data folder as library-damaged\.sqlite3\.$/,
+    );
+    expect(after.note?.action).toBeUndefined();
+  });
+
   it('reloads after a restore and then offers Undo, which reloads again', async () => {
     const { data, reload, storage } = setUp();
     await data.choose();

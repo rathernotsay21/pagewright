@@ -831,7 +831,7 @@
   {settings}
   {data}
   {updates}
-  books={shelf.books.length}
+  books={shelf.loaded ? shelf.books.length : undefined}
   offering={view.kind === 'sections' && offeredOn.includes(section) && !toasts[0] && !shelf.removed}
   onsetting={(key, value) => void update(key, value)}
   ondarkmode={toggleDarkMode}
