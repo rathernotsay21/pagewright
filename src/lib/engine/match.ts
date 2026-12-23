@@ -126,6 +126,14 @@ function pieces(char: string, options: MatchOptions): { base: string; marks: str
   return parts;
 }
 
+/** True when two letters differ only in their marks: "a", "ă" and "ậ", or "d" and "đ". */
+export function sameLetter(a: string, b: string): boolean {
+  const [x, y] = [a, b].map((char) =>
+    (strokes[char] ?? char).normalize('NFD').replace(combiningMarks, ''),
+  );
+  return x === y;
+}
+
 /**
  * True when a letter still being composed can turn into the book's letter: "e" or "ê" on its way
  * to "ệ" (marks come in any order), "d" to "đ", "ㅎ" or "하" to "한", or a dead key's mark waiting

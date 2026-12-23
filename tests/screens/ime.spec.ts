@@ -58,6 +58,32 @@ test('Vietnamese Telex lights each letter as it is composed, before Space', asyn
   await expect(char(page, 8)).not.toHaveAttribute('data-p');
 });
 
+test('letters UniKey changes with its own Backspace are not mistakes', async ({ page }) => {
+  await openKieu(page);
+  /** One key press as UniKey sends it: all of it at once. */
+  const send = (keys: string[]) =>
+    page.evaluate((all) => {
+      const field = document.activeElement;
+      for (const key of all) {
+        const options = { key, bubbles: true, cancelable: true };
+        field?.dispatchEvent(new KeyboardEvent('keydown', options));
+        if (key === 'Backspace') continue;
+        field?.dispatchEvent(
+          new InputEvent('beforeinput', { ...options, inputType: 'insertText', data: key }),
+        );
+      }
+    }, keys);
+  for (const key of 'Truye') await send([key]);
+  await send(['Backspace', 'ê']);
+  await expect(char(page, 4)).toHaveAttribute('data-p', 'partial');
+  await expect(char(page, 4)).toHaveText('ê');
+  await send(['n']);
+  await send(['Backspace', 'Backspace', 'ệ', 'n']);
+  await expect(char(page, 4)).toHaveAttribute('data-s', 'correct');
+  await expect(char(page, 4)).not.toHaveAttribute('data-p');
+  await expect(page.getByText('100%')).toBeVisible();
+});
+
 test('pinyin waits beside the caret until it is converted', async ({ page }) => {
   await openKieu(page);
   const cdp = await page.context().newCDPSession(page);

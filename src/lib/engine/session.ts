@@ -1,4 +1,4 @@
-import { couldBecome, isHan, matches, sameScript, type MatchOptions } from './match';
+import { couldBecome, isHan, matches, sameLetter, sameScript, type MatchOptions } from './match';
 import { breakChar, type PageChar } from './page';
 
 export type ErrorMode = 'free' | 'fix-words' | 'stop';
@@ -15,7 +15,7 @@ export type CharState = 'pending' | 'correct' | 'wrong' | 'corrected' | 'skipped
 
 export type InputResult =
   | { readonly kind: 'typed'; readonly changed: readonly number[]; readonly finished: boolean }
-  /** Fix-words mode refuses Space while the current word has a mistake. */
+  /** Space is refused while the current word has a mistake, except in free mode. */
   | { readonly kind: 'refused'; readonly word: number }
   | { readonly kind: 'ignored' };
 
@@ -93,6 +93,15 @@ const codeStates = new Map(
 export const timingLimitMs = 2000;
 
 /**
+ * UniKey, OpenKey and similar Vietnamese typing programs change a letter already typed ("a" to
+ * "ă") by sending Backspace and the new letter themselves, faster than anyone's fingers.
+ */
+export const rewriteLimitMs = 40;
+
+/** Blanks no key types. OpenKey sends one, and takes it back, before it changes a letter. */
+const blank = /[\u200B-\u200D\u202F]/u;
+
+/**
  * One attempt at typing one page. Holds the text state (what each character looks like) apart
  * from the keystroke counts and timings that the numbers come from.
  */
@@ -110,6 +119,12 @@ export class TypingSession {
   /** Delete can't go back past here (fix-words mode locks finished words). */
   #floor = 0;
   #everMissed: boolean[];
+  /** The last thing typed at each character, kept after Delete to recognize a rewrite. */
+  readonly #attempts: ({ typed: string; right: boolean; firstMiss: boolean } | undefined)[] = [];
+  #deletedAt = -Infinity;
+  #rewrites = false;
+  /** Blanks waiting to be taken back; they never reach the page. */
+  #blanks = 0;
   #keystrokes = 0;
   #correctKeystrokes = 0;
   #startedAt: number | undefined;
@@ -150,6 +165,8 @@ export class TypingSession {
     let k = 0;
     for (const typed of text.normalize('NFC')) {
       if (this.#cursor >= this.chars.length) break;
+      this.#blanks = blank.test(typed) ? this.#blanks + 1 : 0;
+      if (this.#blanks) continue;
       const at = Math.min(keyTimes[k] ?? now, now);
       k += 1;
       const refused = this.#typeOne(typed, now, changed, at);
@@ -200,6 +217,10 @@ export class TypingSession {
 
   /** Delete: removes one character. */
   deleteChar(now: number): InputResult {
+    if (this.#blanks) {
+      this.#blanks -= 1;
+      return this.#typed([]);
+    }
     const target = this.#previousTypable(this.#cursor);
     if (this.#options.errorMode === 'stop' && this.states[this.#cursor] === 'wrong') {
       return this.#clearFrom(this.#cursor, now);
@@ -224,6 +245,21 @@ export class TypingSession {
       target = before;
     }
     return this.#clearFrom(target, now);
+  }
+
+  /**
+   * Letters of the current word that a typing program such as UniKey may still turn into the
+   * book's letter. Empty until one has been seen changing a letter.
+   */
+  unfinished(): number[] {
+    const indexes: number[] = [];
+    if (!this.#rewrites) return indexes;
+    for (let i = this.#wordStart(this.#cursor); i < this.#cursor; i++) {
+      const expected = this.chars[i];
+      const typed = this.typedAs[i];
+      if (expected && typed && couldBecome(expected.char, typed, this.#options)) indexes.push(i);
+    }
+    return indexes;
   }
 
   /** The page as typed so far, to save and later `restore`. */
@@ -346,16 +382,29 @@ export class TypingSession {
     if (
       right &&
       expected.kind !== 'letter' &&
-      this.#options.errorMode === 'fix-words' &&
+      this.#options.errorMode !== 'free' &&
       this.#wordHasMistake(index)
     ) {
       return { kind: 'refused', word: this.chars[this.#wordStart(index)]?.word ?? -1 };
     }
 
     this.#tick(now);
-    this.#count(index, right, keyAt);
+    const earlier = this.#attempts[index];
+    if (earlier && now - this.#deletedAt <= rewriteLimitMs && sameLetter(earlier.typed, typed)) {
+      if (earlier.typed !== typed) this.#rewrites = true;
+      this.#recount(index, earlier, right);
+      earlier.typed = typed;
+    } else {
+      const firstMiss = !right && this.#everMissed[index] !== true;
+      this.#attempts[index] = { typed, right, firstMiss };
+      this.#count(index, right, keyAt);
+    }
 
-    if (!right && this.#options.errorMode === 'stop') {
+    const unfinished =
+      this.#rewrites &&
+      expected.kind === 'letter' &&
+      couldBecome(expected.char, typed, this.#options);
+    if (!right && this.#options.errorMode === 'stop' && !unfinished) {
       this.states[index] = 'wrong';
       this.typedAs[index] = typed;
       changed.push(index);
@@ -404,6 +453,33 @@ export class TypingSession {
     }
   }
 
+  /** A typing program changed a letter: judge what it is now, as the one keystroke it was. */
+  #recount(index: number, earlier: { right: boolean; firstMiss: boolean }, right: boolean) {
+    if (earlier.right === right) return;
+    const change = right ? 1 : -1;
+    earlier.right = right;
+    this.#correctKeystrokes += change;
+    const word = this.chars[index]?.word ?? -1;
+    if (!right) {
+      earlier.firstMiss = this.#everMissed[index] !== true;
+      this.#everMissed[index] = true;
+      if (word >= 0) this.missedWords.add(word);
+    } else if (earlier.firstMiss) {
+      this.#everMissed[index] = false;
+      if (!this.chars.some((char, i) => char.word === word && this.#everMissed[i])) {
+        this.missedWords.delete(word);
+      }
+    }
+    const key = keyName(this.chars[index]?.char ?? '');
+    const before = this.chars[index - 1];
+    for (const totals of [
+      this.keys.get(key),
+      before && before.kind !== 'skip' ? this.pairs.get(keyName(before.char) + key) : undefined,
+    ]) {
+      if (totals) totals.misses -= change;
+    }
+  }
+
   #tick(now: number) {
     if (this.#startedAt === undefined) {
       this.#startedAt = now;
@@ -438,6 +514,7 @@ export class TypingSession {
 
   #clearFrom(target: number, now: number): InputResult {
     this.#tick(now);
+    this.#deletedAt = now;
     const changed: number[] = [];
     for (let i = target; i <= Math.min(this.#cursor, this.chars.length - 1); i++) {
       if (this.chars[i]?.kind === 'skip') continue;

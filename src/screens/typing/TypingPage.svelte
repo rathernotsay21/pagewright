@@ -94,10 +94,18 @@
   }
 
   function handle(result: InputResult) {
-    if (result.kind === 'typed')
+    if (result.kind === 'typed') {
       result.changed.forEach((i) => {
         paint(i);
       });
+      // A letter UniKey hasn't finished ("a" for "ă") isn't a mistake yet, so it doesn't look it.
+      clearPreview();
+      previewed = session.unfinished();
+      for (const index of previewed) {
+        const span = spans[index];
+        if (span) span.dataset['p'] = 'partial';
+      }
+    }
     if (result.kind === 'refused') {
       refused = result.word;
       setTimeout(() => (refused = undefined), 200);
