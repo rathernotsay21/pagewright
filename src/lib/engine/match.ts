@@ -9,12 +9,19 @@ export interface MatchOptions {
 const singleQuotes = new Set(["'", '‘', '’', '‚', '‛', '′', 'ʼ']);
 const doubleQuotes = new Set(['"', '“', '”', '„', '‟', '″', '«', '»']);
 const dashes = new Set(['-', '–', '—', '―', '‒', '−']);
-const equivalents = [singleQuotes, doubleQuotes, dashes];
+// The same key gives "." or "。", depending on the input method's mode. "," gives "，" in Chinese
+// and "、" in Japanese. Wave dashes look alike, and a book may use either.
+const stops = [new Set(['.', '。']), new Set([',', '，']), new Set([',', '、'])];
+const waves = new Set(['~', '〜', '～']);
+const equivalents = [singleQuotes, doubleQuotes, dashes, ...stops, waves];
 
 const combiningMarks = /\p{M}/gu;
 
+/** Chinese, Japanese and Korean full-width forms ("！" or "Ａ"), each with a plain key of its own. */
+const fullWidth = /[！-～]/u;
+
 function fold(char: string, options: MatchOptions): string {
-  let folded = char;
+  let folded = fullWidth.test(char) ? char.normalize('NFKC') : char;
   if (options.ignoreAccents) folded = folded.normalize('NFD').replace(combiningMarks, '');
   if (options.ignoreCase) folded = folded.toLocaleLowerCase();
   return folded;
@@ -32,12 +39,15 @@ export function matches(expected: string, typed: string, options: MatchOptions):
 // input methods produce. Anything else (†, §, ½, ×) is shown but skipped by the caret.
 const keyboardSymbols = new Set(Array.from('`~!@#$%^&*()_+=[]{}\\|;:,.<>/?'));
 const letterOrDigit = /^[\p{L}\p{M}\p{Nd}]+$/u;
+// Marks that Chinese and Japanese input methods have keys for: 、。〈〉《》「」『』【】〔〕〜・ and ！（），：；？.
+const asianPunctuation = /^[、。〈-】〔〕〜・！-～]$/u;
 
 export function isTypable(char: string): boolean {
   return (
     char === ' ' ||
     letterOrDigit.test(char) ||
     keyboardSymbols.has(char) ||
+    asianPunctuation.test(char) ||
     equivalents.some((set) => set.has(char))
   );
 }
@@ -114,6 +124,14 @@ function pieces(char: string, options: MatchOptions): { base: string; marks: str
     else parts.push({ base: piece, marks: [] });
   }
   return parts;
+}
+
+/** True when two letters differ only in their marks: "a", "ă" and "ậ", or "d" and "đ". */
+export function sameLetter(a: string, b: string): boolean {
+  const [x, y] = [a, b].map((char) =>
+    (strokes[char] ?? char).normalize('NFD').replace(combiningMarks, ''),
+  );
+  return x === y;
 }
 
 /**

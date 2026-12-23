@@ -193,6 +193,74 @@ describe('composition and untypable characters', () => {
   });
 });
 
+describe('Vietnamese typing programs that send Backspace and the new letter', () => {
+  /**
+   * Each step is a key 200 ms after the last one: a letter, or "<n>letters" for a change that
+   * takes back n letters first. "~" is the blank that OpenKey sends before it.
+   */
+  function unikey(s: TypingSession, steps: string): number {
+    let now = 0;
+    for (const step of steps.split(' ')) {
+      const [, back, letters = step] = /^~?<(\d)>(.+)$/.exec(step) ?? [];
+      if (step.startsWith('~')) s.type('\u202F', (now += 2));
+      for (let i = 0; i < Number(back ?? 0); i++) s.deleteChar((now += 2));
+      for (const letter of letters) s.type(letter === '_' ? ' ' : letter, (now += 2));
+      now += 200;
+    }
+    return now;
+  }
+  // "Người được" in Telex, nguwowif dduwowcj, as each program sends it on Windows.
+  const programs = {
+    UniKey: 'N g u <1>ư o <1>ơ i <2>ời _ d <1>đ u <1>ư o <1>ơ c <2>ợc .',
+    OpenKey: 'N g u ~<2>ư o ~<3>ươ i ~<3>ời _ d ~<2>đ u ~<2>ư o ~<3>ươ c ~<3>ợc .',
+  };
+  const modes = ['free', 'fix-words', 'stop'] as const;
+
+  it.each(
+    Object.entries(programs).flatMap(([name, steps]) =>
+      modes.map((errorMode) => ({ name, steps, errorMode })),
+    ),
+  )('counts no mistakes ($name, $errorMode)', ({ steps, errorMode }) => {
+    const s = session('Người được.', { errorMode });
+    const now = unikey(s, steps);
+    expect(s.states.every((state) => state === 'correct')).toBe(true);
+    expect(s.finished).toBe(true);
+    expect(s.missedWords.size).toBe(0);
+    expect(s.numbers(now)).toMatchObject({ keystrokes: 11, mistakes: 0, accuracy: 1 });
+    expect([...s.keys.values(), ...s.pairs.values()].every((key) => key.misses === 0)).toBe(true);
+    expect(s.keys.get('ờ')?.attempts).toBe(1);
+  });
+
+  it('still counts a wrong letter or mark', () => {
+    const s = session('ăn');
+    const now = unikey(s, 'a <1>â n');
+    expect(view(s)).toBe('wc');
+    expect(s.numbers(now)).toMatchObject({ keystrokes: 2, mistakes: 1 });
+    expect([...s.missedWords]).toEqual([0]);
+  });
+
+  it('counts a letter fixed by hand', () => {
+    const s = session('ăn');
+    s.type('a', 0);
+    s.deleteChar(200);
+    s.type('ă', 400);
+    expect(s.states[0]).toBe('corrected');
+    expect(s.numbers(400)).toMatchObject({ keystrokes: 2, mistakes: 1 });
+    expect(s.unfinished()).toEqual([]);
+  });
+
+  it('knows which letters may still change, once a program has changed one', () => {
+    const s = session('ười kia', { errorMode: 'stop' });
+    unikey(s, 'u');
+    expect(s.unfinished()).toEqual([]);
+    unikey(s, '<1>ư o');
+    expect(s.unfinished()).toEqual([1]);
+    expect(s.cursor).toBe(2);
+    unikey(s, 'i');
+    expect(s.type(' ', 2000)).toEqual({ kind: 'refused', word: 0 });
+  });
+});
+
 describe('deleteWord', () => {
   it.each([
     ['in the middle of a word', 'one two', 'one tw', 4],
@@ -404,6 +472,16 @@ describe('text still being composed', () => {
       rest: 'h',
     });
     expect(session('日本').preview('にほん').rest).toBe('にほん');
+  });
+
+  it('takes the punctuation a Chinese or Japanese input method types', () => {
+    const s = session('你好。我们');
+    s.type('你好', 0);
+    expect(marks(s, '。')).toBe('r');
+    s.type('。', 100);
+    s.type('我们', 200);
+    expect(view(s)).toBe('ccccc');
+    expect(s.finished).toBe(true);
   });
 
   it('doesn’t call a Chinese input method’s passing guess a mistake', () => {

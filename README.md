@@ -151,14 +151,13 @@ The [privacy policy](PRIVACY.md) says all of this in one place.
 
 Everything works from the keyboard, and Ctrl+/ (⌘/ on a Mac) lists the shortcuts. While you type a page, Esc pauses it, and Tab then reaches the buttons.
 
-On Linux, the app has been tried with the Orca screen reader. Press Insert+Z once before typing a page or a search: until then Orca takes single letters as its own commands. VoiceOver on the Mac and Narrator on Windows haven't been tried yet.
+On Linux, the app has been tried with the Orca screen reader. Press Insert+Z once before typing a page or a search: until then Orca takes single letters as its own commands. On Windows, it has been tried with Narrator. VoiceOver on the Mac hasn't been tried yet.
 
 ## Known issues
 
 - Linux computers with an NVIDIA graphics card haven't been tested. Pagewright draws without the graphics card on Linux, whichever one you have, so it doesn't depend on its driver.
 - The Ubuntu store's copy can read books in your home folder, but not in hidden folders. For a USB stick or another drive, run `sudo snap connect pagewright:removable-media` once.
 - Books you added before version 0.6.29 keep the text and chapters they were added with. To get the better chapters for a Project Gutenberg book, remove it, quit and reopen Pagewright, and add it again. If its chapters changed, its progress starts over; your stats keep every page.
-- On Windows, input methods for languages such as Vietnamese or Japanese haven't been tried yet.
 
 [Open an issue](https://github.com/rathernotsay21/pagewright/issues) if something else goes wrong.
 

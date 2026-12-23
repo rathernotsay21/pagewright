@@ -41,7 +41,7 @@
 </script>
 
 <section class="results" aria-label={label}>
-  <dl>
+  <dl id="result-numbers">
     <div title="Correct characters ÷ 5, per minute of active typing">
       <dt>Speed</dt>
       <dd>{formatWpm(numbers.wpm)} <small>wpm</small></dd>
@@ -86,8 +86,15 @@
       {/each}
     </p>
   {/if}
-  <button type="button" class="continue" bind:this={button} onclick={oncontinue}>
-    {hasNext ? 'Next page' : doneLabel} <kbd>↵</kbd>
+  <!-- Focus lands here as the page ends, so screen readers read the numbers with it. -->
+  <button
+    type="button"
+    class="continue"
+    aria-describedby="result-numbers"
+    bind:this={button}
+    onclick={oncontinue}
+  >
+    {hasNext ? 'Next page' : doneLabel} <kbd aria-hidden="true">↵</kbd>
   </button>
 </section>
 

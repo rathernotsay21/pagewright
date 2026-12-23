@@ -21,6 +21,14 @@ describe('matches', () => {
     ['−', '-', true],
     ['—', "'", false],
     ['’', '"', false],
+    ['。', '。', true],
+    ['。', '.', true],
+    ['，', ',', true],
+    ['、', ',', true],
+    ['、', '，', false],
+    ['！', '!', true],
+    ['〜', '～', true],
+    ['「', '」', false],
   ])('%s against %s is %s', (expected, typed, result) => {
     expect(matches(expected, typed, strict)).toBe(result);
   });
@@ -44,6 +52,13 @@ describe('matches', () => {
 describe('isTypable', () => {
   it.each(['a', 'Z', 'é', 'ữ', 'ж', '7', ' ', '.', '?', '’', '—', '«', '$', '~'])(
     '%s can be typed',
+    (char) => {
+      expect(isTypable(char)).toBe(true);
+    },
+  );
+
+  it.each(['。', '、', '，', '？', '！', '：', '；', '（', '「', '』', '《', '】', '・', '〜'])(
+    '%s can be typed with a Chinese or Japanese input method',
     (char) => {
       expect(isTypable(char)).toBe(true);
     },
