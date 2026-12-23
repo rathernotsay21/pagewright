@@ -188,19 +188,6 @@ cd src-tauri && cargo clippy --all-targets -- -D warnings && cargo test
 
 How releases are made: see [RELEASING.md](RELEASING.md).
 
-## Code signing policy
-
-The Windows setup program isn't signed yet. Pagewright is applying to SignPath Foundation, which signs open-source software for free. If it's accepted:
-
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-
-- Committers and reviewers: [rathernotsay21](https://github.com/rathernotsay21)
-- Approvers: [rathernotsay21](https://github.com/rathernotsay21)
-
-Only setup programs that this repository's [Release workflow](.github/workflows/release.yml) builds from a tagged version will be signed, and an approver approves each one by hand.
-
-**Privacy:** this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. [Your data](#your-data) says when Pagewright goes online and what WebView2 does on Windows.
-
 ## Credits
 
 See [CREDITS.md](CREDITS.md) for the free classics' sources. Fonts: Instrument Sans, Literata, Newsreader, iA Writer Quattro, JetBrains Mono and OpenDyslexic, each under the SIL Open Font License (texts in `public/licenses`).

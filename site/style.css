@@ -573,32 +573,27 @@ summary {
   padding-left: 22px;
 }
 
-/* Policy and footer */
+/* Privacy and footer */
 
-.policy .wrap {
+.privacy .wrap {
   display: grid;
-  gap: 36px 72px;
+  gap: 14px 72px;
 }
 
-.policy h2 {
-  margin-bottom: 14px;
+.privacy h2 {
   font-size: 24px;
   line-height: 1.25;
   letter-spacing: 0;
 }
 
-.policy p {
+.privacy p {
   color: var(--quiet);
   font-size: 16px;
   line-height: 1.6;
 }
 
-.policy p + p {
+.privacy p + p {
   margin-top: 14px;
-}
-
-.policy .strong {
-  color: var(--ink);
 }
 
 footer {
@@ -671,7 +666,7 @@ footer a {
     grid-column: 1 / -1;
   }
 
-  .policy .wrap {
+  .privacy .wrap {
     grid-template-columns: 1fr 1fr;
   }
 }

@@ -34,17 +34,6 @@ Works on Fedora 41 or later.
 
 A newer version installs over an older one; your settings and library are kept. With **Check for updates** on in Settings, Pagewright offers new versions and installs them itself. The `.app.tar.gz` and `latest.json` files below are for that; you don't need to download them.
 
-## Code signing policy
-
-The Windows setup program isn't signed yet. Pagewright is applying to SignPath Foundation, which signs open-source software for free. If it's accepted:
-
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-
-- Committers and reviewers: [rathernotsay21](https://github.com/rathernotsay21)
-- Approvers: [rathernotsay21](https://github.com/rathernotsay21)
-
-This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. [The full policy](https://github.com/OWNER_REPO#code-signing-policy) says when Pagewright goes online.
-
 ## What changed
 
 See [CHANGELOG.md](https://github.com/OWNER_REPO/blob/TAG/CHANGELOG.md).
