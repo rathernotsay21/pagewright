@@ -116,6 +116,10 @@ test('results match a hand-checked page at five keys a second', async ({ page })
   await expect(results.getByText('Time').locator('..')).toContainText('4:31');
   await expect(results.getByText('Mistakes').locator('..')).toContainText('1');
   await expect(results.getByText('Missed').locator('..')).toContainText('CHAPTER');
+  // Focus is on the way on, and a screen reader reads the numbers with it.
+  await expect(page.locator(':focus')).toHaveAccessibleDescription(
+    'Speed 60 wpm Accuracy 99% Time 4:31 Mistakes 1',
+  );
   await page.screenshot({ path: shot('typing-results.png') });
 });
 
