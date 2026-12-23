@@ -1,10 +1,11 @@
 //! The app's SQLite file. The interface reaches it only through the commands in `lib.rs`.
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::ops::{Deref, DerefMut};
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, ErrorCode};
 use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
 
@@ -141,6 +142,9 @@ pub enum StorageError {
     /// The file can't be opened at all, so nothing will be saved this session.
     #[error("{0}")]
     Unavailable(String),
+    /// What the file holds can't be read. Restoring a backup sets it aside and starts afresh.
+    #[error("{0}")]
+    Damaged(String),
     /// One read or write failed; the file itself is still usable.
     #[error("{0}")]
     Failed(String),
@@ -148,7 +152,12 @@ pub enum StorageError {
 
 impl From<rusqlite::Error> for StorageError {
     fn from(error: rusqlite::Error) -> Self {
-        Self::Failed(error.to_string())
+        match error.sqlite_error_code() {
+            Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase) => {
+                Self::Damaged(error.to_string())
+            }
+            _ => Self::Failed(error.to_string()),
+        }
     }
 }
 
@@ -157,6 +166,7 @@ impl Serialize for StorageError {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let kind = match self {
             Self::Unavailable(_) => "unavailable",
+            Self::Damaged(_) => "damaged",
             Self::Failed(_) => "failed",
         };
         let mut state = serializer.serialize_struct("StorageError", 2)?;
@@ -166,40 +176,61 @@ impl Serialize for StorageError {
     }
 }
 
-pub struct Store(Result<Mutex<Connection>, StorageError>);
+/// The open library, or why it isn't open.
+pub(crate) type Library = Result<Connection, StorageError>;
+
+pub struct Store {
+    pub(crate) path: PathBuf,
+    library: Mutex<Library>,
+}
+
+/// The library held open for one command. Made only by `Store::connection`, which checks it's open.
+pub(crate) struct Opened<'a>(MutexGuard<'a, Library>);
+
+impl Deref for Opened<'_> {
+    type Target = Connection;
+    fn deref(&self) -> &Connection {
+        self.0.as_ref().expect("the library is open")
+    }
+}
+
+impl DerefMut for Opened<'_> {
+    fn deref_mut(&mut self) -> &mut Connection {
+        self.0.as_mut().expect("the library is open")
+    }
+}
 
 impl Store {
     pub fn open(path: &Path) -> Self {
-        let opened = path
-            .parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
-            .map_err(|error| {
-                StorageError::Unavailable(format!("The data folder couldn't be created: {error}"))
-            })
-            .and_then(|()| {
-                Connection::open(path).map_err(|error| {
-                    StorageError::Unavailable(format!("The data file couldn't be opened: {error}"))
-                })
-            })
-            .and_then(prepare);
-        Self(opened.map(Mutex::new))
+        Self {
+            path: path.to_path_buf(),
+            library: Mutex::new(open_library(path)),
+        }
     }
 
     #[cfg(test)]
     pub(crate) fn in_memory() -> Self {
-        Self(
-            Connection::open_in_memory()
-                .map_err(StorageError::from)
-                .and_then(prepare)
-                .map(Mutex::new),
-        )
+        Self {
+            path: PathBuf::new(),
+            library: Mutex::new(
+                Connection::open_in_memory()
+                    .map_err(StorageError::from)
+                    .and_then(prepare),
+            ),
+        }
     }
 
-    pub(crate) fn connection(&self) -> Result<MutexGuard<'_, Connection>, StorageError> {
-        match &self.0 {
-            Ok(connection) => connection
-                .lock()
-                .map_err(|_| StorageError::Failed("The data file is busy.".into())),
+    /// The library, open or not, for a restore, which can replace one that can't be read.
+    pub(crate) fn library(&self) -> Result<MutexGuard<'_, Library>, StorageError> {
+        self.library
+            .lock()
+            .map_err(|_| StorageError::Failed("The data file is busy.".into()))
+    }
+
+    pub(crate) fn connection(&self) -> Result<Opened<'_>, StorageError> {
+        let library = self.library()?;
+        match &*library {
+            Ok(_) => Ok(Opened(library)),
             Err(error) => Err(error.clone()),
         }
     }
@@ -219,6 +250,18 @@ impl Store {
         )?;
         Ok(())
     }
+}
+
+pub(crate) fn open_library(path: &Path) -> Library {
+    path.parent()
+        .map_or(Ok(()), std::fs::create_dir_all)
+        .map_err(|error| {
+            StorageError::Unavailable(format!("The data folder couldn't be created: {error}"))
+        })?;
+    let connection = Connection::open(path).map_err(|error| {
+        StorageError::Unavailable(format!("The data file couldn't be opened: {error}"))
+    })?;
+    prepare(connection)
 }
 
 fn prepare(mut connection: Connection) -> Result<Connection, StorageError> {
@@ -359,7 +402,10 @@ mod tests {
 
     #[test]
     fn an_unopened_store_reports_why() {
-        let store = Store(Err(StorageError::Unavailable("no disk".into())));
+        let store = Store {
+            path: PathBuf::new(),
+            library: Mutex::new(Err(StorageError::Unavailable("no disk".into()))),
+        };
         assert_eq!(
             store.save_setting("theme", "\"ink\""),
             Err(StorageError::Unavailable("no disk".into()))

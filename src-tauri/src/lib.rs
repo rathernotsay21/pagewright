@@ -19,7 +19,7 @@ use tauri::ipc::Response;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_window_state::StateFlags;
 
-use backup::BackupSummary;
+use backup::{BackupSummary, Restored};
 use books::{Added, BookSummary, NewBook, StoredBook};
 use files::{FileError, Opened};
 use progress::{Draft, DraftSaved, PageFinished, PageTyped, RecentPage};
@@ -332,7 +332,7 @@ async fn library_restore(
     app: AppHandle,
     store: State<'_, Store>,
     path: PathBuf,
-) -> Result<BackupSummary, StorageError> {
+) -> Result<Restored, StorageError> {
     store.restore(&path, &kept_library(&app)?)
 }
 
@@ -341,7 +341,7 @@ async fn library_restore(
 async fn library_restore_undo(
     app: AppHandle,
     store: State<'_, Store>,
-) -> Result<BackupSummary, StorageError> {
+) -> Result<Restored, StorageError> {
     let kept = kept_library(&app)?;
     store.restore(&kept, &kept)
 }

@@ -16,6 +16,8 @@ export type OS = 'macos' | 'linux' | 'windows';
 
 export type StorageError =
   | { readonly kind: 'unavailable'; readonly message: string }
+  /** The library file can't be read. Restoring a backup sets it aside and starts afresh. */
+  | { readonly kind: 'damaged'; readonly message: string }
   | { readonly kind: 'failed'; readonly message: string };
 
 export type Outcome<T, E = StorageError> =
@@ -71,6 +73,13 @@ export interface BackupSummary {
   readonly pagesTyped: number;
   /** When the backup file was written, if the system says. */
   readonly madeAt: number | null;
+}
+
+/** What a restore did. */
+export interface Restored {
+  readonly summary: BackupSummary;
+  /** The name a damaged library was given in the data folder; Undo can't bring that one back. */
+  readonly damagedKept: string | null;
 }
 
 export interface ChosenBackup {
@@ -171,9 +180,9 @@ export interface Platform {
   /** Asks for a backup file and checks it can be restored; null when the person cancels. */
   chooseBackup(): Promise<Outcome<ChosenBackup | null>>;
   /** Replaces the library with a backup, keeping the current one so this can be undone. */
-  restoreBackup(path: string): Promise<Outcome<BackupSummary>>;
+  restoreBackup(path: string): Promise<Outcome<Restored>>;
   /** Puts back the library the last restore replaced. */
-  undoRestore(): Promise<Outcome<BackupSummary>>;
+  undoRestore(): Promise<Outcome<Restored>>;
 
   /** The system's open dialog, for EPUB, PDF and TXT files. */
   chooseBookFiles(): Promise<BookFile[]>;

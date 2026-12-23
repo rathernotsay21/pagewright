@@ -21,7 +21,7 @@
     data: LibraryData;
     updates: Updates;
     /** Books on the shelf, for the restore question. */
-    books: number;
+    books: number | undefined;
     /** A new version may be offered now: not while typing, and not over another note. */
     offering: boolean;
     onsetting: <K extends SettingKey>(key: K, value: Settings[K]) => void;

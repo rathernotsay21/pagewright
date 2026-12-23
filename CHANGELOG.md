@@ -2,6 +2,11 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.40 (2026-12-23)
+
+- A backup can be restored when the library file is damaged. Pagewright says so at the top of the window, and Settings › Your data › Restore puts the backup in its place. The damaged file is kept in the data folder as `library-damaged.sqlite3`. Restoring used to fail with "file is not a database".
+- The tools from outside GitHub that build each release are fixed to exact versions, so a changed one can't slip into a release.
+
 ## 0.6.39 (2026-12-23)
 
 Fixes from a check of the whole codebase:

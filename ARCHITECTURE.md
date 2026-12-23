@@ -20,6 +20,7 @@ BUILD_BRIEF.md is the source of truth. This file records the choices the brief l
 
 - App identifier is `io.github.rathernotsay21.pagewright`, from the repository's address; it names the data folder, so change it before the first public release or never.
 - The data file is `library.sqlite3` in the app data folder; schema changes are numbered migrations tracked with `PRAGMA user_version`, and a file from a newer version is refused rather than damaged.
+- Restoring a backup writes it into the open library, after copying that library for Undo. A library SQLite can't read (`Damaged` in `storage.rs`) can't be copied or written into, so the backup is made into a new file first, then the damaged one is moved to `library-damaged.sqlite3` with its log, and the new one takes its place. Nothing is deleted, and a library from a newer version is never moved.
 - Settings are stored as JSON text per key; the interface validates them and falls back to defaults, so a damaged value never stops the app.
 - macOS gets the native menu bar from Rust; Linux and Windows get the same commands from a toolbar menu button, with shortcuts handled in the page. Command ids are shared and a unit test keeps the two lists equal.
 - Mac menu titles use Title Case and Linux and Windows labels use sentence case, following each system's own conventions.

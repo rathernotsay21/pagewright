@@ -75,6 +75,8 @@ export interface MemoryPlatformOptions {
   readonly update?: string;
   /** A store's copy (Snap Store or Microsoft Store), which leaves updates to the store. */
   readonly store?: boolean;
+  /** A library file that can't be read, until a backup is restored. */
+  readonly damaged?: boolean;
   /** Books already on the shelf, in the order they were added. */
   readonly books?: readonly NewBook[];
 }
@@ -110,6 +112,11 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
   let statsResetAt = 0;
   /** Whether a restore has kept the library it replaced. */
   let keptLibrary = false;
+  let damaged = options.damaged ?? false;
+  const unreadable = {
+    ok: false,
+    error: { kind: 'damaged', message: 'file is not a database' },
+  } as const;
   const web = options.web ?? 'online';
   const webCache = new Map<string, { body: string; at: number }>();
   const log: PreviewWebLog = { fetched: [], opened: [], updates: { checks: 0, installed: [] } };
@@ -157,7 +164,8 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
     menuBar: options.os === 'macos',
     pageShortcuts: true,
     updatesItself: !options.store,
-    loadSettings: () => Promise.resolve({ ok: true, value: Object.fromEntries(stored) }),
+    loadSettings: () =>
+      Promise.resolve(damaged ? unreadable : { ok: true, value: Object.fromEntries(stored) }),
     saveSetting: (key, value) => {
       stored.set(key, value);
       return Promise.resolve(done);
@@ -179,8 +187,9 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
     },
     quit: () => Promise.resolve(),
 
-    listBooks: () =>
-      ok(
+    listBooks: () => {
+      if (damaged) return Promise.resolve(unreadable);
+      return ok(
         books
           .filter((entry) => !entry.removed)
           .sort((a, b) => (b.openedAt ?? b.addedAt) - (a.openedAt ?? a.addedAt))
@@ -201,7 +210,8 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
               progress,
             };
           }),
-      ),
+      );
+    },
     addBook: (book) => {
       const same = books.find((entry) => entry.book.hash === book.hash);
       if (same) {
@@ -463,10 +473,12 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
         summary: summary(Date.now() - 7 * 24 * 60 * 60 * 1000),
       }),
     restoreBackup: () => {
-      keptLibrary = true;
-      return ok(summary(Date.now()));
+      const damagedKept = damaged ? 'library-damaged.sqlite3' : null;
+      keptLibrary = !damaged;
+      damaged = false;
+      return ok({ summary: summary(Date.now()), damagedKept });
     },
-    undoRestore: () => ok(summary(Date.now())),
+    undoRestore: () => ok({ summary: summary(Date.now()), damagedKept: null }),
 
     chooseBookFiles: async () => (await pickFiles()).map(fromBrowser),
     canChooseFolders: false,
@@ -634,6 +646,8 @@ export function memoryOptionsFromLocation(
   return {
     os,
     settings,
+    // ?library=damaged starts with a library file that can't be read.
+    ...(params.get('library') === 'damaged' ? { damaged: true } : {}),
     ...(practice ? { practice } : {}),
     ...(offline ? { web: 'offline' as const } : {}),
     ...(update !== null ? { update } : {}),

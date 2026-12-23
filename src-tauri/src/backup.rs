@@ -7,7 +7,7 @@ use rusqlite::backup::Progress;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, MAIN_DB};
 use serde::Serialize;
 
-use crate::storage::{current_schema_version, set_up, StorageError, Store};
+use crate::storage::{current_schema_version, open_library, set_up, Library, StorageError, Store};
 
 /// What a backup holds, for the confirmation before a restore and the note after a backup.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -17,6 +17,15 @@ pub struct BackupSummary {
     pub pages_typed: i64,
     /// When the backup file was written, in milliseconds since 1970, where the system says.
     pub made_at: Option<i64>,
+}
+
+/// What a restore did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Restored {
+    pub summary: BackupSummary,
+    /// The name a damaged library was given in the data folder. It can't be put back with Undo.
+    pub damaged_kept: Option<String>,
 }
 
 fn made_at(path: &Path) -> Option<i64> {
@@ -58,19 +67,100 @@ fn copy_into(connection: &Connection, path: &Path) -> Result<(), StorageError> {
         .ok_or_else(|| StorageError::Failed("Pagewright can't save to that folder.".into()))?;
     // VACUUM INTO refuses to write over a file, and a partial one may be left from a crash.
     let _ = std::fs::remove_file(&partial);
-    connection.execute("VACUUM INTO ?1", [partial_name])?;
+    connection
+        .execute("VACUUM INTO ?1", [partial_name])
+        .inspect_err(|_| {
+            let _ = std::fs::remove_file(&partial);
+        })?;
     std::fs::rename(&partial, path).map_err(|error| {
         let _ = std::fs::remove_file(&partial);
         StorageError::Failed(format!("The backup couldn't be saved: {error}"))
     })
 }
 
-/// Whether `path` is the open library's own file, however it's written.
-fn is_library(connection: &Connection, path: &Path) -> bool {
-    let library = connection
-        .path()
-        .and_then(|library| std::fs::canonicalize(library).ok());
-    library.is_some() && library == std::fs::canonicalize(path).ok()
+fn with_ending(path: &Path, ending: &str) -> PathBuf {
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(ending);
+    path.with_file_name(name)
+}
+
+/// Moves a closed library along with the log SQLite may have left beside it. All of it moves or
+/// none does. The log goes first: SQLite would apply one left behind to the next library there.
+fn move_library(from: &Path, to: &Path) -> std::io::Result<()> {
+    let mut moved: Vec<(PathBuf, PathBuf)> = Vec::new();
+    for ending in ["-wal", "-shm", ""] {
+        let (part, target) = (with_ending(from, ending), with_ending(to, ending));
+        match std::fs::rename(&part, &target) {
+            Ok(()) => moved.push((part, target)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound && !ending.is_empty() => {}
+            Err(error) => {
+                for (part, target) in moved.iter().rev() {
+                    let _ = std::fs::rename(target, part);
+                }
+                return Err(error);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A name beside the library for a damaged one, never one that's taken.
+fn damaged_name(library: &Path) -> String {
+    let mut name = String::from("library-damaged.sqlite3");
+    let mut count = 1;
+    while library.with_file_name(&name).exists() {
+        count += 1;
+        name = format!("library-damaged-{count}.sqlite3");
+    }
+    name
+}
+
+/// Puts the backup at `from` in place of a library that can't be read, which is kept under the
+/// name returned. The new library is finished first, so a failure leaves the old one where it was.
+fn replace_damaged(
+    library: &mut Library,
+    path: &Path,
+    from: &Path,
+) -> Result<String, StorageError> {
+    let fresh = path.with_file_name("library-restoring.sqlite3");
+    let clear = || {
+        for ending in ["-wal", "-shm", ""] {
+            let _ = std::fs::remove_file(with_ending(&fresh, ending));
+        }
+    };
+    clear();
+    let made = Connection::open(&fresh)
+        .map_err(StorageError::from)
+        .and_then(|mut connection| {
+            connection.restore(MAIN_DB, from, None::<fn(Progress)>)?;
+            set_up(&mut connection)
+        });
+    if let Err(error) = made {
+        clear();
+        return Err(error);
+    }
+    // Closes the damaged file, if it was open: Windows doesn't move open files.
+    *library = Err(StorageError::Unavailable(
+        "The library is being replaced.".into(),
+    ));
+    let name = damaged_name(path);
+    let kept = path.with_file_name(&name);
+    let replaced = move_library(path, &kept).and_then(|()| {
+        move_library(&fresh, path).inspect_err(|_| {
+            let _ = move_library(&kept, path);
+        })
+    });
+    *library = open_library(path);
+    if let Err(error) = replaced {
+        clear();
+        return Err(StorageError::Failed(format!(
+            "The damaged library couldn't be moved out of the way: {error}"
+        )));
+    }
+    match library {
+        Ok(_) => Ok(name),
+        Err(error) => Err(error.clone()),
+    }
 }
 
 fn setting(connection: &Connection, key: &str) -> Result<Option<String>, StorageError> {
@@ -112,11 +202,17 @@ fn forget_missing_folders(
 }
 
 impl Store {
+    /// Whether `path` is the library's own file, however it's written.
+    fn is_library(&self, path: &Path) -> bool {
+        let library = std::fs::canonicalize(&self.path).ok();
+        library.is_some() && library == std::fs::canonicalize(path).ok()
+    }
+
     pub fn back_up(&self, to: &Path) -> Result<BackupSummary, StorageError> {
         let connection = self.connection()?;
         // Moving a copy over the open file would leave SQLite writing to the file it replaced,
         // and the next launch would find a library that can't be read.
-        if is_library(&connection, to) {
+        if self.is_library(to) {
             return Err(StorageError::Failed(
                 "That's the library Pagewright is using. Save the backup under another name."
                     .into(),
@@ -128,7 +224,7 @@ impl Store {
 
     /// Checks that `path` is a backup this version can restore, and says what is in it.
     pub fn inspect_backup(&self, path: &Path) -> Result<BackupSummary, StorageError> {
-        if is_library(&*self.connection()?, path) {
+        if self.is_library(path) {
             return Err(StorageError::Failed(
                 "That's the library Pagewright is using, not a backup of it.".into(),
             ));
@@ -158,22 +254,31 @@ impl Store {
 
     /// Replaces the library with the backup at `from`, after copying the library as it is now to
     /// `keep_current_at`. Restoring from that copy is the undo; it may be the same path as `from`.
-    pub fn restore(
-        &self,
-        from: &Path,
-        keep_current_at: &Path,
-    ) -> Result<BackupSummary, StorageError> {
+    /// A library too damaged to copy is set aside as it is instead.
+    pub fn restore(&self, from: &Path, keep_current_at: &Path) -> Result<Restored, StorageError> {
         let summary = self.inspect_backup(from)?;
-        let mut connection = self.connection()?;
-        let last_backup = setting(&connection, "lastBackupAt")?;
-        let folders_before = library_folders(&connection)?;
+        let mut library = self.library()?;
         // The copy goes to its partial name first: `from` may be the copy kept last time.
         let kept = partial_path(keep_current_at);
-        copy_into(&connection, &kept)?;
+        let copied = match &*library {
+            Ok(connection) => copy_into(connection, &kept),
+            Err(error) => Err(error.clone()),
+        };
+        if let Err(StorageError::Damaged(_)) = copied {
+            let name = replace_damaged(&mut library, &self.path, from)?;
+            return Ok(Restored {
+                summary,
+                damaged_kept: Some(name),
+            });
+        }
+        copied?;
+        let connection = library.as_mut().map_err(|error| error.clone())?;
+        let last_backup = setting(connection, "lastBackupAt")?;
+        let folders_before = library_folders(connection)?;
         // The backup API copies every page in one write transaction, so a failure leaves the
         // library as it was.
         connection.restore(MAIN_DB, from, None::<fn(Progress)>)?;
-        set_up(&mut connection)?;
+        set_up(connection)?;
         // A backup can't hold the time it was made, so the library keeps its own last backup time
         // where that is later.
         if let Some(last_backup) = last_backup {
@@ -186,14 +291,17 @@ impl Store {
         }
         // Undo puts the library back exactly as it was; only a backup can come from elsewhere.
         if from != keep_current_at {
-            forget_missing_folders(&connection, &folders_before)?;
+            forget_missing_folders(connection, &folders_before)?;
         }
         std::fs::rename(&kept, keep_current_at).map_err(|error| {
             StorageError::Failed(format!(
                 "The backup was restored, but the copy of your old library couldn't be kept: {error}"
             ))
         })?;
-        Ok(summary)
+        Ok(Restored {
+            summary,
+            damaged_kept: None,
+        })
     }
 }
 
@@ -256,12 +364,12 @@ mod tests {
         add_book(&store, "b");
         store.save_setting("theme", "\"sepia\"").unwrap();
         let kept = folder.join("library-before-restore.sqlite3");
-        assert_eq!(store.restore(&backup, &kept).unwrap().books, 1);
+        assert_eq!(store.restore(&backup, &kept).unwrap().summary.books, 1);
         assert_eq!(titles(&store), 1);
         assert_eq!(store.load_settings().unwrap()["theme"], "\"ink\"");
 
         // Undo: restoring the kept copy, which also keeps the restored library in its place.
-        assert_eq!(store.restore(&kept, &kept).unwrap().books, 2);
+        assert_eq!(store.restore(&kept, &kept).unwrap().summary.books, 2);
         assert_eq!(titles(&store), 2);
         assert_eq!(store.load_settings().unwrap()["theme"], "\"sepia\"");
         assert_eq!(store.inspect_backup(&kept).unwrap().books, 1);
@@ -369,8 +477,11 @@ mod tests {
         // Written another way, it's still the same file.
         std::fs::create_dir(folder.join("other")).unwrap();
         for path in [&library, &folder.join("other/../library.sqlite3")] {
-            for refused in [store.back_up(path), store.restore(path, &kept)] {
-                let error = refused.unwrap_err().to_string();
+            for error in [
+                store.back_up(path).unwrap_err(),
+                store.restore(path, &kept).unwrap_err(),
+            ] {
+                let error = error.to_string();
                 assert!(error.contains("the library Pagewright is using"), "{error}");
             }
         }
@@ -380,6 +491,94 @@ mod tests {
         add_book(&store, "b");
         drop(store);
         assert_eq!(titles(&Store::open(&library)), 2);
+    }
+
+    #[test]
+    fn a_backup_replaces_a_library_that_cannot_be_opened_and_keeps_it() {
+        let folder = Folder::new("backup-damaged");
+        let backup = folder.join("backup.sqlite3");
+        let other = Store::open(&folder.join("other.sqlite3"));
+        add_book(&other, "a");
+        other.back_up(&backup).unwrap();
+
+        let library = folder.join("library.sqlite3");
+        let log = folder.join("library.sqlite3-wal");
+        for (name, noise) in [("library-damaged", 7), ("library-damaged-2", 8)] {
+            let _ = std::fs::remove_file(&library);
+            std::fs::write(&library, vec![noise; 9000]).unwrap();
+            let store = Store::open(&library);
+            std::fs::write(&log, "what the log held").unwrap();
+            assert!(matches!(
+                store.load_settings(),
+                Err(StorageError::Damaged(_))
+            ));
+
+            let kept = folder.join("kept.sqlite3");
+            let restored = store.restore(&backup, &kept).unwrap();
+            assert_eq!(restored.summary.books, 1);
+            assert_eq!(restored.damaged_kept, Some(format!("{name}.sqlite3")));
+            assert_eq!(
+                std::fs::read(folder.join(&format!("{name}.sqlite3"))).unwrap(),
+                vec![noise; 9000]
+            );
+            assert_eq!(
+                std::fs::read_to_string(folder.join(&format!("{name}.sqlite3-wal"))).unwrap(),
+                "what the log held"
+            );
+            // Nothing readable was replaced, so there is nothing for Undo.
+            assert!(!kept.exists());
+            assert!(!folder.join("library-restoring.sqlite3").exists());
+
+            // The store works right away, and again at the next launch.
+            assert_eq!(titles(&store), 1);
+            add_book(&store, "b");
+            drop(store);
+            assert_eq!(titles(&Store::open(&library)), 2);
+        }
+    }
+
+    #[test]
+    fn a_backup_replaces_a_library_damaged_further_in() {
+        let folder = Folder::new("backup-damaged-inside");
+        let library = folder.join("library.sqlite3");
+        let store = Store::open(&library);
+        for n in 0..400 {
+            add_book(&store, &format!("{n}"));
+        }
+        let backup = folder.join("backup.sqlite3");
+        store.back_up(&backup).unwrap();
+        drop(store);
+        // The first page, with the layout, is fine, so the library opens; the rest is noise.
+        let mut bytes = std::fs::read(&library).unwrap();
+        bytes[4096..].fill(7);
+        std::fs::write(&library, &bytes).unwrap();
+
+        let store = Store::open(&library);
+        let kept = folder.join("kept.sqlite3");
+        let restored = store.restore(&backup, &kept).unwrap();
+        assert!(restored.damaged_kept.is_some());
+        assert!(!partial_path(&partial_path(&kept)).exists());
+        assert_eq!(titles(&store), 400);
+    }
+
+    #[test]
+    fn a_library_from_a_newer_pagewright_is_never_set_aside() {
+        let folder = Folder::new("backup-newer-library");
+        let backup = folder.join("backup.sqlite3");
+        let library = folder.join("library.sqlite3");
+        let store = Store::open(&library);
+        store.back_up(&backup).unwrap();
+        store
+            .connection()
+            .unwrap()
+            .pragma_update(None, "user_version", current_schema_version() + 1)
+            .unwrap();
+        drop(store);
+        let error = Store::open(&library)
+            .restore(&backup, &folder.join("kept.sqlite3"))
+            .unwrap_err();
+        assert!(error.to_string().contains("newer version"), "{error}");
+        assert!(!folder.join("library-damaged.sqlite3").exists());
     }
 
     #[test]

@@ -28,6 +28,7 @@ import type {
   OS,
   Outcome,
   Platform,
+  Restored,
   StorageError,
   UpdateProgress,
   WebProblem,
@@ -46,7 +47,7 @@ function isStorageError(value: unknown): value is StorageError {
     value !== null &&
     'kind' in value &&
     'message' in value &&
-    (value.kind === 'unavailable' || value.kind === 'failed') &&
+    (value.kind === 'unavailable' || value.kind === 'damaged' || value.kind === 'failed') &&
     typeof value.message === 'string'
   );
 }
@@ -287,8 +288,8 @@ export async function createTauriPlatform(): Promise<Platform> {
       const value: ChosenBackup = { path, name: nameOf(path), summary: summary.value };
       return { ok: true, value };
     },
-    restoreBackup: (path) => call<BackupSummary>('library_restore', { path }),
-    undoRestore: () => call<BackupSummary>('library_restore_undo'),
+    restoreBackup: (path) => call<Restored>('library_restore', { path }),
+    undoRestore: () => call<Restored>('library_restore_undo'),
 
     chooseBookFiles: async () => {
       const chosen = await open({
