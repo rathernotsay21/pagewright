@@ -40,14 +40,6 @@ export const sectionLabels: Record<Section, string> = {
   stats: 'Stats',
 };
 
-export const sectionCommands: Record<Section, Command> = {
-  library: 'show-library',
-  recent: 'show-recent',
-  classics: 'show-classics',
-  test: 'show-test',
-  stats: 'show-stats',
-};
-
 export const commandLabels: Record<Command, string> = {
   'import-books': 'Add books…',
   'paste-text': 'Paste text…',

@@ -2,6 +2,15 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.39 (2026-12-23)
+
+Fixes from a check of the whole codebase:
+
+- Saving a backup over Pagewright's own library file (`library.sqlite3` in the data folder) is refused. It used to go ahead, and could leave a library that wouldn't open the next time. Restoring from that file is refused too, since it isn't a backup.
+- An EPUB whose contents list has a link with a stray "%" opens. It used to be called damaged.
+- When Project Gutenberg answers a search with an error page, Free classics says so and asks again next time. It used to show no results for that search for a day.
+- A message about something that went wrong goes away when you go to another section or open a book. It used to stay until you quit.
+
 ## 0.6.38 (2026-12-22)
 
 Fixes from trying input methods, the Narrator screen reader and Windows 10:

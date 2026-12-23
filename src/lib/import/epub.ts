@@ -36,18 +36,21 @@ interface TocEntry {
   readonly title: string;
 }
 
+/** Undoes percent-encoding. With a stray "%" there is none to undo, so the text stays as written. */
+function decoded(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
 /** Resolves an href inside the archive against the file that holds it. */
 export function resolvePath(base: string, href: string): string {
-  const [path = ''] = href.split('#');
-  let decoded = path;
-  try {
-    decoded = decodeURIComponent(path);
-  } catch {
-    // A stray "%" in a file name: use the href as written.
-  }
+  const path = decoded(href.split('#')[0] ?? '');
   const folder = base.includes('/') ? base.slice(0, base.lastIndexOf('/') + 1) : '';
   const parts: string[] = [];
-  for (const part of (decoded.startsWith('/') ? decoded.slice(1) : folder + decoded).split('/')) {
+  for (const part of (path.startsWith('/') ? path.slice(1) : folder + path).split('/')) {
     if (part === '..') parts.pop();
     else if (part && part !== '.') parts.push(part);
   }
@@ -56,9 +59,7 @@ export function resolvePath(base: string, href: string): string {
 
 const fragmentOf = (href: string) => {
   const index = href.indexOf('#');
-  return index < 0 || index === href.length - 1
-    ? undefined
-    : decodeURIComponent(href.slice(index + 1));
+  return index < 0 || index === href.length - 1 ? undefined : decoded(href.slice(index + 1));
 };
 
 // Font obfuscation (IDPF and Adobe) also lives in encryption.xml but isn't DRM.

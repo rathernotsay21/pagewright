@@ -249,23 +249,3 @@ export function totalsOf(history: readonly Typed[]): Totals {
   }
   return { words: Math.floor(correct / 5), pages, tests, activeMs, correct };
 }
-
-export interface Level {
-  readonly level: number;
-  /** Correct characters at the start of this level and of the next. */
-  readonly from: number;
-  readonly to: number;
-}
-
-/**
- * Levels from correct characters typed. Each level asks a little more than the last: level 2 at
- * 2,000 characters (about a page), level 10 at 162,000 (a short novel), level 20 at 722,000.
- */
-export function levelOf(correct: number): Level {
-  const threshold = (level: number) => 2000 * (level - 1) ** 2;
-  let level = Math.max(1, Math.floor(Math.sqrt(correct / 2000)) + 1);
-  // Guard the edges against floating point.
-  while (threshold(level + 1) <= correct) level += 1;
-  while (level > 1 && threshold(level) > correct) level -= 1;
-  return { level, from: threshold(level), to: threshold(level + 1) };
-}

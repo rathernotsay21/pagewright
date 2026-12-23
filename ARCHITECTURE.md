@@ -8,7 +8,7 @@ BUILD_BRIEF.md is the source of truth. This file records the choices the brief l
 - `src/lib/platform`: the only code that talks to Tauri. `types.ts` is the interface; `tauri.ts` is the app, `memory.ts` backs browser previews and screen tests.
 - `src/lib/ui`: design tokens, bundled fonts and small primitives.
 - `src/lib/engine`: the typing engine, plain TypeScript with no interface code: character matching, building a page from paragraphs, and `TypingSession`, which owns states, the clock and the numbers.
-- `src/lib/stats`: how numbers are shown, and the Stats section's sums: history by day, streaks, bests, levels, achievements, weak spots, drills and test passages, all plain TypeScript, plus the hand-drawn SVG charts.
+- `src/lib/stats`: how numbers are shown, and the Stats section's sums: history by day, streaks, bests, achievements, weak spots, drills and test passages, all plain TypeScript, plus the hand-drawn SVG charts.
 - `src/lib/import`: the importers (EPUB, PDF, TXT), text clean-up and pagination, all plain TypeScript. `worker.ts` runs them in a Web Worker; `importer.ts` is the window's side of it.
 - `src/lib/classics`: the free classics: the bundled starter shelf (`starter.ts`), the Project Gutenberg catalog behind a small `Catalog` interface (`catalog.ts`, `opds.ts`) and the search's state (`browse.svelte.ts`).
 - `src/lib/library`: adding books (`add.ts`), the shelf's state (`shelf.svelte.ts`), the reading model (`reading.ts`), covers and the library's components.
@@ -27,7 +27,7 @@ BUILD_BRIEF.md is the source of truth. This file records the choices the brief l
 - Full screen is ⌃⌘F on a Mac (the system's own menu item) and F11 on Linux and Windows, where F11 is what people expect.
 - Window size, position and maximized state are remembered; full screen and visibility are not, so the app never reopens hidden or covering the screen.
 - Browser previews read `?os=linux|macos|windows&theme=ink|paper|sepia|slate|terminal` so every screen can be checked on each system and theme without the app shell.
-- Themes: five token blocks in `tokens.css`, listed in `themes` in `settings.ts`. Ink is the default and the app no longer follows the system appearance (an old `system` setting reads as Ink). Choosing a theme also picks its reading font (`themeFonts`: Terminal picks JetBrains Mono, the others Instrument Sans), as an ordinary font setting the reader can change afterwards. Every theme's text colors are checked for WCAG AA in `tokens.test.ts`.
+- Themes: five token blocks in `tokens.css`, listed in `themes` in `settings.ts`. Paper is the default and the app no longer follows the system appearance (an old `system` setting reads as Paper). Choosing a theme also picks its reading font (`themeFonts`: Terminal picks JetBrains Mono, the others Instrument Sans), as an ordinary font setting the reader can change afterwards. Every theme's text colors are checked for WCAG AA in `tokens.test.ts`.
 - Screen tests run with reduced motion so pictures show screens at rest; they assert behavior and save pictures for review rather than pixel-compare, since fonts render slightly differently across Chromium builds.
 - The interface build targets Safari 16, the WebKit in macOS 13.
 - Only upright font files ship (no italics anywhere), in Latin, Latin Extended and Vietnamese subsets where the font has them.
@@ -69,7 +69,6 @@ BUILD_BRIEF.md is the source of truth. This file records the choices the brief l
 - Statistics are worked out in the interface from the raw history (finished pages and runs, each with its time), so days, streaks and the calendar follow the computer's local time, and a change of time zone never rewrites the past.
 - Only book pages count toward the daily goal; tests and drills count toward time and speed but not the streak. Today stays open: a streak counts from yesterday until today's goal is met.
 - Weak spots are running totals (`key_stats`, `pair_stats`, `word_stats`) added after each page or run, so they cost nothing to show and need no per-keystroke log. A key needs 20 tries before it is colored; letter pairs need 10.
-- The level comes from all correct characters: level n starts at 2,000 × (n − 1)², so early levels come quickly and later ones take longer.
 - Achievements are checked after each page, test, drill and at launch; the database keeps when each was earned, and the note shows once. It appears on the results card that earned it or on a section, never while a page is being typed.
 - A typing test is a passage from a random book (weighted by chapter length, skipping skipped chapters), long enough for a fast typist at that length; the sample is used when the library is empty. The clock starts on the first key and never pauses for idling.
 - Charts are SVG drawn by hand in Svelte, so no chart library is added.
@@ -85,11 +84,11 @@ BUILD_BRIEF.md is the source of truth. This file records the choices the brief l
 
 ## Dependencies
 
-- `@tauri-apps/api`, `@tauri-apps/plugin-window-state` / `tauri`, `tauri-plugin-window-state`: the app shell and remembering the window, as the brief specifies.
+- `@tauri-apps/api` / `tauri`, `tauri-plugin-window-state`: the app shell and remembering the window, as the brief specifies.
 - `svelte`, `vite`, `@sveltejs/vite-plugin-svelte`, `typescript`: the fixed interface stack.
 - `@lucide/svelte`: one consistent outline icon set; each icon is imported on its own so only used icons ship.
 - `rusqlite` (bundled SQLite): the fixed storage choice; bundling avoids depending on each system's SQLite version.
-- `serde`, `thiserror`: typed command results and errors at the Rust boundary.
+- `serde`, `serde_json`, `thiserror`: typed command results and errors at the Rust boundary, and the settings a restored backup changes.
 - `fflate`: unzips EPUBs (small, pure JavaScript, works in a worker).
 - `htmlparser2` and `domhandler`: parse EPUB XHTML, OPF and NCX inside the worker, where `DOMParser` doesn't exist; forgiving of the broken markup real ebooks contain.
 - `pdfjs-dist`: reads PDF text and positions, as the brief specifies; the legacy build, so it runs on Safari 16, loaded only when a PDF is imported.
@@ -97,6 +96,6 @@ BUILD_BRIEF.md is the source of truth. This file records the choices the brief l
 - `@tauri-apps/plugin-http` / `tauri-plugin-http` (rustls, no other default features): fetches Project Gutenberg's catalog, covers and books from Rust with a proper User-Agent, which the webview can't set and its content security policy wouldn't allow. Tauri's own plugin, so its network access is limited by the capability file.
 - `tauri-plugin-single-instance`: a book opened while Pagewright runs goes to the open window instead of starting a second copy.
 - `zbus` (Linux only; the single-instance plugin already brings it in): hands the desktop portal an open file, which `gdbus` can't.
-- Dev only: `vitest`, `@playwright/test`, `svelte-check`, `eslint` with `typescript-eslint` and `eslint-plugin-svelte`, `prettier` with `prettier-plugin-svelte`, `@tauri-apps/cli`, `@tsconfig/svelte`, `@types/node`, `globals`, `serde_json` (Rust tests).
+- Dev only: `vitest`, `@playwright/test`, `svelte-check`, `eslint` with `typescript-eslint` and `eslint-plugin-svelte`, `prettier` with `prettier-plugin-svelte`, `@tauri-apps/cli`, `@tsconfig/svelte`, `@types/node`, `globals`.
 - TypeScript stays on 6.0 because `typescript-eslint` doesn't support 7 yet.
 - Fonts are vendored from the Fontsource packages (Instrument Sans, Literata, Newsreader, JetBrains Mono, iA Writer Quattro, OpenDyslexic) with their SIL Open Font License texts, rather than kept as npm dependencies.

@@ -19,23 +19,21 @@ const fixture = (name: string) =>
 describe('OPDS feeds', () => {
   it('reads entries and the next page', () => {
     const feed = parseOpds(fixture('search-alice'));
-    expect(feed.entries.length).toBeGreaterThan(20);
-    expect(feed.next).toBe('/ebooks/search.opds/?query=alice&sort_order=downloads&start_index=26');
+    expect(feed?.entries.length).toBeGreaterThan(20);
+    expect(feed?.next).toBe('/ebooks/search.opds/?query=alice&sort_order=downloads&start_index=26');
   });
 
-  it('gives an empty feed for anything else', () => {
-    expect(parseOpds('<html><body>Down for maintenance</body></html>')).toEqual({
-      entries: [],
-      next: undefined,
-    });
+  it('gives nothing for anything else', () => {
+    expect(parseOpds('<html><body>Down for maintenance</body></html>')).toBeUndefined();
   });
 });
 
 describe('Project Gutenberg', () => {
+  const booksIn = (name: string) =>
+    (parseOpds(fixture(name))?.entries ?? []).map(bookOf).filter((book) => book !== undefined);
+
   it('keeps books and leaves out the author and subject lists', () => {
-    const books = parseOpds(fixture('search-alice'))
-      .entries.map(bookOf)
-      .filter((book) => book !== undefined);
+    const books = booksIn('search-alice');
     // 25 results, two of them audiobooks.
     expect(books).toHaveLength(23);
     expect(books[0]).toEqual({
@@ -47,9 +45,7 @@ describe('Project Gutenberg', () => {
   });
 
   it('leaves out audiobooks, which have no text', () => {
-    const books = parseOpds(fixture('search-pride'))
-      .entries.map(bookOf)
-      .filter((book) => book !== undefined);
+    const books = booksIn('search-pride');
     const ids = books.map((book) => book.id);
     expect(ids).toContain('1342');
     expect(ids).not.toContain('26301');
@@ -128,6 +124,20 @@ describe('the catalog', () => {
     await catalog.search({ text: 'alice', field: 'any', language: '' });
     await catalog.search({ text: 'alice', field: 'any', language: '' });
     expect(fetched).toHaveLength(1);
+  });
+
+  it('says so when the answer is not a feed, and asks again next time', async () => {
+    let answer: Outcome<Uint8Array, WebProblem> = {
+      ok: true,
+      value: new TextEncoder().encode('<html><body>Down for maintenance</body></html>'),
+    };
+    const { platform, fetched } = webPlatform(() => answer);
+    const catalog = gutenbergCatalog(platform, () => Promise.resolve());
+    const search = { text: 'alice', field: 'any', language: '' } as const;
+    expect(await catalog.search(search)).toMatchObject({ ok: false, error: { kind: 'failed' } });
+    answer = feed('search-alice');
+    expect((await catalog.search(search)).ok).toBe(true);
+    expect(fetched).toHaveLength(2);
   });
 
   it('spaces its requests out', async () => {

@@ -6,7 +6,6 @@ import {
   calendarOf,
   dailySeries,
   dayOf,
-  levelOf,
   streaksOf,
   totalsOf,
   weekdayOf,
@@ -126,13 +125,5 @@ describe('bests and totals', () => {
     expect(bests.books.get(1)?.wpm).toBe(50);
     expect(bests.tests.get(60)?.wpm).toBe(70);
     expect(totalsOf(history)).toMatchObject({ pages: 3, tests: 2, words: Math.floor(6040 / 5) });
-  });
-
-  it('raises levels a little more slowly each time', () => {
-    expect(levelOf(0)).toEqual({ level: 1, from: 0, to: 2000 });
-    expect(levelOf(1999).level).toBe(1);
-    expect(levelOf(2000).level).toBe(2);
-    expect(levelOf(162_000)).toEqual({ level: 10, from: 162_000, to: 200_000 });
-    expect(levelOf(161_999).level).toBe(9);
   });
 });

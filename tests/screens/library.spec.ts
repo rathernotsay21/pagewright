@@ -228,7 +228,13 @@ test('right-clicking a book opens its own menu, not the browser’s', async ({ p
   let chooser = page.waitForEvent('filechooser');
   await menu.getByRole('menuitem', { name: 'Change cover…' }).click();
   await (await chooser).setFiles(picture('not-a-picture.png'));
-  await expect(page.getByRole('status').filter({ hasText: 'isn’t a picture' })).toBeVisible();
+  const problem = page.getByRole('status').filter({ hasText: 'isn’t a picture' });
+  await expect(problem).toBeVisible();
+  // The message goes away with the screen it was about.
+  await page.keyboard.press('Control+2');
+  await expect(problem).toHaveCount(0);
+  await page.keyboard.press('Control+1');
+  await expect(problem).toHaveCount(0);
   await alice.click({ button: 'right' });
   chooser = page.waitForEvent('filechooser');
   await menu.getByRole('menuitem', { name: 'Change cover…' }).click();

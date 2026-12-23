@@ -15,10 +15,6 @@ export interface ReadingPage extends PageSource {
   readonly end: number;
 }
 
-export function readingTitle(reading: Reading): string {
-  return reading.kind === 'sample' ? 'Sample' : reading.book.title;
-}
-
 export function readingPages(reading: Reading, length: PageLength): ReadingPage[] {
   if (reading.kind === 'sample') {
     return samplePages.map((page, index) => ({

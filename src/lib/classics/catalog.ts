@@ -152,14 +152,23 @@ export function gutenbergCatalog(
 
   const page = async (url: string): Promise<Outcome<CatalogPage, WebProblem>> => {
     const cached = await platform.cachedWebPage(url, searchKeptMs);
-    let xml = cached.ok ? cached.value : null;
-    if (xml === null) {
+    let feed = cached.ok && cached.value !== null ? parseOpds(cached.value) : undefined;
+    if (!feed) {
       const fetched = await fetchPaced(url);
       if (!fetched.ok) return fetched;
-      xml = new TextDecoder().decode(fetched.value);
+      const xml = new TextDecoder().decode(fetched.value);
+      feed = parseOpds(xml);
+      // An error page sent as if it were the results isn't kept, so the next search asks again.
+      if (!feed)
+        return {
+          ok: false,
+          error: {
+            kind: 'failed',
+            message: 'it didn’t send a list of books. Try again in a little while.',
+          },
+        };
       await platform.cacheWebPage(url, xml);
     }
-    const feed = parseOpds(xml);
     const books = feed.entries.map(bookOf).filter((book) => book !== undefined);
     return { ok: true, value: { books, next: feed.next ? onSite(feed.next) : undefined } };
   };
