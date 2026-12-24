@@ -125,7 +125,7 @@ sudo dnf install ./Pagewright-*.rpm
 
 ### Updates
 
-A newer version installs over an older one, and your settings and library are kept. From 0.6.25 on, Pagewright can install new versions itself: click **Turn on** when the Library asks "Get new versions?", or turn on **Check for updates** in Settings (Ctrl+, or ⌘,). It checks once a day and asks before installing anything.
+A newer version installs over an older one, and your settings and library are kept. From 0.6.25 on, Pagewright can install new versions itself: click **Turn on** when the Library asks "Get new versions?", or turn on **Check for updates** in Settings (Ctrl+, or ⌘,). It checks once a day, and a new version shows at the top of the Library until you install it. **Later** puts it off until the next day. It asks before installing anything.
 
 ## Your data
 

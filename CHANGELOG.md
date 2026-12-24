@@ -2,6 +2,13 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.41 (2026-12-24)
+
+- A new version shows in a card at the top of the Library, instead of a small note at the bottom. It is there each time you open Pagewright until you install it: it used to disappear if you quit before installing, until the next daily check.
+- Later puts a new version off until the next day. Closing the note used to hide that version for good.
+- After Not now, the Library asks about checking for new versions again in 30 days. It used to ask only once.
+- Without a connection, the daily check tries again once an hour. It used to try over and over without a pause.
+
 ## 0.6.40 (2026-12-23)
 
 - A backup can be restored when the library file is damaged. Pagewright says so at the top of the window, and Settings › Your data › Restore puts the backup in its place. The damaged file is kept in the data folder as `library-damaged.sqlite3`. Restoring used to fail with "file is not a database".

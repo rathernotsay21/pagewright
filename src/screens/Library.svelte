@@ -6,6 +6,7 @@
   import BookCard from '../lib/library/BookCard.svelte';
   import BookMenu from '../lib/library/BookMenu.svelte';
   import Cover from '../lib/library/Cover.svelte';
+  import NewVersionCard from '../lib/library/NewVersionCard.svelte';
   import { matchesSearch } from '../lib/library/covers';
   import { percentOf } from '../lib/library/progress';
   import { firstScreen, type Shelf } from '../lib/library/shelf.svelte';
@@ -30,9 +31,17 @@
     ontype: (id: number) => void;
     onreset: (id: number) => void;
     onsample: () => void;
-    /** Ask, once, whether to check for new versions. */
+    /** Ask whether to check for new versions. */
     askUpdates?: boolean;
-    onupdates?: (on: boolean) => void;
+    /** Turns the daily check on. */
+    onupdates?: () => void;
+    onnotnow?: () => void;
+    /** A newer version to offer. */
+    offered?: string | undefined;
+    /** The version running now. */
+    version?: string;
+    oninstall?: () => void;
+    onlater?: () => void;
   }
 
   let {
@@ -50,6 +59,11 @@
     onsample,
     askUpdates = false,
     onupdates,
+    onnotnow,
+    offered,
+    version = '',
+    oninstall,
+    onlater,
   }: Props = $props();
 
   /** The book whose right-click menu is open; `opened` counts menus so each one starts fresh. */
@@ -138,25 +152,20 @@
         <Plus size={16} aria-hidden="true" /> Add books
       </button>
     </div>
-    {#if askUpdates && !query.trim()}
-      <section class="ask" aria-labelledby="ask-updates">
-        <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
-          <path d="M11 3v11M6.5 9.5 11 14l4.5-4.5M4 18h14" />
-        </svg>
-        <div class="question">
-          <h2 id="ask-updates">Get new versions?</h2>
-          <p>
-            Once a day, Pagewright can ask GitHub whether a newer version is out. Nothing else is
-            sent.
-          </p>
-        </div>
-        <div class="answers">
-          <button type="button" class="secondary" onclick={() => onupdates?.(false)}>
-            Not now
-          </button>
-          <button type="button" class="primary" onclick={() => onupdates?.(true)}>Turn on</button>
-        </div>
-      </section>
+    {#if offered && !query.trim()}
+      <NewVersionCard
+        title={`Pagewright ${offered} is out`}
+        detail={`You have ${version}. Your books and progress are kept.`}
+        yes={{ label: 'Install…', run: () => oninstall?.() }}
+        no={{ label: 'Later', run: () => onlater?.() }}
+      />
+    {:else if askUpdates && !query.trim()}
+      <NewVersionCard
+        title="Get new versions?"
+        detail="Once a day, Pagewright can ask GitHub whether a newer version is out. Nothing else is sent."
+        yes={{ label: 'Turn on', run: () => onupdates?.() }}
+        no={{ label: 'Not now', run: () => onnotnow?.() }}
+      />
     {/if}
     {#if continuing && !query.trim()}
       {const percent = $derived(percentOf(continuing.progress))}
@@ -337,50 +346,6 @@
   .secondary {
     background: var(--color-surface-sunken);
     color: var(--color-ink);
-  }
-
-  .ask {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-lg);
-    background: var(--color-surface);
-  }
-
-  .ask svg {
-    flex: none;
-    align-self: flex-start;
-    margin-top: 1px;
-    fill: none;
-    stroke: var(--color-accent);
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  .question {
-    display: grid;
-    flex: 1;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  .question h2 {
-    font-size: var(--text-md);
-    font-weight: 600;
-  }
-
-  .question p {
-    font-size: var(--text-sm);
-    color: var(--color-text-secondary);
-  }
-
-  .answers {
-    display: flex;
-    flex: none;
-    gap: var(--space-2);
   }
 
   .continue {

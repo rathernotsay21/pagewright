@@ -8,10 +8,11 @@
     update: AvailableUpdate | undefined;
     os: OS;
     oninstall: () => void;
+    onlater: () => void;
     onclose: () => void;
   }
 
-  let { update, os, oninstall, onclose }: Props = $props();
+  let { update, os, oninstall, onlater, onclose }: Props = $props();
 
   const changes = $derived(update ? changesIn(update.notes) : []);
 </script>
@@ -35,7 +36,7 @@
     {/if}
   </p>
   {#snippet actions()}
-    <button type="submit" class="quiet">Later</button>
+    <button type="submit" class="quiet" onclick={onlater}>Later</button>
     <button type="submit" onclick={oninstall}>Install and restart</button>
   {/snippet}
 </Dialog>

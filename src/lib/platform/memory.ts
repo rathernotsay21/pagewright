@@ -71,6 +71,8 @@ export interface MemoryPlatformOptions {
   readonly practice?: { readonly history: readonly Typed[]; readonly weak: WeakSpots };
   /** `offline` previews the free classics screen without a connection. */
   readonly web?: 'online' | 'offline';
+  /** The version running, or "preview". */
+  readonly version?: string;
   /** A newer version for the update check to find. */
   readonly update?: string;
   /** A store's copy (Snap Store or Microsoft Store), which leaves updates to the store. */
@@ -159,7 +161,7 @@ export function createMemoryPlatform(options: MemoryPlatformOptions): Platform {
   const now = () => (clock = Math.max(clock + 1, Date.now()));
   const platform: Platform = {
     os: options.os,
-    version: 'preview',
+    version: options.version ?? 'preview',
     // A Mac preview looks like the Mac app, but a browser has no menu bar to catch shortcuts.
     menuBar: options.os === 'macos',
     pageShortcuts: true,
@@ -641,6 +643,14 @@ export function memoryOptionsFromLocation(
   const updates = params.get('updates');
   if (updates !== 'ask') settings['updatesAsked'] = 'true';
   if (updates === 'on') settings['checkForUpdates'] = 'true';
+  // ?found=0.6.26 starts as after a check that found that version, a minute ago.
+  const found = params.get('found');
+  if (found !== null) {
+    settings['foundUpdate'] = JSON.stringify({ version: found, notes: previewUpdateNotes });
+    settings['lastUpdateCheck'] = String(Date.now() - 60_000);
+  }
+  // ?version=0.6.25 says that version is running.
+  const version = params.get('version');
   // ?update=0.6.26 has the update check find that version.
   const update = params.get('update');
   return {
@@ -650,6 +660,7 @@ export function memoryOptionsFromLocation(
     ...(params.get('library') === 'damaged' ? { damaged: true } : {}),
     ...(practice ? { practice } : {}),
     ...(offline ? { web: 'offline' as const } : {}),
+    ...(version !== null ? { version } : {}),
     ...(update !== null ? { update } : {}),
     // ?store=snap or ?store=microsoft shows the app as a store's copy.
     ...(['snap', 'microsoft'].includes(params.get('store') ?? '') ? { store: true } : {}),

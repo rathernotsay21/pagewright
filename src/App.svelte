@@ -2,7 +2,7 @@
   import { tick, untrack } from 'svelte';
   import AppDialogs from './lib/app/AppDialogs.svelte';
   import { LibraryData } from './lib/app/data.svelte';
-  import { checkDue, Updates } from './lib/app/updates.svelte';
+  import { askDue, checkDue, isNewer, putOffToday, Updates } from './lib/app/updates.svelte';
   import Toolbar from './lib/app/Toolbar.svelte';
   import { sectionLabels, type Command, type Section } from './lib/app/commands';
   import {
@@ -105,10 +105,15 @@
   const updates = new Updates(
     platform,
     (problem) => (notice = problem),
-    (at) => void update('lastUpdateCheck', at),
+    (at, newer) => {
+      void update('lastUpdateCheck', at);
+      void update('foundUpdate', newer);
+    },
+    waitingUpdate(),
   );
-  /** With the daily check on, the app looks every hour whether a day has passed since the last. */
   const hourMs = 60 * 60 * 1000;
+  /** The time, to the hour: whether the daily check, a reminder or the question is due again. */
+  let now = $state(Date.now());
   /**
    * The launch book is picked: until then the library holds back, so its Continue card
    * doesn't arrive late and push the shelf down.
@@ -141,34 +146,76 @@
   });
 
   $effect(() => {
-    // A restored backup can bring the switch along from a copy that updates itself.
-    if (!platform.updatesItself || !settings.checkForUpdates) return;
-    const look = () => {
-      if (
-        checkDue(
-          true,
-          untrack(() => settings.lastUpdateCheck),
-          Date.now(),
-        )
-      )
-        void updates.check();
-    };
-    look();
-    const timer = setInterval(look, hourMs);
+    const timer = setInterval(() => (now = Date.now()), hourMs);
     return () => {
       clearInterval(timer);
     };
   });
 
-  /** Answers the Library's question, or the Settings switch. Either way it isn't asked again. */
+  // A restored backup can bring the switch along from a copy that updates itself.
+  const checksForUpdates = $derived(platform.updatesItself && settings.checkForUpdates);
+
+  // At launch, as the switch is turned on, and every hour, looks whether a day has passed since
+  // the last check. The check itself is untracked: following its state would start the next one
+  // the moment one failed, over and over without a connection.
+  $effect(() => {
+    const on = checksForUpdates;
+    // Up to an hour old when the switch is turned on.
+    const at = Math.max(now, Date.now());
+    untrack(() => {
+      if (checkDue(on, settings.lastUpdateCheck, at)) void updates.check();
+    });
+  });
+
+  /** The version found by an earlier check, unless it has been installed since. */
+  function waitingUpdate() {
+    const { checkForUpdates, foundUpdate } = settings;
+    return platform.updatesItself &&
+      checkForUpdates &&
+      foundUpdate &&
+      isNewer(foundUpdate.version, platform.version)
+      ? foundUpdate
+      : null;
+  }
+
+  /** Turns the daily check on or off. Either way the Library doesn't ask about it again. */
   function chooseUpdates(on: boolean) {
     void update('updatesAsked', true);
     void update('checkForUpdates', on);
   }
 
-  // A new version is offered on the Library, Recent, Free classics and Stats, never while typing,
-  // and not over another note.
-  const offeredOn: readonly Section[] = ['library', 'recent', 'classics', 'stats'];
+  /** Not now: the Library asks again in a month. */
+  function askUpdatesLater() {
+    now = Date.now();
+    void update('updatesNotNowAt', now);
+  }
+
+  /** Later: the new version is offered again the next day. */
+  function offerLater() {
+    now = Date.now();
+    void update('updateLaterAt', now);
+  }
+
+  /** The new version to offer now. With the daily check off, only Settings shows one. */
+  const offered = $derived(
+    checksForUpdates &&
+      updates.state.kind === 'available' &&
+      !putOffToday(settings.updateLaterAt, now)
+      ? updates.state.update
+      : undefined,
+  );
+  // The Library shows it in a card above the books. Recent, Free classics, Stats and an empty
+  // Library have a note at the bottom, though not over another one. Typing isn't interrupted.
+  const offeredInNote = $derived(
+    view.kind === 'sections' &&
+      (section === 'library'
+        ? launched && shelf.loaded && shelf.books.length === 0
+        : section !== 'test') &&
+      !toasts[0] &&
+      !shelf.removed
+      ? offered
+      : undefined,
+  );
 
   $effect(() => {
     const stop = platform.onFilesDropped({
@@ -752,8 +799,17 @@
         ontype={(id: number) => void openBook(id, true)}
         onreset={(id: number) => void resetProgress(id)}
         onsample={openSample}
-        askUpdates={platform.updatesItself && !settings.updatesAsked}
-        onupdates={chooseUpdates}
+        askUpdates={platform.updatesItself &&
+          !settings.updatesAsked &&
+          askDue(settings.updatesNotNowAt, now)}
+        onupdates={() => {
+          chooseUpdates(true);
+        }}
+        onnotnow={askUpdatesLater}
+        offered={offered?.version}
+        version={platform.version}
+        oninstall={() => (updates.asking = true)}
+        onlater={offerLater}
       />
     {:else if section === 'recent'}
       <Recent pages={recent} books={shelf.books} onopen={(id: number) => void openBook(id)} />
@@ -832,7 +888,8 @@
   {data}
   {updates}
   books={shelf.loaded ? shelf.books.length : undefined}
-  offering={view.kind === 'sections' && offeredOn.includes(section) && !toasts[0] && !shelf.removed}
+  offered={offeredInNote}
+  onlater={offerLater}
   onsetting={(key, value) => void update(key, value)}
   ondarkmode={toggleDarkMode}
   onaddfolder={() => void addFolder()}

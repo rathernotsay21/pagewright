@@ -1,5 +1,6 @@
 import type { BreakKey, ErrorMode } from '../engine/session';
 import type { PageLength } from '../import/paginate';
+import type { AvailableUpdate } from '../platform/types';
 
 /** The five themes, in menu order. Paper is the default; an old "system" value reads as Paper. */
 export const themes = ['paper', 'ink', 'sepia', 'slate', 'terminal'] as const;
@@ -93,12 +94,16 @@ export interface Settings {
   readonly lastBackupAt: number;
   /** Ask GitHub once a day whether a newer version is out. Off until the person says yes. */
   readonly checkForUpdates: boolean;
-  /** Whether the Library's question about updates has been answered, so it is asked once. */
+  /** Whether the check was turned on, or off in Settings: the Library doesn't ask about it again. */
   readonly updatesAsked: boolean;
+  /** When the Library's question got Not now, in milliseconds since 1970; 0 for never. */
+  readonly updatesNotNowAt: number;
   /** When the update check last reached GitHub, in milliseconds since 1970; 0 for never. */
   readonly lastUpdateCheck: number;
-  /** The version whose note was closed, so it isn't offered again until the next one. */
-  readonly dismissedUpdate: string;
+  /** The newer version the last check found, offered at each launch until it is installed. */
+  readonly foundUpdate: AvailableUpdate | null;
+  /** When a new version was last put off with Later, in milliseconds since 1970; 0 for never. */
+  readonly updateLaterAt: number;
 }
 
 export const readingSizes = { min: 16, max: 32, step: 2, initial: 22 } as const;
@@ -131,8 +136,10 @@ export const defaultSettings: Settings = {
   lastBackupAt: 0,
   checkForUpdates: false,
   updatesAsked: false,
+  updatesNotNowAt: 0,
   lastUpdateCheck: 0,
-  dismissedUpdate: '',
+  foundUpdate: null,
+  updateLaterAt: 0,
 };
 
 export type SettingKey = keyof Settings;
@@ -196,8 +203,16 @@ const readers: { readonly [K in SettingKey]: Reader<Settings[K]> } = {
   lastBackupAt: time,
   checkForUpdates: flag,
   updatesAsked: flag,
+  updatesNotNowAt: time,
   lastUpdateCheck: time,
-  dismissedUpdate: (value) => (typeof value === 'string' ? value : undefined),
+  foundUpdate: (value) => {
+    if (typeof value !== 'object' || value === null) return undefined;
+    const { version, notes } = value as Record<string, unknown>;
+    return typeof version === 'string' && typeof notes === 'string'
+      ? { version, notes }
+      : undefined;
+  },
+  updateLaterAt: time,
 };
 
 function read<K extends SettingKey>(key: K, stored: Readonly<Record<string, string>>): Settings[K] {
@@ -234,8 +249,10 @@ export function parseSettings(stored: Readonly<Record<string, string>>): Setting
     lastBackupAt: read('lastBackupAt', stored),
     checkForUpdates: read('checkForUpdates', stored),
     updatesAsked: read('updatesAsked', stored),
+    updatesNotNowAt: read('updatesNotNowAt', stored),
     lastUpdateCheck: read('lastUpdateCheck', stored),
-    dismissedUpdate: read('dismissedUpdate', stored),
+    foundUpdate: read('foundUpdate', stored),
+    updateLaterAt: read('updateLaterAt', stored),
   };
 }
 
