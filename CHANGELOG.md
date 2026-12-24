@@ -7,7 +7,7 @@ Pagewright follows semantic versioning.
 - A new version shows in a card at the top of the Library, instead of a small note at the bottom. It is there each time you open Pagewright until you install it: it used to disappear if you quit before installing, until the next daily check.
 - Later puts a new version off until the next day. Closing the note used to hide that version for good.
 - After Not now, the Library asks about checking for new versions again in 30 days. It used to ask only once.
-- Without a connection, the daily check tries again once an hour. It used to try over and over without a pause.
+- Without a connection, the daily check tries again once an hour. It used to try over and over without a pause, which kept the processor busy.
 
 ## 0.6.40 (2026-12-23)
 
