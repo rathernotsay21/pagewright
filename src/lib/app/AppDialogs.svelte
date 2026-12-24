@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ChosenBackup, Platform } from '../platform/types';
+  import type { AvailableUpdate, ChosenBackup, Platform } from '../platform/types';
   import Toast from '../ui/Toast.svelte';
   import FoldersDialog from '../library/FoldersDialog.svelte';
   import AboutDialog from './AboutDialog.svelte';
@@ -22,8 +22,10 @@
     updates: Updates;
     /** Books on the shelf, for the restore question. */
     books: number | undefined;
-    /** A new version may be offered now: not while typing, and not over another note. */
-    offering: boolean;
+    /** A new version to offer in a note at the bottom. */
+    offered: AvailableUpdate | undefined;
+    /** Puts the new version off until the next day. */
+    onlater: () => void;
     onsetting: <K extends SettingKey>(key: K, value: Settings[K]) => void;
     ondarkmode: () => void;
     onaddfolder: () => void;
@@ -40,7 +42,8 @@
     data,
     updates,
     books,
-    offering,
+    offered,
+    onlater,
     onsetting,
     ondarkmode,
     onaddfolder,
@@ -52,13 +55,6 @@
   let foldersFromSettings = false;
 
   const updateState = $derived(updates.state);
-  const offered = $derived(
-    offering &&
-      updateState.kind === 'available' &&
-      updateState.update.version !== settings.dismissedUpdate
-      ? updateState.update
-      : undefined,
-  );
 
   async function backUp() {
     const at = await data.backUp();
@@ -112,6 +108,7 @@
   update={updates.asking && updateState.kind === 'available' ? updateState.update : undefined}
   os={platform.os}
   oninstall={() => void updates.install()}
+  {onlater}
   onclose={() => (updates.asking = false)}
 />
 
@@ -145,13 +142,10 @@
 {:else if data.note}
   <Toast message={data.note.message} action={data.note.action} />
 {:else if offered}
-  {const version = $derived(offered.version)}
   <Toast
-    message={`${version} is out.`}
+    message={`${offered.version} is out.`}
     action={{ label: 'Install…', run: () => (updates.asking = true) }}
-    onclose={() => {
-      onsetting('dismissedUpdate', version);
-    }}
+    onclose={onlater}
   />
 {/if}
 

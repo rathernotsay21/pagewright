@@ -52,17 +52,23 @@ describe('parseSettings', () => {
       {
         checkForUpdates: 'true',
         updatesAsked: 'true',
+        updatesNotNowAt: '1766300000000',
         lastUpdateCheck: '1766361600000',
-        dismissedUpdate: '"0.6.26"',
+        foundUpdate: '{"version":"0.6.26","notes":"- Faster"}',
+        updateLaterAt: '1766361700000',
       },
       {
         ...defaultSettings,
         checkForUpdates: true,
         updatesAsked: true,
+        updatesNotNowAt: 1766300000000,
         lastUpdateCheck: 1766361600000,
-        dismissedUpdate: '0.6.26',
+        foundUpdate: { version: '0.6.26', notes: '- Faster' },
+        updateLaterAt: 1766361700000,
       },
     ],
+    ['a found version without its notes', { foundUpdate: '{"version":"0.6.26"}' }, defaultSettings],
+    ['no found version', { foundUpdate: 'null' }, defaultSettings],
     ['an unreadable check time', { lastUpdateCheck: '-5' }, defaultSettings],
   ])('reads %s', (_case, stored, expected) => {
     expect(parseSettings(stored)).toEqual(expected);
