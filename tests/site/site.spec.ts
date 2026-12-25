@@ -100,7 +100,7 @@ test.describe('on a computer', () => {
     await page.locator('.hero').getByRole('link', { name: 'Try it here first' }).click();
     const field = page.getByRole('textbox', { name: 'Type the passage' });
     await expect(field).toBeFocused();
-    await expect(page.getByRole('heading', { name: 'Try it right here.' })).toBeInViewport();
+    await expect(page.getByRole('heading', { name: 'Try it right here' })).toBeInViewport();
 
     // One slip, put right.
     await page.keyboard.type('Alive');
@@ -112,7 +112,7 @@ test.describe('on a computer', () => {
     await expect(wrong).toHaveCount(0);
     await page.keyboard.type(passage.slice(3));
 
-    const results = page.getByRole('group', { name: 'That’s one paragraph done.' });
+    const results = page.getByRole('group', { name: 'One paragraph down.' });
     await expect(results).toBeFocused();
     await expect(results).toContainText('Accuracy 99%');
     await expect(results).toContainText('Mistakes 1');
