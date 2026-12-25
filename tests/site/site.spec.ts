@@ -100,7 +100,9 @@ test.describe('on a computer', () => {
     await page.locator('.hero').getByRole('link', { name: 'Try it here first' }).click();
     const field = page.getByRole('textbox', { name: 'Type the passage' });
     await expect(field).toBeFocused();
-    await expect(page.getByRole('heading', { name: 'Try it right here' })).toBeInViewport();
+    await expect(
+      page.getByRole('heading', { name: 'Go on, type a bit of Alice' }),
+    ).toBeInViewport();
 
     // One slip, put right.
     await page.keyboard.type('Alive');
