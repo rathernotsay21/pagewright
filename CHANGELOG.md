@@ -2,6 +2,13 @@
 
 Pagewright follows semantic versioning.
 
+## 0.9.0 (2026-12-25)
+
+The release candidate for 1.0:
+
+- The app is the same as 0.6.42. The new number says that everything planned for 1.0 is in.
+- If a week of everyday use turns up no new problems, this becomes 1.0. If you find one, please report it at github.com/rathernotsay21/pagewright/issues.
+
 ## 0.6.42 (2026-12-24)
 
 - Kindle books can be added, as MOBI or AZW3 (also `.azw`): with Add books, by dropping them on the window, from a library folder, or with Open With. They keep their chapters, cover and details.
