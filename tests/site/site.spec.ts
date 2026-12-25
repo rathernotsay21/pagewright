@@ -157,6 +157,17 @@ test.describe('on a computer', () => {
     }
   });
 
+  test('an update never mixes old styles and scripts with the new page', async ({ page }) => {
+    const loaded: string[] = [];
+    page.on('request', (request) => {
+      if (['stylesheet', 'script'].includes(request.resourceType())) loaded.push(request.url());
+    });
+    await page.goto('/');
+    await expect(page.locator('#try')).toBeVisible();
+    expect(loaded).toHaveLength(7);
+    expect(loaded.filter((url) => !/\?v=[0-9a-f]{10}$/.test(url))).toEqual([]);
+  });
+
   test('it has no accessibility problems', async ({ page }) => {
     await page.goto('/');
     await page.locator('#mac summary').click();

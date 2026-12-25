@@ -6,6 +6,7 @@
 // release.json is GitHub's answer for the newest release (`gh api repos/<owner/repo>/releases/latest`).
 // Without it the links point at package.json's version, which is enough to look at the page.
 
+import { createHash } from 'node:crypto';
 import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { basename, join } from 'node:path';
@@ -63,7 +64,10 @@ const shared = {
   'public/licenses/literata-OFL.txt': 'fonts/literata-OFL.txt',
 } as const;
 
-/** The app's own typing code, which the passage on the page runs on (site/try.js). */
+/**
+ * The app's own typing code, which the passage on the page runs on (site/try.js). A file comes
+ * after the ones it imports, so that their versions are known.
+ */
 const engine = [
   'src/lib/engine/match.ts',
   'src/lib/engine/page.ts',
@@ -74,6 +78,19 @@ const engine = [
 /** TypeScript as a browser module: without its types, and with file endings on what it imports. */
 export function browserModule(source: string): string {
   return stripTypeScriptTypes(source).replace(/( from '\.\/[\w-]+)'/g, "$1.js'");
+}
+
+/**
+ * Adds a version to the address of each style, script, picture and video that `text` loads from
+ * the site. Browsers keep what they load from GitHub Pages for ten minutes, so without versions a
+ * visitor who comes back just after an update gets the new page with the old styles.
+ */
+export function addVersions(text: string, versionOf: (file: string) => string): string {
+  return text.replace(
+    /(\s(?:src|href|poster)=| from )(["'])([\w./-]+\.(?:css|js|webp|mp4))\2/g,
+    (_, before: string, quote: string, file: string) =>
+      `${before}${quote}${file}?v=${versionOf(file)}${quote}`,
+  );
 }
 
 /** The page's {{names}} for a release: its version, and each installer's link, file name and size. */
@@ -134,6 +151,13 @@ function sampleRelease(): Release {
 }
 
 function build(output: string, release: Release) {
+  /** For the files named in one that sits in `folder`: a version that changes when they do. */
+  const versionsIn = (folder: string) => (file: string) =>
+    createHash('sha256')
+      .update(readFileSync(join(output, folder, file)))
+      .digest('hex')
+      .slice(0, 10);
+
   cpSync('site', output, { recursive: true });
   mkdirSync(join(output, 'covers'), { recursive: true });
   for (const [from, to] of Object.entries(shared)) copyFileSync(from, join(output, to));
@@ -141,8 +165,11 @@ function build(output: string, release: Release) {
   mkdirSync(join(output, 'engine'), { recursive: true });
   for (const from of engine) {
     const to = join(output, 'engine', basename(from).replace('.ts', '.js'));
-    writeFileSync(to, browserModule(readFileSync(from, 'utf8')));
+    const script = browserModule(readFileSync(from, 'utf8'));
+    writeFileSync(to, addVersions(script, versionsIn('engine')));
   }
+  const typing = readFileSync('site/try.js', 'utf8');
+  writeFileSync(join(output, 'try.js'), addVersions(typing, versionsIn('.')));
 
   const shelf = covers.map((name, index) => {
     const from = `src-tauri/classics/${name}-cover.jpg`;
@@ -152,7 +179,7 @@ function build(output: string, release: Release) {
     const loading = Math.abs(index - (covers.length - 1) / 2) <= 2 ? 'eager' : 'lazy';
     return `<img src="covers/${name}.jpg" width="${width}" height="${height}" alt="" loading="${loading}" />`;
   });
-  const page = readFileSync('site/index.html', 'utf8');
+  const page = addVersions(readFileSync('site/index.html', 'utf8'), versionsIn('.'));
   writeFileSync(
     join(output, 'index.html'),
     fill(page, { ...releaseValues(release), covers: shelf.join('\n        ') }),

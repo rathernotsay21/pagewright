@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { browserModule, fill, jpegSize, releaseValues, type Release } from './site';
+import { addVersions, browserModule, fill, jpegSize, releaseValues, type Release } from './site';
 
 const asset = (name: string, size = 16_043_126) => ({
   name,
@@ -63,6 +63,24 @@ it('makes the app’s TypeScript a browser module', () => {
   const source = "import { a, type B } from './a';\nexport const b: B = a;\n";
   expect(browserModule(source).replace(/ +/g, ' ')).toBe(
     "import { a, } from './a.js';\nexport const b = a;\n",
+  );
+});
+
+it('gives the site’s own files a version, and leaves other addresses alone', () => {
+  const versions: Record<string, string> = { 'style.css': 'a1', './engine/page.js': 'b2' };
+  const text = [
+    '<link rel="stylesheet" href="style.css" />',
+    "import { buildPage } from './engine/page.js';",
+    '<a href="https://example.com/style.css">',
+    '<a href="#download">',
+  ].join('\n');
+  expect(addVersions(text, (file) => versions[file] ?? 'unknown')).toBe(
+    [
+      '<link rel="stylesheet" href="style.css?v=a1" />',
+      "import { buildPage } from './engine/page.js?v=b2';",
+      '<a href="https://example.com/style.css">',
+      '<a href="#download">',
+    ].join('\n'),
   );
 });
 
