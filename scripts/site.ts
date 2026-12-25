@@ -7,7 +7,8 @@
 // Without it the links point at package.json's version, which is enough to look at the page.
 
 import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { stripTypeScriptTypes } from 'node:module';
+import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export interface Release {
@@ -61,6 +62,19 @@ const shared = {
   'public/licenses/jetbrains-mono-OFL.txt': 'fonts/jetbrains-mono-OFL.txt',
   'public/licenses/literata-OFL.txt': 'fonts/literata-OFL.txt',
 } as const;
+
+/** The app's own typing code, which the passage on the page runs on (site/try.js). */
+const engine = [
+  'src/lib/engine/match.ts',
+  'src/lib/engine/page.ts',
+  'src/lib/engine/session.ts',
+  'src/lib/stats/format.ts',
+] as const;
+
+/** TypeScript as a browser module: without its types, and with file endings on what it imports. */
+export function browserModule(source: string): string {
+  return stripTypeScriptTypes(source).replace(/( from '\.\/[\w-]+)'/g, "$1.js'");
+}
 
 /** The page's {{names}} for a release: its version, and each installer's link, file name and size. */
 export function releaseValues(release: Release): Record<string, string> {
@@ -123,6 +137,12 @@ function build(output: string, release: Release) {
   cpSync('site', output, { recursive: true });
   mkdirSync(join(output, 'covers'), { recursive: true });
   for (const [from, to] of Object.entries(shared)) copyFileSync(from, join(output, to));
+
+  mkdirSync(join(output, 'engine'), { recursive: true });
+  for (const from of engine) {
+    const to = join(output, 'engine', basename(from).replace('.ts', '.js'));
+    writeFileSync(to, browserModule(readFileSync(from, 'utf8')));
+  }
 
   const shelf = covers.map((name, index) => {
     const from = `src-tauri/classics/${name}-cover.jpg`;

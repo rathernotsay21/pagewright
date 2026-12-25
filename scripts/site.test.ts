@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { fill, jpegSize, releaseValues, type Release } from './site';
+import { browserModule, fill, jpegSize, releaseValues, type Release } from './site';
 
 const asset = (name: string, size = 16_043_126) => ({
   name,
@@ -57,6 +57,13 @@ describe('fill', () => {
   it('refuses a name it doesn’t know', () => {
     expect(() => fill('{{mac.link}}', {})).toThrow('{{mac.link}}');
   });
+});
+
+it('makes the app’s TypeScript a browser module', () => {
+  const source = "import { a, type B } from './a';\nexport const b: B = a;\n";
+  expect(browserModule(source).replace(/ +/g, ' ')).toBe(
+    "import { a, } from './a.js';\nexport const b = a;\n",
+  );
 });
 
 it('reads a JPEG’s size', () => {

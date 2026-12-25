@@ -13,6 +13,8 @@ on:
       - docs/screenshots/stats.webp
       - public/licenses/**
       - src/lib/ui/fonts/**
+      - src/lib/engine/**
+      - src/lib/stats/format.ts
       - src-tauri/classics/*-cover.jpg
       - src-tauri/icons/**
       - .github/workflows/website.yml
