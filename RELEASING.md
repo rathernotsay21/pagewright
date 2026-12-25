@@ -16,7 +16,9 @@ Running the Release workflow by hand only builds the installers, as workflow art
 
 ## Website
 
-The page at https://rathernotsay21.github.io/pagewright/ is `site/`, put together by `scripts/site.ts`, which fills in the newest release's download links and copies in the covers, fonts and icons the app already has. The Website workflow (`.github/workflows/website.yml`) publishes it when one of those files changes on `main`, and the Release workflow starts it after each release. If the page still offers an older version, run the Website workflow by hand.
+The page at https://rathernotsay21.github.io/pagewright/ is `site/`, put together by `scripts/site.ts`, which fills in the newest release's download links and copies in the covers, fonts and icons the app already has, and the typing engine (`src/lib/engine`) that the paragraph visitors can type runs on. The Website workflow (`.github/workflows/website.yml`) publishes it when one of those files changes on `main`, and the Release workflow starts it after each release. If the page still offers an older version, run the Website workflow by hand.
+
+To change that paragraph, edit it in `site/index.html`, with the book and chapter above it. `site/app.webp` is a picture of the real app, 1000 by 700 with Alice open: take it again when the typing screen changes.
 
 The install steps are in `README.md`, `.github/release-notes.md` and `site/index.html`: change them together. Publishing needs Settings > Pages > Source set to "GitHub Actions".
 

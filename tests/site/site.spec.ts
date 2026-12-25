@@ -25,6 +25,20 @@ async function expectNoSidewaysScroll(page: Page) {
   expect(width).toBeLessThanOrEqual(window);
 }
 
+/** The whole picture of the app shows before any scrolling. */
+async function expectAppInFirstWindow(page: Page) {
+  await expect(page.getByRole('img', { name: /^Pagewright on the first page/ })).toBeInViewport({
+    ratio: 1,
+  });
+}
+
+// As typed on a plain keyboard, with straight quotes.
+const passage =
+  'Alice was beginning to get very tired of sitting by her sister on the bank, and of having ' +
+  'nothing to do: once or twice she had peeped into the book her sister was reading, but it had ' +
+  'no pictures or conversations in it, "and what is the use of a book," thought Alice "without ' +
+  'pictures or conversations?"';
+
 for (const [system, label, link, steps] of [
   ['mac', 'Download for Mac', /_universal\.dmg$/, 'Mac'],
   ['windows', 'Download for Windows', /_x64-setup\.exe$/, 'Windows'],
@@ -81,6 +95,68 @@ test.describe('on a computer', () => {
     await expect(video).toHaveJSProperty('paused', false);
   });
 
+  test('a visitor can type the passage and see how it went', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('.hero').getByRole('link', { name: 'Try it here first' }).click();
+    const field = page.getByRole('textbox', { name: 'Type the passage' });
+    await expect(field).toBeFocused();
+    await expect(page.getByRole('heading', { name: 'Try it right here.' })).toBeInViewport();
+
+    // One slip, put right.
+    await page.keyboard.type('Alive');
+    const wrong = page.locator('#try-page [data-state=wrong]');
+    await expect(wrong).toHaveText(['v']);
+    await expectNoProblems(page);
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Backspace');
+    await expect(wrong).toHaveCount(0);
+    await page.keyboard.type(passage.slice(3));
+
+    const results = page.getByRole('group', { name: 'That’s one paragraph done.' });
+    await expect(results).toBeFocused();
+    await expect(results).toContainText('Accuracy 99%');
+    await expect(results).toContainText('Mistakes 1');
+    await expect(results).toContainText('Words to practice: Alice');
+    await expectNoProblems(page);
+
+    await results.getByRole('button', { name: 'Type it again' }).click();
+    await expect(results).toBeHidden();
+    await expect(field).toBeFocused();
+    await expect(page.locator('#try-page [data-state=pending]')).toHaveCount(passage.length);
+  });
+
+  test('the passage takes only typing, and lets go of the keyboard', async ({ page }) => {
+    await page.goto('/');
+    const typed = page.locator('#try-page [data-state=correct]');
+    await page.getByRole('button', { name: 'Start typing' }).click();
+    await page.keyboard.type('Ali');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(typed).toHaveText(['A', 'l', 'i']);
+    // Wherever the field's own caret goes, the next letter goes at the end.
+    await page.keyboard.press('Home');
+    await page.keyboard.type('ce');
+    await expect(typed).toHaveText(['A', 'l', 'i', 'c', 'e']);
+    await page.keyboard.press('Tab');
+    const restart = page.getByRole('button', { name: 'Start over' });
+    await expect(restart).toBeFocused();
+    await restart.click();
+    await expect(typed).toHaveCount(0);
+  });
+
+  test('the app is in the first window, at every width', async ({ page }) => {
+    for (const [width, height] of [
+      [1280, 720],
+      [1000, 700],
+      [820, 1180],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await expectAppInFirstWindow(page);
+      await expectNoSidewaysScroll(page);
+    }
+  });
+
   test('it has no accessibility problems', async ({ page }) => {
     await page.goto('/');
     await page.locator('#mac summary').click();
@@ -104,6 +180,7 @@ test.describe('on a phone', () => {
       });
     });
     await page.goto('/');
+    await expectAppInFirstWindow(page);
     await expect(page.getByRole('link', { name: /^Download for/ })).toHaveCount(0);
     const send = page.getByRole('link', { name: 'Send this page to my computer' });
     await expect(send).toHaveAttribute('href', /^mailto:/);
@@ -112,6 +189,29 @@ test.describe('on a phone', () => {
     await expectNoSidewaysScroll(page);
     await expectNoProblems(page);
     await page.screenshot({ path: 'test-results/screens/site-phone.png', fullPage: true });
+  });
+
+  test('the passage takes a phone keyboard, which rewrites the word in progress', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.getByRole('textbox', { name: 'Type the passage' }).tap();
+    const keyboard = await page.context().newCDPSession(page);
+    const compose = (text: string) =>
+      keyboard.send('Input.imeSetComposition', {
+        text,
+        selectionStart: text.length,
+        selectionEnd: text.length,
+      });
+    await compose('A');
+    await compose('Al');
+    await compose('Alo');
+    await expect(page.locator('#try-page [data-state=wrong]')).toHaveText(['o']);
+    // The keyboard's suggestion takes the place of the whole word.
+    await compose('Alice');
+    await keyboard.send('Input.insertText', { text: 'Alice ' });
+    await expect(page.locator('#try-page [data-state=wrong]')).toHaveCount(0);
+    await expect(page.locator('#try-page .next')).toHaveText('w');
   });
 });
 
@@ -129,5 +229,8 @@ test.describe('without JavaScript', () => {
       await expect(page.getByRole('link', { name })).toBeVisible();
     }
     await expect(page.getByRole('tab')).toHaveCount(0);
+    // Typing needs the script, so nothing offers it.
+    await expect(page.getByRole('link', { name: 'Try it here first' })).toHaveCount(0);
+    await expect(page.locator('#try')).toBeHidden();
   });
 });

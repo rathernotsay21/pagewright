@@ -37,6 +37,7 @@
     />
     <link rel="stylesheet" href="style.css" />
     <script src="site.js" type="module"></script>
+    <script src="try.js" type="module"></script>
   </head>
   <body>
     <header class="dark">
@@ -55,17 +56,28 @@
       <div class="hero dark">
         <div class="wrap pitch">
           <h1>Typing practice from the books you love.</h1>
+          <img
+            class="app"
+            src="app.webp"
+            width="1600"
+            height="1120"
+            fetchpriority="high"
+            alt="Pagewright on the first page of Alice’s Adventures in Wonderland. The typed words are dark, the rest are gray, one wrong letter is red, and the speed and accuracy show at the top."
+          />
           <p class="lead">
             Retype any DRM-free EPUB, PDF or text book page by page, and see your speed and accuracy
             as you go.
           </p>
           <div class="on-computer get">
-            <a class="button" id="get" href="#download">
-              <svg aria-hidden="true" viewBox="0 0 20 20">
-                <path d="M10 3v10M5.5 9 10 13.5 14.5 9M4 17h12" />
-              </svg>
-              <span>Download</span>
-            </a>
+            <div class="ways">
+              <a class="button" id="get" href="#download">
+                <svg aria-hidden="true" viewBox="0 0 20 20">
+                  <path d="M10 3v10M5.5 9 10 13.5 14.5 9M4 17h12" />
+                </svg>
+                <span>Download</span>
+              </a>
+              <a class="button second to-try" href="#try" hidden>Try it here first</a>
+            </div>
             <p>
               <span id="others"
                 >For <a href="#mac">Mac</a>, <a href="#windows">Windows</a>,
@@ -85,6 +97,7 @@
               </svg>
               <span>Send this page to my computer</span>
             </a>
+            <a class="button second to-try" href="#try" hidden>Try it here first</a>
             <p>Pagewright runs on Mac, Windows and Linux computers. It’s free, with no account.</p>
           </div>
         </div>
@@ -100,7 +113,136 @@
         <div class="plank"></div>
       </div>
 
-      <section class="band">
+      <!-- Shown by try.js. To change the passage, change the title, the chapter and the text here. -->
+      <section class="band sunk" id="try" hidden>
+        <div class="wrap">
+          <div class="pair">
+            <h2>Try it right here.</h2>
+            <p>
+              Type the paragraph below. Letters turn dark as you go, and a mistake turns red where
+              it happened. Press Backspace to fix it, or keep going.
+            </p>
+          </div>
+          <div class="desk">
+            <div class="desk-top">
+              <p>
+                <cite>Alice’s Adventures in Wonderland</cite>
+                <span>CHAPTER I. Down the Rabbit-Hole</span>
+              </p>
+              <p class="live" aria-hidden="true">
+                <b id="try-live-wpm"></b> wpm <b id="try-live-accuracy"></b>
+              </p>
+            </div>
+            <div class="passage">
+              <p class="unseen" id="try-text">
+                Alice was beginning to get very tired of sitting by her sister on the bank, and of
+                having nothing to do: once or twice she had peeped into the book her sister was
+                reading, but it had no pictures or conversations in it, “and what is the use of a
+                book,” thought Alice “without pictures or conversations?”
+              </p>
+              <p id="try-page" aria-hidden="true"></p>
+              <textarea
+                id="try-field"
+                aria-label="Type the passage"
+                aria-describedby="try-text"
+                autocomplete="off"
+                autocapitalize="off"
+                autocorrect="off"
+                spellcheck="false"
+                writingsuggestions="false"
+              ></textarea>
+            </div>
+            <div class="desk-foot" id="try-foot">
+              <button type="button" class="button" id="try-start">Start typing</button>
+              <p>This is the app’s own typing code. Nothing you type leaves this page.</p>
+            </div>
+            <div
+              class="results"
+              id="try-results"
+              tabindex="-1"
+              role="group"
+              aria-labelledby="try-done"
+              hidden
+            >
+              <h3 id="try-done">That’s one paragraph done.</h3>
+              <dl>
+                <div>
+                  <dt>Speed</dt>
+                  <dd><span id="try-wpm"></span> <small>wpm</small></dd>
+                </div>
+                <div>
+                  <dt>Accuracy</dt>
+                  <dd id="try-accuracy"></dd>
+                </div>
+                <div>
+                  <dt>Time</dt>
+                  <dd id="try-time"></dd>
+                </div>
+                <div>
+                  <dt>Mistakes</dt>
+                  <dd id="try-mistakes"></dd>
+                </div>
+              </dl>
+              <p id="try-missed" hidden></p>
+              <p>The rest of the book comes with Pagewright.</p>
+              <div class="ways">
+                <a class="button on-computer" href="#download">Get Pagewright</a>
+                <a class="button send on-phone" href="#download">Send this page to my computer</a>
+                <button type="button" class="button second" id="try-again">Type it again</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="why">
+        <div class="wrap">
+          <div class="pair">
+            <h2>A typing tutor gives you drills. Pagewright gives you a book.</h2>
+            <p>
+              Drills teach your fingers where the keys are. Getting faster after that takes hours of
+              practice, and hours go by more easily in a story you want to read.
+            </p>
+          </div>
+          <div class="versus">
+            <div class="side">
+              <h3>Most typing tutors</h3>
+              <p class="sample drill">
+                fff jjj fjf jfj dkd kdk the and that with have this from they
+              </p>
+              <dl>
+                <dt>What you type</dt>
+                <dd>Letter patterns, common words or short quotes.</dd>
+                <dt>What you practice</dt>
+                <dd>Finding each key, a few at a time.</dd>
+                <dt>Why you come back</dt>
+                <dd>The next lesson, or a better score.</dd>
+              </dl>
+            </div>
+            <div class="side ours">
+              <h3>Pagewright</h3>
+              <p class="sample">
+                “Curiouser and curiouser!” cried Alice (she was so much surprised, that for the
+                moment she quite forgot how to speak good English)
+              </p>
+              <dl>
+                <dt>What you type</dt>
+                <dd>A whole book, from the first page to the last.</dd>
+                <dt>What you practice</dt>
+                <dd>Real sentences, with capitals, commas and quotation marks.</dd>
+                <dt>Why you come back</dt>
+                <dd>To find out what happens next.</dd>
+              </dl>
+            </div>
+          </div>
+          <p class="aside">
+            Still learning where the keys are? Start with a tutor, then come here to practice.
+            Pagewright also keeps the words you miss, so you can practice them on their own.
+          </p>
+        </div>
+      </section>
+
+      <section class="band sunk">
         <div class="wrap pair">
           <h2>Classics and famous papers come with it. Add any book you own.</h2>
           <p>
@@ -110,7 +252,7 @@
         </div>
       </section>
 
-      <section class="band sunk">
+      <section class="band">
         <div class="wrap show">
           <div class="video">
             <video
@@ -137,16 +279,16 @@
             </p>
           </div>
           <div class="words">
-            <h2>Type a page at a time.</h2>
+            <h2>See the whole app.</h2>
             <p>
-              What you’ve typed turns dark, and mistakes turn red where they happened. Stop in the
-              middle of a page and pick up at the same letter later.
+              Type a page, add a book of your own, change the look and see your stats. You can stop
+              in the middle of a page and pick up at the same letter later.
             </p>
           </div>
         </div>
       </section>
 
-      <section class="band">
+      <section class="band sunk">
         <div class="wrap show">
           <div class="words">
             <h2>Watch yourself improve.</h2>
@@ -168,7 +310,7 @@
         </div>
       </section>
 
-      <section class="band sunk">
+      <section class="band">
         <div class="wrap pair">
           <h2>Your books stay on your computer.</h2>
           <p>
