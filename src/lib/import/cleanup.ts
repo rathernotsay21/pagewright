@@ -78,9 +78,17 @@ const listsEditions = (chapter: Chapter) =>
 /** A transcriber's notes at the end of a chapter, added by whoever made the ebook. */
 const transcriberHeading = /^transcriber[’']?s notes?:?$/i;
 
+/** The lines around the book in Gutenberg's files, whose own notes lie outside them. */
+const gutenbergStart = /^\*{3} ?start of (?:the|this) project gutenberg/i;
+const gutenbergEnd = /^\*{3} ?end of (?:the|this) project gutenberg/i;
+
 function withoutGutenbergNotes(chapter: Chapter): Chapter {
-  const notes = chapter.paragraphs.findIndex((paragraph) => transcriberHeading.test(paragraph));
-  const paragraphs = (notes < 0 ? chapter.paragraphs : chapter.paragraphs.slice(0, notes)).filter(
+  const start = chapter.paragraphs.findIndex((paragraph) => gutenbergStart.test(paragraph)) + 1;
+  const after = chapter.paragraphs.slice(start);
+  const end = after.findIndex(
+    (paragraph) => transcriberHeading.test(paragraph) || gutenbergEnd.test(paragraph),
+  );
+  const paragraphs = (end < 0 ? after : after.slice(0, end)).filter(
     (paragraph) => !gutenbergLine.test(paragraph) && !otherEditions.test(paragraph),
   );
   return paragraphs.length === chapter.paragraphs.length ? chapter : { ...chapter, paragraphs };
@@ -175,7 +183,7 @@ function gutenbergNote(chapter: Chapter): boolean {
 }
 
 const matterTitle =
-  /^(cover|title ?page|half ?title|copyright|(detailed )?contents|table of contents|table des mati[eè]res|inhalt(sverzeichnis)?(?=\W*$)|[ií]ndice|inhoud|toc|colophon|imprint|license|licen[cs]e|index|dedication|also by|about the (author|publisher)|the full project gutenberg license|uncopyright|endnotes|notes|footnotes|transcriber[’']?s notes?|(list of )?illustrations)\b/i;
+  /^(cover|title ?page|half ?title|copyright|(detailed )?contents|table of contents|table des mati[eè]res|inhalt(sverzeichnis)?(?=\W*$)|[ií]ndice|inhoud|toc|colophon|imprint|license|licen[cs]e|index|dedication|also by|about the (author|publisher)|the full project gutenberg(?:™|\(tm\))? license|uncopyright|endnotes|notes|footnotes|transcriber[’']?s notes?|(list of )?illustrations)\b/i;
 
 /** Likely front or back matter, skipped by default. */
 export function looksLikeMatter(title: string): boolean {

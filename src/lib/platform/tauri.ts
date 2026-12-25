@@ -7,7 +7,7 @@ import { fetch as fetchFromWeb } from '@tauri-apps/plugin-http';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { isCommand } from '../app/commands';
-import { formatOf } from '../import/book';
+import { bookExtensions, formatOf } from '../import/book';
 import { luminance } from '../ui/contrast';
 import type {
   Added,
@@ -294,7 +294,7 @@ export async function createTauriPlatform(): Promise<Platform> {
     chooseBookFiles: async () => {
       const chosen = await open({
         multiple: true,
-        filters: [{ name: 'Books', extensions: ['epub', 'pdf', 'txt'] }],
+        filters: [{ name: 'Books', extensions: [...bookExtensions] }],
       });
       return (chosen ?? []).map(fileAt);
     },

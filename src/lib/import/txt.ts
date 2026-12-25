@@ -123,11 +123,31 @@ export function headingOf(paragraph: string): string | undefined {
   return headingPattern.test(paragraph.trim()) ? paragraph.trim() : undefined;
 }
 
-const subtitleLike = (paragraph: string) =>
+/** A line short and plain enough to be a chapter's name. */
+export const subtitleLike = (paragraph: string) =>
   !paragraph.includes('\n') &&
   paragraph.length <= 70 &&
   !/[.!?,;:]["'”’]?$/.test(paragraph) &&
   !headingOf(paragraph);
+
+/** The chapter that starts at a paragraph, if it's a heading: its title, and the paragraphs that make it. */
+export function chapterAt(
+  paragraphs: readonly string[],
+  index: number,
+): { readonly title: string; readonly length: number } | undefined {
+  const [first = '', second, ...rest] = (paragraphs[index] ?? '').split('\n');
+  const heading = headingOf(first);
+  if (heading === undefined || rest.length || (second !== undefined && !subtitleLike(second)))
+    return undefined;
+  const title = heading.replace(/[.:]\s*$/, '');
+  const next = paragraphs[index + 1];
+  // "CHAPTER I." with its name on the next line, or in the next paragraph.
+  if (!/^(?:chapter|book|part)\s+\S+[.:]?$/i.test(heading)) return { title, length: 1 };
+  if (second !== undefined) return { title: `${title}: ${second}`, length: 1 };
+  return next !== undefined && subtitleLike(next)
+    ? { title: `${title}: ${next}`, length: 2 }
+    : { title, length: 1 };
+}
 
 /** Splits paragraphs at chapter headings; text before the first heading is front matter. */
 export function splitChapters(paragraphs: readonly string[], bookTitle: string): Chapter[] {
@@ -138,27 +158,19 @@ export function splitChapters(paragraphs: readonly string[], bookTitle: string):
     skipped: true,
   };
   for (let index = 0; index < paragraphs.length; index += 1) {
-    const paragraph = paragraphs[index] ?? '';
-    const [first = '', second, ...rest] = paragraph.split('\n');
-    const heading = headingOf(first);
-    if (heading === undefined || rest.length || (second !== undefined && !subtitleLike(second))) {
-      current.paragraphs.push(paragraph);
+    const chapter = chapterAt(paragraphs, index);
+    if (!chapter) {
+      current.paragraphs.push(paragraphs[index] ?? '');
       continue;
     }
     if (current.paragraphs.length || current.title !== 'Front matter') chapters.push(current);
-    let title = heading.replace(/[.:]\s*$/, '');
-    const next = paragraphs[index + 1];
-    const bare = /^(?:chapter|book|part)\s+\S+[.:]?$/i.test(heading);
     // The heading starts the chapter and is typed as it stands in the book.
-    const typed = [paragraph];
-    // "CHAPTER I." with its name on the next line, or in the next paragraph.
-    if (bare && second !== undefined) title = `${title}: ${second}`;
-    else if (bare && next !== undefined && subtitleLike(next)) {
-      title = `${title}: ${next}`;
-      typed.push(next);
-      index += 1;
-    }
-    current = { title, paragraphs: typed, skipped: looksLikeMatter(title) };
+    current = {
+      title: chapter.title,
+      paragraphs: paragraphs.slice(index, index + chapter.length),
+      skipped: looksLikeMatter(chapter.title),
+    };
+    index += chapter.length - 1;
   }
   chapters.push(current);
 

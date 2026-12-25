@@ -2,6 +2,11 @@
 
 Pagewright follows semantic versioning.
 
+## 0.6.42 (2026-12-24)
+
+- Kindle books can be added, as MOBI or AZW3 (also `.azw`): with Add books, by dropping them on the window, from a library folder, or with Open With. They keep their chapters, cover and details.
+- Books locked with Amazon's DRM still can't be read, and Pagewright says so when you add one. It also says when a file is in Amazon's newer KFX format, which it can't read either.
+
 ## 0.6.41 (2026-12-24)
 
 - A new version shows in a card at the top of the Library, instead of a small note at the bottom. It is there each time you open Pagewright until you install it: it used to disappear if you quit before installing, until the next daily check.

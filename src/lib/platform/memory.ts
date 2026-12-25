@@ -9,6 +9,7 @@ import type {
   StoredBook,
 } from '../library/types';
 import type { KeyTotals } from '../engine/session';
+import { bookExtensions } from '../import/book';
 import { imageType } from '../library/covers';
 import { demoShelf } from '../library/demo';
 import { demoPractice } from '../stats/demo';
@@ -43,7 +44,10 @@ function fromBrowser(file: File): BookFile {
 }
 
 /** The browser's file picker stands in for the system's open dialog. */
-function pickFiles(accept = '.epub,.pdf,.txt', multiple = true): Promise<File[]> {
+function pickFiles(
+  accept = bookExtensions.map((extension) => `.${extension}`).join(),
+  multiple = true,
+): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';

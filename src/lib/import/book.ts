@@ -21,11 +21,14 @@ export interface Cover {
   readonly mediaType: string;
 }
 
-export type Format = 'epub' | 'pdf' | 'txt';
+/** `mobi` is every Kindle book Pagewright reads: MOBI and AZW3. */
+export type Format = 'epub' | 'mobi' | 'pdf' | 'txt';
 
 /** Why a file couldn't become a book, in terms the interface can explain in plain words. */
 export type ImportProblem =
   | { readonly kind: 'drm' }
+  /** KFX or Topaz, two formats Amazon keeps to its own apps and devices. */
+  | { readonly kind: 'kindle-only' }
   | { readonly kind: 'scanned' }
   | { readonly kind: 'no-text' }
   | { readonly kind: 'unsupported'; readonly extension: string }
@@ -38,10 +41,23 @@ export type ImportResult =
 export const imported = (book: Book): ImportResult => ({ ok: true, book });
 export const refused = (problem: ImportProblem): ImportResult => ({ ok: false, problem });
 
+/** By a file name's ending. `BOOK_EXTENSIONS` in files.rs lists the same ones. */
+const formats: Readonly<Record<string, Format>> = {
+  epub: 'epub',
+  mobi: 'mobi',
+  azw3: 'mobi',
+  azw: 'mobi',
+  pdf: 'pdf',
+  txt: 'txt',
+};
+
+/** The endings of the files Pagewright reads. */
+export const bookExtensions: readonly string[] = Object.keys(formats);
+
 /** The format a file name claims, if Pagewright reads it. */
 export function formatOf(fileName: string): Format | undefined {
-  const extension = fileName.toLowerCase().split('.').pop();
-  return extension === 'epub' || extension === 'pdf' || extension === 'txt' ? extension : undefined;
+  const extension = fileName.toLowerCase().split('.').pop() ?? '';
+  return Object.hasOwn(formats, extension) ? formats[extension] : undefined;
 }
 
 /** A readable title from a file name: "the_time_machine.txt" → "the time machine". */

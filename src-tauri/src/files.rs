@@ -9,8 +9,8 @@ use std::sync::Mutex;
 use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
 
-/// Pagewright reads these; everything else is left alone.
-const BOOK_EXTENSIONS: &[&str] = &["epub", "pdf", "txt"];
+/// Pagewright reads these; everything else is left alone. `formats` in book.ts lists the same ones.
+const BOOK_EXTENSIONS: &[&str] = &["epub", "mobi", "azw3", "azw", "pdf", "txt"];
 /// Big enough for any illustrated EPUB or long PDF, small enough to refuse a disk image by mistake.
 const LARGEST_FILE: u64 = 300 * 1024 * 1024;
 const DEEPEST_FOLDER: usize = 6;
@@ -357,6 +357,7 @@ mod tests {
         for file in [
             "a.epub",
             "Fiction/b.PDF",
+            "Fiction/e.azw3",
             "Fiction/Old/c.txt",
             "notes.docx",
             ".trash/d.epub",
@@ -374,7 +375,15 @@ mod tests {
                     .replace('\\', "/")
             })
             .collect();
-        assert_eq!(found, vec!["Fiction/Old/c.txt", "Fiction/b.PDF", "a.epub"]);
+        assert_eq!(
+            found,
+            vec![
+                "Fiction/Old/c.txt",
+                "Fiction/b.PDF",
+                "Fiction/e.azw3",
+                "a.epub"
+            ]
+        );
         std::fs::remove_dir_all(root).unwrap();
     }
 

@@ -43,6 +43,7 @@ const blocks = new Set([
   'main',
   'ol',
   'p',
+  'pagebreak',
   'pre',
   'section',
   'summary',
@@ -95,6 +96,10 @@ function pictureStandIn(element: Element): boolean {
   return true;
 }
 
+/** A link to a place in the book. Kindle books name the place by its position. */
+export const linksInside = (element: Element) =>
+  /#|^kindle:pos:/.test(element.attribs['href'] ?? '') || 'filepos' in element.attribs;
+
 /** Elements whose text isn't part of the book's reading text. */
 function dropped(element: Element): boolean {
   const name = localName(element);
@@ -109,13 +114,7 @@ function dropped(element: Element): boolean {
   const style = (element.attribs['style'] ?? '').replace(/\s/g, '').toLowerCase();
   if (style.includes('display:none') || style.includes('visibility:hidden')) return true;
   // A footnote reference: a short "[12]", "*" or "a" link to a fragment, alone or in a <sup>.
-  if (
-    name === 'a' &&
-    (element.attribs['href'] ?? '').includes('#') &&
-    noteMark.test(textOf(element))
-  ) {
-    return true;
-  }
+  if (name === 'a' && linksInside(element) && noteMark.test(textOf(element))) return true;
   if (
     name === 'sup' &&
     element.children.some((child) => isTag(child) && localName(child) === 'a')

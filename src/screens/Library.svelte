@@ -112,7 +112,7 @@
 
 {#if shelf.loaded && shelf.books.length === 0}
   <EmptyState
-    message="Add an EPUB, PDF or TXT book to type it page by page. You can also drop books onto this window."
+    message="Add an EPUB, MOBI, AZW3, PDF or TXT book to type it page by page. You can also drop books onto this window."
   >
     {#snippet action()}
       <div class="actions">

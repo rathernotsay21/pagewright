@@ -184,7 +184,7 @@ export interface Platform {
   /** Puts back the library the last restore replaced. */
   undoRestore(): Promise<Outcome<Restored>>;
 
-  /** The system's open dialog, for EPUB, PDF and TXT files. */
+  /** The system's open dialog, for the books Pagewright reads. */
   chooseBookFiles(): Promise<BookFile[]>;
   /** False where there is no folder dialog (the browser preview). */
   readonly canChooseFolders: boolean;

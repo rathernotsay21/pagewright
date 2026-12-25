@@ -1,13 +1,7 @@
 import { unzipSync } from 'fflate';
-import {
-  imported,
-  refused,
-  titleFromFileName,
-  type Chapter,
-  type Cover,
-  type ImportResult,
-} from './book';
-import { cleanBook, looksLikeMatter } from './cleanup';
+import { imported, refused, titleFromFileName, type Cover, type ImportResult } from './book';
+import { splitIntoChapters, type BookFile } from './chapters';
+import { cleanBook } from './cleanup';
 import {
   attribute,
   elements,
@@ -129,13 +123,6 @@ function ncxEntries(text: string, path: string): TocEntry[] {
   });
 }
 
-/**
- * Text before a file's first chapter this long is the end of the chapter before it: Project
- * Gutenberg's larger books are cut into files by size. Anything shorter is the next chapter's own,
- * such as "PART TWO" on a line above it.
- */
-const runOver = 80;
-
 const matterKinds =
   /\b(cover|titlepage|halftitlepage|toc|copyright-page|colophon|index|imprint|landmarks|loi|lot|seriespage)\b/;
 
@@ -182,7 +169,7 @@ export function importEpub(bytes: Uint8Array, fileName: string): ImportResult {
   if (!toc.length && ncxText && ncx) toc = ncxEntries(ncxText, ncx.path);
 
   const title = meta('title')[0] ?? titleFromFileName(fileName);
-  const chapters = readChapters(order, toc, read, nav?.path, title);
+  const chapters = splitIntoChapters(readFiles(order, toc, read, nav?.path), title);
   const book = cleanBook({
     title,
     author: meta('creator').join(' & '),
@@ -195,83 +182,29 @@ export function importEpub(bytes: Uint8Array, fileName: string): ImportResult {
   return imported(book);
 }
 
-function readChapters(
+function readFiles(
   order: readonly ManifestItem[],
   toc: readonly TocEntry[],
   read: (path: string) => string | undefined,
   navPath: string | undefined,
-  bookTitle: string,
-): Chapter[] {
-  const plain = (text: string) =>
-    text
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, ' ')
-      .trim();
-  // A table-of-contents entry named after the book itself points at the title page.
-  const isMatter = (title: string) => looksLikeMatter(title) || plain(title) === plain(bookTitle);
-  const chapters: { title: string; paragraphs: string[]; skipped: boolean; matter: boolean }[] = [];
-  const titled = new Set(toc.map((entry) => entry.path));
-
-  for (const item of order) {
+): BookFile[] {
+  return order.flatMap((item) => {
     const text = read(item.path);
-    if (text === undefined) continue;
+    if (text === undefined) return [];
     const entries = toc.filter((entry) => entry.path === item.path);
     const anchors = new Set(entries.flatMap((entry) => (entry.fragment ? [entry.fragment] : [])));
     const file = extractText(parseXhtml(text), anchors);
-    const matter = item.path === navPath || matterKinds.test(file.kind);
-
-    // Where each chapter in this file starts; the file's own start if an entry names no fragment.
-    const starts = entries
-      .map((entry) => ({ entry, at: entry.fragment ? file.marks.get(entry.fragment) : 0 }))
-      .filter((start): start is { entry: TocEntry; at: number } => start.at !== undefined)
-      .sort((a, b) => a.at - b.at);
-
-    const firstStart = starts[0]?.at ?? file.paragraphs.length;
-    const lead = file.paragraphs.slice(0, firstStart);
-    const previous = chapters.at(-1);
-    if (lead.length) {
-      const continues =
-        !titled.has(item.path) ||
-        (previous?.skipped === false &&
-          lead.join('').length >= runOver &&
-          !file.headings.some((h) => h.at < firstStart));
-      if (previous && continues && !matter) {
-        // A long chapter split across files: the rest of it has no entry of its own.
-        previous.paragraphs.push(...lead);
-      } else {
-        const heading = file.headings.find((h) => h.at <= firstStart)?.text;
-        const title =
-          heading ?? (previous ? `Section ${String(chapters.length + 1)}` : 'Front matter');
-        chapters.push({
-          title,
-          paragraphs: lead,
-          skipped: matter || !previous || isMatter(title),
-          matter: matter || looksLikeMatter(title),
-        });
-      }
-    }
-    starts.forEach(({ entry, at }, index) => {
-      const end = starts[index + 1]?.at ?? file.paragraphs.length;
-      const title =
-        entry.title ||
-        file.headings.find((h) => h.at >= at && h.at <= end)?.text ||
-        `Section ${String(chapters.length + 1)}`;
-      chapters.push({
-        title,
-        paragraphs: file.paragraphs.slice(at, end),
-        skipped: matter || isMatter(title),
-        matter: matter || looksLikeMatter(title),
-      });
-    });
-  }
-  // A short work can be one entry named after the book (The Yellow Wallpaper): when that leaves
-  // nothing to type, the entry is the text, not a title page.
-  const typed = chapters.some((chapter) => !chapter.skipped && chapter.paragraphs.length > 0);
-  return chapters.map(({ title, paragraphs, skipped, matter }) => ({
-    title,
-    paragraphs,
-    skipped: typed ? skipped : matter,
-  }));
+    return {
+      text: file,
+      named: entries.length > 0,
+      // The file's own start if an entry names no fragment.
+      starts: entries.flatMap((entry) => {
+        const at = entry.fragment ? file.marks.get(entry.fragment) : 0;
+        return at === undefined ? [] : [{ title: entry.title, at }];
+      }),
+      matter: item.path === navPath || matterKinds.test(file.kind),
+    };
+  });
 }
 
 function readCover(
