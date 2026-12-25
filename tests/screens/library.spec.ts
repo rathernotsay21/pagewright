@@ -28,6 +28,8 @@ test('adds books and explains the ones it can’t read', async ({ page }) => {
   await addBooks(page, [
     'alice-epub3.epub',
     'alice-epub2-ncx.epub',
+    'alice-azw3.azw3',
+    'alice-mobi6.mobi',
     'alice-gutenberg.txt',
     'pride-and-prejudice-1252.txt',
     'alice-two-chapters.pdf',
@@ -38,14 +40,14 @@ test('adds books and explains the ones it can’t read', async ({ page }) => {
   await expect(panel(page).getByRole('button', { name: 'Done' })).toBeVisible({
     timeout: 20_000,
   });
-  await expect(panel(page)).toContainText('Added 6 books.');
+  await expect(panel(page)).toContainText('Added 8 books.');
   await expect(panel(page)).toContainText('“drm-locked.epub” is locked with DRM');
   await expect(panel(page)).toContainText('“scanned.pdf” is a scanned PDF');
   const shelf = page.getByRole('list', { name: 'Books' });
-  await expect(shelf.getByRole('listitem')).toHaveCount(6);
-  await expect(page.getByText('6 books', { exact: true })).toBeVisible();
+  await expect(shelf.getByRole('listitem')).toHaveCount(8);
+  await expect(page.getByText('8 books', { exact: true })).toBeVisible();
   // Books with a cover show it; the rest get a typographic one.
-  await expect(shelf.locator('img')).toHaveCount(1);
+  await expect(shelf.locator('img')).toHaveCount(3);
   await page.screenshot({ path: shot('shelf-adding.png') });
   await panel(page).getByRole('button', { name: 'Done' }).click();
   await expect(panel(page)).toHaveCount(0);

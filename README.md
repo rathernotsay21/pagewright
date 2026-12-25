@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Typing practice from the books you love.</strong><br>
-  Retype any DRM-free EPUB, PDF or TXT book page by page, with live speed and accuracy.<br>
+  Retype any DRM-free EPUB, MOBI, PDF or TXT book page by page, with live speed and accuracy.<br>
   Free for Windows, macOS and Linux. Works offline, needs no account, and keeps every book on your computer.
 </p>
 
@@ -36,7 +36,7 @@ Each book keeps its own theme and font. The fonts include OpenDyslexic, and you 
 - **Folders** › Add folder…: books in a library folder are added each time Pagewright starts.
 - Copy any text, such as an article or a poem, and paste it on the Library (Ctrl+V, ⌘V on a Mac). Give it a title and it's a book like the others. **Paste text** opens the same window empty, to paste or type into.
 
-Pagewright reads EPUB (2 and 3), PDF with real text, and TXT. It can't read books locked with DRM, or scanned PDFs (run those through text recognition first).
+Pagewright reads EPUB (2 and 3), Kindle books as MOBI or AZW3, PDF with real text, and TXT. It can't read books locked with DRM, as most books bought from Amazon are, or scanned PDFs (run those through text recognition first).
 
 Click a cover to open the book's page. **Continue** picks up where you left off. Click a chapter to start at its first untyped page, or open its page squares to jump anywhere. **Skip** leaves a chapter out of your progress. Right-click a book (or press the menu key or Shift+F10 on it) to reset its progress, show its file, change its cover, or remove it.
 

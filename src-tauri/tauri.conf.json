@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Pagewright",
-  "version": "0.6.41",
+  "version": "0.6.42",
   "identifier": "io.github.rathernotsay21.pagewright",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -31,7 +31,7 @@
     "category": "Education",
     "publisher": "Pagewright",
     "shortDescription": "Typing practice from your own books",
-    "longDescription": "Pagewright turns any DRM-free ebook into typing practice. Retype EPUB, PDF and TXT books page by page, with live speed and accuracy. Works offline, needs no account, and keeps every book on your computer.",
+    "longDescription": "Pagewright turns any DRM-free ebook into typing practice. Retype EPUB, MOBI, AZW3, PDF and TXT books page by page, with live speed and accuracy. Works offline, needs no account, and keeps every book on your computer.",
     "copyright": "© 2026 Pagewright",
     "icon": [
       "icons/256x256.png",
@@ -60,6 +60,22 @@
         "name": "EPUB book",
         "description": "An EPUB ebook",
         "mimeType": "application/epub+zip",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": ["mobi", "azw"],
+        "name": "MOBI book",
+        "description": "A MOBI ebook",
+        "mimeType": "application/x-mobipocket-ebook",
+        "role": "Viewer",
+        "rank": "Alternate"
+      },
+      {
+        "ext": ["azw3"],
+        "name": "AZW3 book",
+        "description": "An AZW3 ebook",
+        "mimeType": "application/vnd.amazon.mobi8-ebook",
         "role": "Viewer",
         "rank": "Alternate"
       },

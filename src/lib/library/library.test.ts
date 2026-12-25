@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fixture } from '../import/fixtures';
 import { fingerprint } from '../import/fingerprint';
+import { makeMobi } from '../import/mobi-maker';
 import { readBook } from '../import/read-book';
 import { createMemoryPlatform } from '../platform/memory';
 import type { BookFile } from '../platform/types';
@@ -55,11 +56,16 @@ describe('addFile', () => {
   it('explains files it can’t add', async () => {
     const memory = platform();
     const drm = await addFile(memory, read, fileOf('drm-locked.epub'));
-    expect(drm.kind === 'problem' && drm.reason).toMatch(/locked with DRM/);
+    expect(drm.kind === 'problem' && drm.reason).toMatch(/locked with DRM, so/);
+    const locked = makeMobi({ html: '<p>Locked</p>', encryption: 2 });
+    const kindle = await addFile(memory, read, fileOf('novel.azw', locked));
+    expect(kindle.kind === 'problem' && kindle.reason).toMatch(/DRM, like most books bought from/);
+    const kfx = await addFile(memory, read, fileOf('novel.azw3', new TextEncoder().encode('CONT')));
+    expect(kfx.kind === 'problem' && kfx.reason).toMatch(/KFX or Topaz/);
     const scanned = await addFile(memory, read, fileOf('scanned.pdf'));
     expect(scanned.kind === 'problem' && scanned.reason).toMatch(/scanned PDF/);
     const other = await addFile(memory, read, fileOf('notes.docx', new Uint8Array([1, 2, 3])));
-    expect(other.kind === 'problem' && other.reason).toMatch(/reads EPUB, PDF and TXT/);
+    expect(other.kind === 'problem' && other.reason).toMatch(/reads EPUB, MOBI, AZW3, PDF and TXT/);
   });
 });
 

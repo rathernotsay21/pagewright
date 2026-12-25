@@ -59,14 +59,16 @@ const quoted = (name: string) => `“${name}”`;
 export function explain(name: string, problem: ImportProblem | FileProblem): string {
   switch (problem.kind) {
     case 'drm':
-      return `${quoted(name)} is locked with DRM, so its text can’t be read. Books without DRM, like those from Standard Ebooks or Project Gutenberg, work.`;
+      return `${quoted(name)} is locked with DRM${formatOf(name) === 'mobi' ? ', like most books bought from Amazon' : ''}, so its text can’t be read. Books without DRM, like those from Standard Ebooks or Project Gutenberg, work.`;
+    case 'kindle-only':
+      return `${quoted(name)} is in one of Amazon’s own formats (KFX or Topaz), which Pagewright can’t read. The same book as MOBI, AZW3 or EPUB works.`;
     case 'scanned':
       return `${quoted(name)} is a scanned PDF: its pages are pictures of text. Run it through text recognition (OCR) first.`;
     case 'no-text':
       return `${quoted(name)} has no text to type.`;
     case 'unsupported':
     case 'not-a-book':
-      return `${quoted(name)} isn’t a book Pagewright can read. It reads EPUB, PDF and TXT files.`;
+      return `${quoted(name)} isn’t a book Pagewright can read. It reads EPUB, MOBI, AZW3, PDF and TXT files.`;
     case 'not-an-image':
       return `${quoted(name)} isn’t a picture Pagewright can use. Choose a JPEG, PNG, GIF or WebP image.`;
     case 'damaged':

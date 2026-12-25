@@ -38,6 +38,9 @@
             <uap:DisplayName>Book</uap:DisplayName>
             <uap:SupportedFileTypes>
               <uap:FileType>.epub</uap:FileType>
+              <uap:FileType>.mobi</uap:FileType>
+              <uap:FileType>.azw3</uap:FileType>
+              <uap:FileType>.azw</uap:FileType>
               <uap:FileType>.pdf</uap:FileType>
               <uap:FileType>.txt</uap:FileType>
             </uap:SupportedFileTypes>
