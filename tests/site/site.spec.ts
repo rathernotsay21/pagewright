@@ -41,7 +41,7 @@ const passage =
 
 for (const [system, label, link, steps] of [
   ['mac', 'Download for Mac', /_universal\.dmg$/, 'Mac'],
-  ['windows', 'Download for Windows', /_x64-setup\.exe$/, 'Windows'],
+  ['windows', 'Download for Windows', /#windows$/, 'Windows'],
   ['ubuntu', 'Download for Linux', /#debian$/, 'Ubuntu, Debian, Pop!_OS'],
   ['fedora', 'Download for Linux', /#fedora$/, 'Fedora'],
 ] as const) {
@@ -68,7 +68,10 @@ test.describe('on a computer', () => {
     const steps = page.getByRole('tabpanel', { name: 'Windows' });
     await expect(steps).toContainText('Run anyway');
     await expect(page.getByRole('heading', { name: 'Download Pagewright' })).toBeInViewport();
-    await expect(steps.getByRole('link', { name: 'Download for Windows' })).toHaveAttribute(
+    await expect(
+      steps.getByRole('link', { name: 'Get it from the Microsoft Store' }),
+    ).toHaveAttribute('href', 'https://apps.microsoft.com/detail/9MXKBJP1NKL6');
+    await expect(steps.getByRole('link', { name: 'Download the setup program' })).toHaveAttribute(
       'href',
       /_x64-setup\.exe$/,
     );
@@ -235,7 +238,8 @@ test.describe('without JavaScript', () => {
     await page.goto('/');
     for (const name of [
       'Download for Mac',
-      'Download for Windows',
+      'Get it from the Microsoft Store',
+      'Download the setup program',
       'Download the .deb',
       'Download the .rpm',
     ]) {

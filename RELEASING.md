@@ -42,7 +42,7 @@ The login expires (after a year, unless `--expires` says otherwise): make a new 
 
 ## Microsoft Store
 
-The app is "Pagewright Typing" there (Store ID 9MXKBJP1NKL6). To send a version to the Store:
+The app is [Pagewright Typing](https://apps.microsoft.com/detail/9MXKBJP1NKL6) there (Store ID 9MXKBJP1NKL6). To send a version to the Store:
 
 1. Open the tag's run of the Microsoft Store workflow, download `pagewright-microsoft-store` under **Artifacts**, and unzip it.
 2. In [Partner Center](https://partner.microsoft.com/dashboard), open Pagewright Typing, start an update, and replace the package under **Packages** with the `.msix`.
