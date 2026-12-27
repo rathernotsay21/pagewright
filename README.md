@@ -89,13 +89,17 @@ The steps below make macOS skip its check for the file you downloaded. Only do t
 
 Windows 10 or 11, 64-bit.
 
+The easiest way is the Microsoft Store, where it's called [Pagewright Typing](https://apps.microsoft.com/detail/9MXKBJP1NKL6). That copy is signed, so Windows doesn't warn about it, and the Store keeps it up to date. New versions can take a few days to get there, because Microsoft checks each one.
+
+Or use the setup program, which is always the newest version:
+
 1. Download `Pagewright_<version>_x64-setup.exe`. If your browser says the file isn't commonly downloaded, choose to keep it.
-2. Open it. Builds aren't signed yet, so Windows says **Windows protected your PC**. Click **More info**, then **Run anyway**.
+2. Open it. It isn't signed yet, so Windows says **Windows protected your PC**. Click **More info**, then **Run anyway**.
 3. Follow the steps. Pagewright installs for your account only, so Windows doesn't ask for an administrator.
 
-If Windows blocks the file and there is no **Run anyway**, Smart App Control is on. It refuses apps that aren't signed and can't make an exception for one app, so Pagewright only runs there with it turned off (Windows Security › App & browser control). That lowers your computer's protection for every app, so think twice before turning it off for this one.
+If Windows blocks the file and there is no **Run anyway**, Smart App Control is on. It refuses apps that aren't signed, so get Pagewright from the Microsoft Store instead.
 
-To uninstall Pagewright, open Windows Settings › Apps and find it in the list. Your library stays on the computer unless you tick **Delete the application data**.
+To uninstall Pagewright, open Windows Settings › Apps and find it in the list. With the setup program's copy, your library stays on the computer unless you tick **Delete the application data**. The Microsoft Store's copy takes its library with it, so [back up first](#your-data) if you want to keep it.
 
 ### Debian, Ubuntu and Pop!\_OS
 

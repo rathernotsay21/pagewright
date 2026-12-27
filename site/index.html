@@ -340,11 +340,12 @@
         <div class="wrap">
           <h2>Download Pagewright</h2>
           <p class="intro">
-            Because I haven’t paid for Apple or Windows code-signing certificates yet, your Mac or
-            Windows computer will warn you the first time you open it. The source code is
+            Because I haven’t paid for Apple or Windows code-signing certificates yet, your Mac will
+            warn you the first time you open it, and so will Windows, unless you get Pagewright from
+            the Microsoft Store. The source code is
             <a href="https://github.com/rathernotsay21/pagewright">completely public on GitHub</a>,
-            and GitHub Actions builds every installer directly from it. Here’s how to get past the
-            warning:
+            and GitHub Actions builds every installer directly from it. Here’s how to install it,
+            and how to get past the warning:
           </p>
 
           <div class="card">
@@ -413,31 +414,39 @@
               <div class="file">
                 <h3>Windows</h3>
                 <p>Windows 10 or 11, 64-bit</p>
-                <a class="button on-computer" href="{{windows.url}}">Download for Windows</a>
+                <a class="button on-computer" href="https://apps.microsoft.com/detail/9MXKBJP1NKL6"
+                  >Get it from the Microsoft Store</a
+                >
+                <p>
+                  In the Microsoft Store, it’s called <b>Pagewright Typing</b>. That one opens
+                  without a warning and keeps itself up to date. New versions can take a few days to
+                  get there.
+                </p>
+                <a class="button second on-computer" href="{{windows.url}}"
+                  >Download the setup program</a
+                >
                 <a class="button on-phone send" href="#download">Send to my computer</a>
                 <p class="small">Version {{version}}, {{windows.size}}<br />{{windows.file}}</p>
               </div>
-              <ol>
-                <li>
-                  Open the download. If your browser says the file isn’t commonly downloaded, choose
-                  to keep it.
-                </li>
-                <li>
-                  Windows says <b>Windows protected your PC</b>. Click <b>More info</b>, then
-                  <b>Run anyway</b>.
-                </li>
-                <li>Follow the setup steps. Windows doesn’t ask for an administrator.</li>
-              </ol>
+              <div class="steps">
+                <p>If you use the setup program:</p>
+                <ol>
+                  <li>
+                    Open the download. If your browser says the file isn’t commonly downloaded,
+                    choose to keep it.
+                  </li>
+                  <li>
+                    Windows says <b>Windows protected your PC</b>. Click <b>More info</b>, then
+                    <b>Run anyway</b>.
+                  </li>
+                  <li>Follow the setup steps. Windows doesn’t ask for an administrator.</li>
+                </ol>
+              </div>
               <details>
                 <summary>No “Run anyway” button?</summary>
                 <p>
-                  Smart App Control is on. It refuses apps that aren’t signed and can’t make an
-                  exception for one app, so Pagewright only runs with it turned off (Windows
-                  Security › App &amp; browser control).
-                </p>
-                <p>
-                  That lowers your computer’s protection for every app, so think twice before
-                  turning it off for this one.
+                  Smart App Control is on, and it refuses apps that aren’t signed. Get Pagewright
+                  from the Microsoft Store instead.
                 </p>
               </details>
             </div>

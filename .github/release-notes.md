@@ -7,10 +7,14 @@ Typing practice from your own books. Download the installer for your computer be
 
 ## Windows (10 or 11, 64-bit)
 
-1. Download `Pagewright_VERSION_x64-setup.exe`. If your browser says the file isn't commonly downloaded, choose to keep it.
-2. Open it. This build isn't signed yet, so Windows says **Windows protected your PC**. Click **More info**, then **Run anyway**.
+The easiest way is the Microsoft Store, where it's called [Pagewright Typing](https://apps.microsoft.com/detail/9MXKBJP1NKL6). Windows doesn't warn about that copy, and the Store keeps it up to date. New versions can take a few days to get there.
 
-If there is no **Run anyway**, Smart App Control is on, and it doesn't allow unsigned apps: see [the README](https://github.com/OWNER_REPO/blob/TAG/README.md#windows).
+Or use the setup program:
+
+1. Download `Pagewright_VERSION_x64-setup.exe`. If your browser says the file isn't commonly downloaded, choose to keep it.
+2. Open it. It isn't signed yet, so Windows says **Windows protected your PC**. Click **More info**, then **Run anyway**.
+
+If there is no **Run anyway**, Smart App Control is on, and it doesn't allow unsigned apps. Get Pagewright from the Microsoft Store instead.
 
 ## Debian, Ubuntu and Pop!\_OS (64-bit Intel/AMD)
 

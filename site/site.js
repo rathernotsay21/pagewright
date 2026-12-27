@@ -81,8 +81,9 @@ function offerDownload(system) {
   const button = document.getElementById('get');
   button.querySelector('span').textContent = `Download for ${systems[system].name}`;
   listOthers(system);
-  // Which package a Linux computer needs is a guess, so the button shows the steps instead.
-  if (systems[system].name === 'Linux') {
+  // Which package a Linux computer needs is a guess, and Windows has the Microsoft Store's copy and
+  // the setup program, so there the button shows the choices instead.
+  if (system !== 'mac') {
     button.href = `#${system}`;
     return;
   }

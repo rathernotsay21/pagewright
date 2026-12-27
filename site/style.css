@@ -757,7 +757,14 @@ h3 {
   overflow-wrap: anywhere;
 }
 
-.system > ol {
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.system ol:not(.plain) {
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -767,14 +774,14 @@ h3 {
   counter-reset: step;
 }
 
-.system > ol > li {
+.system ol:not(.plain) > li {
   position: relative;
   min-height: 32px;
   padding: 3px 0 0 48px;
   counter-increment: step;
 }
 
-.system > ol > li::before {
+.system ol:not(.plain) > li::before {
   position: absolute;
   top: 0;
   left: 0;
