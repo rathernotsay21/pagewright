@@ -2,6 +2,12 @@
 
 Pagewright follows semantic versioning.
 
+## 1.0.0 (2027-01-01)
+
+The first full release.
+
+- The app is the same as 0.9.0, the release candidate. No new problems were reported in its week of everyday use.
+
 ## 0.9.0 (2026-12-25)
 
 The release candidate for 1.0:
